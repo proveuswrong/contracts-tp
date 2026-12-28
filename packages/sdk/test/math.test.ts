@@ -1,11 +1,27 @@
 import assert from "node:assert/strict";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, it } from "node:test";
+import { pathToFileURL } from "node:url";
 import { etherUnits } from "viem";
+import {
+	buildNewsProfilesJson,
+	NEWS_PROFILES_SNAPSHOT_URL,
+	resolveFixturesDir,
+} from "../scripts/sync-news-profiles.ts";
 import {
 	assertProposalHundredths,
 	assertReportThousandths,
 	BPS,
 	compareFractions,
+	DEVELOPMENT_NEWS_POOL_DEFAULTS,
 	deriveRoundRewardFloorWei,
 	formatFraction,
 	formatFractionParts,
@@ -14,8 +30,11 @@ import {
 	fractionToNumber,
 	gcd,
 	multiplyFractions,
+	NEWS_POOL_PROFILE_SOURCES,
+	NEWS_POOL_PROFILES,
 	PROPOSAL_GRID,
 	quoteChallengePricing,
+	REFERENCE_NEWS_POOL_DEFAULTS,
 	REPORT_GRID,
 	WAD,
 } from "../src/index.ts";
@@ -185,5 +204,93 @@ describe("protocol math and grid validation", () => {
 		assert.doesNotThrow(() => assertProposalHundredths(100));
 		assert.throws(() => assertProposalHundredths(-1), RangeError);
 		assert.throws(() => assertProposalHundredths(101), RangeError);
+	});
+
+	it("loads reference and development news pool profiles from shared fixtures", () => {
+		assert.equal(REFERENCE_NEWS_POOL_DEFAULTS.illustrativeOnly, true);
+		assert.equal(DEVELOPMENT_NEWS_POOL_DEFAULTS.illustrativeOnly, true);
+		assert.equal(
+			REFERENCE_NEWS_POOL_DEFAULTS.authorChallengeFailedRepReward,
+			1n,
+		);
+		assert.equal(
+			DEVELOPMENT_NEWS_POOL_DEFAULTS.authorChallengeFailedRepReward,
+			1n,
+		);
+		assert.equal(REFERENCE_NEWS_POOL_DEFAULTS.seatSize, WAD);
+		assert.equal(DEVELOPMENT_NEWS_POOL_DEFAULTS.seatSize, WAD);
+		assert.equal(REFERENCE_NEWS_POOL_DEFAULTS.commitWindowSeconds, 3_600n);
+		assert.equal(REFERENCE_NEWS_POOL_DEFAULTS.revealWindowSeconds, 3_600n);
+		assert.ok(
+			DEVELOPMENT_NEWS_POOL_DEFAULTS.withdrawalCooldownSeconds <
+				REFERENCE_NEWS_POOL_DEFAULTS.withdrawalCooldownSeconds,
+		);
+		assert.equal(NEWS_POOL_PROFILES.reference, REFERENCE_NEWS_POOL_DEFAULTS);
+		assert.equal(
+			NEWS_POOL_PROFILES.development,
+			DEVELOPMENT_NEWS_POOL_DEFAULTS,
+		);
+		assert.ok(NEWS_POOL_PROFILE_SOURCES.developmentSource.length > 0);
+		assert.ok(
+			NEWS_POOL_PROFILE_SOURCES.parameters.authorChallengeFailedRepReward
+				.length > 0,
+		);
+		const workDir = mkdtempSync(join(tmpdir(), "truth-post-profiles-"));
+		try {
+			writeFileSync(
+				join(workDir, "news-profiles.json"),
+				JSON.stringify({
+					illustrativeOnly: true,
+					developmentSource: "test-source",
+					parameters: {
+						commitWindowSeconds: { policy: true, source: "policy" },
+						authorChallengeFailedRepRewardUnits: {
+							reference: "1",
+							source: "ref",
+						},
+					},
+				}),
+			);
+			writeFileSync(
+				join(workDir, "policy-refs.json"),
+				JSON.stringify({ relevancePolicy: { commitWindowSeconds: 180 } }),
+			);
+			const built = JSON.parse(
+				buildNewsProfilesJson(pathToFileURL(workDir)),
+			) as {
+				profiles: Record<string, Record<string, string>>;
+			};
+			assert.equal(built.profiles.reference?.commitWindowSeconds, "180");
+			assert.equal(
+				built.profiles.development?.authorChallengeFailedRepReward,
+				"1",
+			);
+
+			for (const badValue of [undefined, "abc", 1e21]) {
+				writeFileSync(
+					join(workDir, "policy-refs.json"),
+					JSON.stringify({
+						relevancePolicy:
+							badValue === undefined ? {} : { commitWindowSeconds: badValue },
+					}),
+				);
+				assert.throws(
+					() => buildNewsProfilesJson(pathToFileURL(workDir)),
+					/Missing numeric policy-refs\.json relevancePolicy\.commitWindowSeconds/,
+				);
+			}
+		} finally {
+			rmSync(workDir, { recursive: true, force: true });
+		}
+	});
+
+	it("keeps the committed news profiles snapshot in sync with shared fixtures when present", (t) => {
+		const fixturesDir = resolveFixturesDir([]);
+		if (!existsSync(new URL("news-profiles.json", fixturesDir))) {
+			t.skip("shared fixtures directory not present in this checkout");
+			return;
+		}
+		const generated = readFileSync(NEWS_PROFILES_SNAPSHOT_URL, "utf8");
+		assert.equal(generated, buildNewsProfilesJson(fixturesDir));
 	});
 });

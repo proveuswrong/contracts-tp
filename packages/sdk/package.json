@@ -9,6 +9,7 @@
 	},
 	"scripts": {
 		"gen:abis": "node scripts/generate-abis.ts",
+		"gen:profiles": "node scripts/sync-news-profiles.ts",
 		"typecheck": "tsc --noEmit",
 		"test": "node --test 'test/**/*.test.ts'"
 	},
