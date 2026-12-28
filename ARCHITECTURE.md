@@ -124,8 +124,12 @@ module from Foundry contract artifacts and the Solidity enumerations in their so
 It checks source hashes against build metadata before emitting the application binary
 interfaces and enum ordinals, so readers and writers share the same encoding.
 
-The browser-safe `@truth-post/sdk` entry point exports the transaction and hash functions from
-`packages/sdk/src/write`. The ballot form verifies new and recovered openings against the chosen
+The browser-safe `@truth-post/sdk` entry point exposes `packages/sdk/src/write` for live
+contract quotes, typed call preparation and receipt decoding. Decoders accept events only from
+the configured emitter: a mined transaction can still report a rejected payment. Mock arbitrator
+calls require a development profile, the local chain identifier and an enabled adapter.
+
+The ballot form verifies new and recovered openings against the chosen
 network, engine and curator locally. Commitment and leak hashes use the encoding generated
 from `contracts/src/core/relevance/RelevanceHashes.sol` by `generateHashes.ts`. The library separates preparing a
 call from submitting it so the exact destination, value and data reviewed by the signer are the
