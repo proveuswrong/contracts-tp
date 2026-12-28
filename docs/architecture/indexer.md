@@ -2,19 +2,20 @@
 
 Part of the [architecture map](../../ARCHITECTURE.md).
 
-`packages/indexer/src/projection` decodes protocol logs directly through the generated ABI types in
-`@truth-post/sdk/abis`, orders them by `(blockNumber, logIndex)` with idempotent deduplication, and
-folds them into deployment-scoped read datasets whose `ProjectionStore` implements `ReadModel`.
-`ProjectionStore` holds each deployment's decoded logs and recorded block timestamps in process-local
-memory and caches the current materialized read dataset until `recordLogs` or `resetDeployment` runs.
-Historical snapshots (`getSnapshotAt(block)`) replay `projectDeploymentEvents` over recorded logs up to
-each deployment's clamped snapshot block (`min(block, headBlock)`) and return `null` when an exact
-timestamp for that block is unavailable from the store or its configured block-timestamp resolver. Unclaimed contested appeal payouts and refunds are
-evaluated from emitted contribution and ruling logs in exact `bigint` arithmetic so replay needs no
-archive-node RPC calls. `createChainFollower` polls a JSON-RPC endpoint with uncached
-`eth_blockNumber`, bounded `eth_getLogs` block ranges, and cached `eth_getBlockByNumber` timestamps,
-serializing concurrent syncs, recording RPC errors into store health, honoring `stopFollowing` pauses
-without discarding chain-head lag tracking, and supporting deterministic `resetAndReplay()`.
+`packages/indexer/src/projection` pairs the browser-safe event projection in
+`@truth-post/sdk/projection` with a stateful `ProjectionStore` (`ReadModel`) and a JSON-RPC
+`createChainFollower`. `ProjectionStore` holds each deployment's decoded logs, recorded block
+timestamps, and chain-head lag in process-local memory, caching the merged read dataset until
+`recordLogs` or `resetDeployment` runs, overlaying each deployment's lag onto both `getPool().health`
+and `getPoolHealth()`, and reporting overall lag as the maximum across tracked deployments.
+Historical snapshots (`getSnapshotAt(block)`) skip deployments not yet deployed at `block`, replay
+`projectDeploymentEvents` up to each deployment's clamped snapshot block (`min(block, headBlock)`),
+and return `null` when an exact timestamp for that block is unavailable. `createChainFollower` polls
+with uncached `eth_blockNumber`, delegates bounded log windows to `readDeploymentEvents`, verifies
+checkpoint block hashes before and after each window to detect chain rollbacks or reorganizations
+(resetting and replaying from `deploymentBlock` on height drop, `BlockNotFoundError`, or hash
+mismatch without discarding state on transient transport errors), honors `stopFollowing` pauses
+while tracking lag, and supports deterministic `resetAndReplay()`.
 
 `packages/indexer/src/server` serves the versioned JSON read API derived from `INDEXER_ROUTES` in
 `@truth-post/sdk` (validating outgoing payloads against each route's declared schema and encoding

@@ -6,6 +6,14 @@ export {
 	scaledAppealDistance,
 } from "./appeal-math.ts";
 export {
+	type BlockTimestampLookup,
+	type DeploymentEventRpcClient,
+	indexedDeploymentAddresses,
+	type ReadDeploymentEventsOptions,
+	type ReadDeploymentEventsResult,
+	readDeploymentEvents,
+} from "./events.ts";
+export {
 	applyProjectedEvent,
 	compareLogOrder,
 	createEmptyProjectionState,

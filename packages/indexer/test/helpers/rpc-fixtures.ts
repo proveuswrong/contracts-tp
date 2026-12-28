@@ -18,6 +18,8 @@ import {
 } from "viem";
 import type { IndexedContractName } from "../../src/projection/index.ts";
 
+const GENESIS_BLOCK_NUMBER = 0n;
+const ONE_BLOCK = 1n;
 const HEX_RADIX = 16;
 const HEX_ADDRESS_WIDTH = 40;
 const LOCALHOST = "127.0.0.1";
@@ -180,7 +182,20 @@ export interface StubJsonRpcServer {
 	readonly logs: RpcLogRecord[];
 	readonly getLogsRanges: BlockRange[];
 	readonly url: string;
+	revertTo(
+		revertBlock: bigint,
+		newHeadBlock: bigint,
+		replacementLogs?: readonly RpcLogRecord[],
+	): void;
 	close(): Promise<void>;
+}
+
+const FORK_HASH_STRIDE = 1_000_000n;
+const BLOCK_HASH_BYTES = 32;
+
+function stubBlockHash(blockNumber: bigint, forkGeneration: number): Hex {
+	const value = blockNumber + BigInt(forkGeneration) * FORK_HASH_STRIDE + 1n;
+	return toHex(value, { size: BLOCK_HASH_BYTES });
 }
 
 export async function startStubJsonRpcServer(
@@ -189,8 +204,20 @@ export async function startStubJsonRpcServer(
 ): Promise<StubJsonRpcServer> {
 	let headBlock = initialHeadBlock;
 	let failNextCalls = 0;
+	let forkGeneration = 0;
+	const blockHashes = new Map<bigint, Hex>();
 	const logs = [...initialLogs];
 	const getLogsRanges: BlockRange[] = [];
+
+	function blockHashFor(blockNumber: bigint): Hex {
+		const existing = blockHashes.get(blockNumber);
+		if (existing !== undefined) {
+			return existing;
+		}
+		const computed = stubBlockHash(blockNumber, forkGeneration);
+		blockHashes.set(blockNumber, computed);
+		return computed;
+	}
 
 	const server: Server = createServer((req, res) => {
 		const chunks: Buffer[] = [];
@@ -238,8 +265,11 @@ export async function startStubJsonRpcServer(
 				if (number <= headBlock) {
 					result = {
 						number: toHex(number),
-						hash: zeroHash,
-						parentHash: zeroHash,
+						hash: blockHashFor(number),
+						parentHash:
+							number > GENESIS_BLOCK_NUMBER
+								? blockHashFor(number - ONE_BLOCK)
+								: zeroHash,
 						timestamp: toHex(fixtureBlockTimestamp(number)),
 						transactions: [],
 					};
@@ -275,6 +305,23 @@ export async function startStubJsonRpcServer(
 		logs,
 		getLogsRanges,
 		url: `http://${LOCALHOST}:${String(port)}`,
+		revertTo(revertBlock, newHeadBlock, replacementLogs = []) {
+			for (let b = GENESIS_BLOCK_NUMBER; b <= revertBlock; b += ONE_BLOCK) {
+				blockHashFor(b);
+			}
+			for (const blockNumber of Array.from(blockHashes.keys())) {
+				if (blockNumber > revertBlock) {
+					blockHashes.delete(blockNumber);
+				}
+			}
+			forkGeneration += 1;
+			headBlock = newHeadBlock;
+			const kept = logs.filter(
+				(entry) => BigInt(entry.blockNumber) <= revertBlock,
+			);
+			logs.length = 0;
+			logs.push(...kept, ...replacementLogs);
+		},
 		close: () =>
 			new Promise<void>((resolveClose) => {
 				server.close(() => resolveClose());

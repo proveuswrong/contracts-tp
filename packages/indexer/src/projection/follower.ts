@@ -1,11 +1,9 @@
 import {
-	compareLogOrder,
-	type DecodedLogEvent,
 	type DeploymentConfig,
-	decodeRawContractLog,
-	INDEXED_CONTRACTS,
+	indexedDeploymentAddresses,
+	readDeploymentEvents,
 } from "@truth-post/sdk";
-import type { Address, Log, PublicClient } from "viem";
+import { BlockNotFoundError, type Hex, type PublicClient } from "viem";
 import type { ProjectionStore } from "./store.ts";
 
 export const DEFAULT_POLL_INTERVAL_MS = 500;
@@ -14,6 +12,7 @@ export const NO_BLOCK_NUMBER_CACHE_MS = 0;
 
 const ZERO_BIGINT = 0n;
 const ONE_BIGINT = 1n;
+const MAX_MID_WINDOW_REORG_RETRIES = 2;
 
 export type FollowerRpcClient = Pick<
 	PublicClient,
@@ -79,34 +78,8 @@ export function createRpcBlockTimestampResolver(
 	return resolve;
 }
 
-function uniqueDeploymentAddresses(deployment: DeploymentConfig): Address[] {
-	const seen = new Set<string>();
-	const addresses: Address[] = [];
-	for (const name of INDEXED_CONTRACTS) {
-		const address = deployment.addresses[name];
-		const key = address.toLowerCase();
-		if (seen.has(key)) {
-			continue;
-		}
-		seen.add(key);
-		addresses.push(address);
-	}
-	return addresses;
-}
-
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
-}
-
-function compareRawLogs(left: Log, right: Log): number {
-	const leftBlock = left.blockNumber ?? ZERO_BIGINT;
-	const rightBlock = right.blockNumber ?? ZERO_BIGINT;
-	if (leftBlock !== rightBlock) {
-		return leftBlock < rightBlock ? -1 : 1;
-	}
-	const leftIndex = left.logIndex ?? 0;
-	const rightIndex = right.logIndex ?? 0;
-	return leftIndex - rightIndex;
 }
 
 export function createChainFollower(
@@ -129,23 +102,46 @@ export function createChainFollower(
 
 	const deploymentId = deployment.deploymentId;
 	const deploymentBlock = BigInt(deployment.deploymentBlock);
-	const contractAddresses = uniqueDeploymentAddresses(deployment);
+	const contractAddresses = indexedDeploymentAddresses(deployment);
 	const resolveTimestamp =
 		options.resolveBlockTimestamp ?? createRpcBlockTimestampResolver(client);
 
 	let nextBlockToScan = deploymentBlock;
+	let lastSyncedBlockNumber: bigint | null = null;
+	let lastSyncedBlockHash: Hex | null = null;
 	let running = false;
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let activeSync: Promise<ChainFollowerSyncResult> | null = null;
 
-	async function requireBlockTimestamp(blockNumber: bigint): Promise<bigint> {
-		const timestamp = await resolveTimestamp(deploymentId, blockNumber);
-		if (timestamp === null) {
-			throw new Error(
-				`Block ${blockNumber.toString()} timestamp unavailable from RPC`,
-			);
+	function resetLocalCursor(): void {
+		resolveTimestamp.clear?.();
+		store.resetDeployment(deploymentId);
+		nextBlockToScan = deploymentBlock;
+		lastSyncedBlockNumber = null;
+		lastSyncedBlockHash = null;
+	}
+
+	async function readBlockHashOrNull(blockNumber: bigint): Promise<Hex | null> {
+		try {
+			const block = await client.getBlock({ blockNumber });
+			return block.hash;
+		} catch (error) {
+			if (error instanceof BlockNotFoundError) {
+				return null;
+			}
+			throw error;
 		}
-		return timestamp;
+	}
+
+	async function hasChainRolledBack(chainHeadBlock: bigint): Promise<boolean> {
+		if (lastSyncedBlockNumber === null || lastSyncedBlockHash === null) {
+			return false;
+		}
+		if (chainHeadBlock < lastSyncedBlockNumber) {
+			return true;
+		}
+		const liveHash = await readBlockHashOrNull(lastSyncedBlockNumber);
+		return liveHash !== lastSyncedBlockHash;
 	}
 
 	function pausedResult(
@@ -169,6 +165,12 @@ export function createChainFollower(
 			chainHeadBlock = await client.getBlockNumber({
 				cacheTime: NO_BLOCK_NUMBER_CACHE_MS,
 			});
+			if (
+				!store.isFollowPaused() &&
+				(await hasChainRolledBack(chainHeadBlock))
+			) {
+				resetLocalCursor();
+			}
 			store.recordChainHead(deploymentId, chainHeadBlock);
 			store.clearSyncError();
 
@@ -188,6 +190,21 @@ export function createChainFollower(
 			}
 
 			let fromBlock = nextBlockToScan;
+			let midWindowReorgRetries = 0;
+
+			async function restartAfterMidWindowReorg(): Promise<void> {
+				resetLocalCursor();
+				eventsIndexed = 0;
+				if (midWindowReorgRetries >= MAX_MID_WINDOW_REORG_RETRIES) {
+					throw new Error("Chain reorganized repeatedly during log window");
+				}
+				midWindowReorgRetries += 1;
+				chainHeadBlock = await client.getBlockNumber({
+					cacheTime: NO_BLOCK_NUMBER_CACHE_MS,
+				});
+				store.recordChainHead(deploymentId, chainHeadBlock);
+				fromBlock = nextBlockToScan;
+			}
 
 			while (fromBlock <= chainHeadBlock) {
 				if (store.isFollowPaused()) {
@@ -197,46 +214,41 @@ export function createChainFollower(
 				const spanEnd = fromBlock + maxBlockRange - ONE_BIGINT;
 				const toBlock = spanEnd < chainHeadBlock ? spanEnd : chainHeadBlock;
 
-				const rawLogs = await client.getLogs({
-					address: contractAddresses,
-					fromBlock,
-					toBlock,
-				});
-				rawLogs.sort(compareRawLogs);
-
-				const blockNumbers = new Set<bigint>([toBlock]);
-				for (const log of rawLogs) {
-					if (log.blockNumber !== null) {
-						blockNumbers.add(log.blockNumber);
-					}
+				const headerBeforeHash = await readBlockHashOrNull(toBlock);
+				if (headerBeforeHash === null) {
+					await restartAfterMidWindowReorg();
+					continue;
 				}
-				const timestamps = new Map<bigint, bigint>();
-				await Promise.all(
-					Array.from(blockNumbers, async (blockNumber) => {
-						timestamps.set(
-							blockNumber,
-							await requireBlockTimestamp(blockNumber),
-						);
-					}),
-				);
-
-				const decoded: DecodedLogEvent[] = [];
-				for (const rawLog of rawLogs) {
-					if (rawLog.blockNumber === null) {
+				let windowResult: Awaited<ReturnType<typeof readDeploymentEvents>>;
+				try {
+					windowResult = await readDeploymentEvents(
+						client,
+						deployment,
+						fromBlock,
+						toBlock,
+						{
+							addresses: contractAddresses,
+							resolveBlockTimestamp: (blockNumber) =>
+								resolveTimestamp(deploymentId, blockNumber),
+						},
+					);
+				} catch (error) {
+					if (error instanceof BlockNotFoundError) {
+						await restartAfterMidWindowReorg();
 						continue;
 					}
-					const blockTimestamp =
-						timestamps.get(rawLog.blockNumber) ?? ZERO_BIGINT;
-					const event = decodeRawContractLog(
-						deployment,
-						rawLog,
-						blockTimestamp,
-					);
-					if (event !== null) {
-						decoded.push(event);
-					}
+					throw error;
 				}
-				decoded.sort(compareLogOrder);
+				const { events, toBlockTimestamp } = windowResult;
+				const headerAfterHash = await readBlockHashOrNull(toBlock);
+				const rolledBackDuringWindow =
+					headerAfterHash === null ||
+					headerAfterHash !== headerBeforeHash ||
+					(await hasChainRolledBack(chainHeadBlock));
+				if (rolledBackDuringWindow) {
+					await restartAfterMidWindowReorg();
+					continue;
+				}
 
 				if (store.isFollowPaused()) {
 					return pausedResult(chainHeadBlock, eventsIndexed);
@@ -244,12 +256,14 @@ export function createChainFollower(
 
 				store.recordLogs(
 					deploymentId,
-					decoded,
+					events,
 					toBlock,
-					timestamps.get(toBlock) ?? ZERO_BIGINT,
+					toBlockTimestamp,
 					chainHeadBlock,
 				);
-				eventsIndexed += decoded.length;
+				lastSyncedBlockNumber = toBlock;
+				lastSyncedBlockHash = headerAfterHash;
+				eventsIndexed += events.length;
 				fromBlock = toBlock + ONE_BIGINT;
 				nextBlockToScan = fromBlock;
 			}
@@ -263,6 +277,7 @@ export function createChainFollower(
 				error: null,
 			};
 		} catch (error) {
+			resolveTimestamp.clear?.();
 			const message = errorMessage(error);
 			store.recordSyncError(message);
 			return {
@@ -315,9 +330,7 @@ export function createChainFollower(
 			if (store.isFollowPaused()) {
 				throw new Error("Cannot reset and replay while following is paused");
 			}
-			resolveTimestamp.clear?.();
-			store.resetDeployment(deploymentId);
-			nextBlockToScan = deploymentBlock;
+			resetLocalCursor();
 			return syncOnce();
 		},
 

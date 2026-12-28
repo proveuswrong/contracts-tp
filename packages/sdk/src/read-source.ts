@@ -18,6 +18,7 @@ import {
 	evaluateConfidenceAtBlock,
 	isArchiveEligible,
 } from "./feed.ts";
+import { unixSecondsToIso } from "./math.ts";
 import type {
 	AppealChain,
 	AuthorReputation,
@@ -323,8 +324,7 @@ export interface InMemoryDataset {
 	readonly deploymentTimestamps?: Readonly<Record<string, bigint>>;
 }
 
-const MILLIS_PER_SECOND = 1_000;
-const EPOCH_ISO_TIMESTAMP = new Date(0).toISOString();
+const EPOCH_ISO_TIMESTAMP = unixSecondsToIso(0n);
 
 function sameAddress(a: Address, b: Address): boolean {
 	return a.toLowerCase() === b.toLowerCase();
@@ -351,7 +351,7 @@ export function createInMemoryReadSource(dataset: InMemoryDataset): ReadSource {
 	function resolveDeploymentGeneratedAt(deploymentId: string): string {
 		const seconds = dataset.deploymentTimestamps?.[deploymentId];
 		if (seconds !== undefined && seconds > 0n) {
-			return new Date(Number(seconds) * MILLIS_PER_SECOND).toISOString();
+			return unixSecondsToIso(seconds);
 		}
 		return EPOCH_ISO_TIMESTAMP;
 	}

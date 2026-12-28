@@ -12,6 +12,7 @@ import {
 	deriveRoundRewardFloorWei,
 	fraction,
 	quoteChallengePricing,
+	unixSecondsToIso,
 } from "./math.ts";
 import {
 	createInMemoryReadSource,
@@ -158,15 +159,10 @@ const QUEUED_EVIDENCE_ID = 3n;
 const PRIMARY_ROUND_ID = 1n;
 const PRIMARY_APPEAL_CHAIN_ID = 1n;
 const SYNTHETIC_ROUND_ID_OFFSET = 100n;
-const MS_PER_SECOND = 1_000;
 const FINALIZED_CHALLENGE_RESULT = {
 	outcome: "ChallengeFailed",
 	source: "DDR",
 } as const;
-
-function unixSecondsToIso(seconds: bigint): string {
-	return new Date(Number(seconds) * MS_PER_SECOND).toISOString();
-}
 
 function seatWeight(pool: Pool, seats: number): bigint {
 	return BigInt(seats) * pool.relevanceParams.seatSize;

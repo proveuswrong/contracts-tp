@@ -279,4 +279,79 @@ describe("eth_getLogs chain follower", () => {
 			await rpc.close();
 		}
 	});
+
+	it("detects chain rollback on height drop and fork hash change and replays from deploymentBlock", async () => {
+		const deployment = makeDeployment();
+		const poolLog = encodeRpcLogRecord(
+			deployment.addresses.poolRegistry,
+			"poolRegistry",
+			"PoolCreated",
+			{
+				poolId: 1n,
+				createdBy: AUTHOR_ADDRESS,
+				createdAt: fixtureBlockTimestamp(11n),
+				config: buildPoolConfig(deployment.addresses.arbitrator),
+			},
+			11n,
+			0,
+		);
+		const rolledBackPoolLog = encodeRpcLogRecord(
+			deployment.addresses.poolRegistry,
+			"poolRegistry",
+			"PoolCreated",
+			{
+				poolId: 25n,
+				createdBy: AUTHOR_ADDRESS,
+				createdAt: fixtureBlockTimestamp(13n),
+				config: buildPoolConfig(deployment.addresses.arbitrator),
+			},
+			13n,
+			0,
+		);
+
+		const rpc = await startStubJsonRpcServer(13n, [poolLog, rolledBackPoolLog]);
+		try {
+			const client = createPublicClient({ transport: http(rpc.url) });
+			const store = createProjectionStore({
+				indexerId: "follower-reorg",
+				deployments: [deployment],
+			});
+			const follower = createChainFollower({
+				deployment,
+				store,
+				client,
+				maxBlockRange: 5n,
+			});
+
+			const initial = await follower.syncOnce();
+			assert.equal(initial.synced, true);
+			assert.equal(initial.headBlock, 13n);
+			assert.notEqual(await store.getPool(25n), null);
+
+			rpc.failNextCalls = 1;
+			const transientFailure = await follower.syncOnce();
+			assert.equal(transientFailure.synced, false);
+			assert.notEqual(await store.getPool(25n), null);
+
+			rpc.revertTo(12n, 16n);
+			const afterFork = await follower.syncOnce();
+			assert.equal(afterFork.synced, true);
+			assert.equal(afterFork.headBlock, 16n);
+			assert.equal(afterFork.chainHeadBlock, 16n);
+			assert.notEqual(await store.getPool(1n), null);
+			assert.equal(await store.getPool(25n), null);
+			assert.equal((await store.getHealth()).lagBlocks, 0n);
+
+			rpc.revertTo(12n, 12n);
+			const afterDrop = await follower.syncOnce();
+			assert.equal(afterDrop.synced, true);
+			assert.equal(afterDrop.headBlock, 12n);
+			assert.equal(afterDrop.chainHeadBlock, 12n);
+			assert.equal((await store.getHealth()).lagBlocks, 0n);
+			assert.notEqual(await store.getPool(1n), null);
+			assert.equal(await store.getPool(25n), null);
+		} finally {
+			await rpc.close();
+		}
+	});
 });

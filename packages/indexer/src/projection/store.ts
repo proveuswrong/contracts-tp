@@ -6,6 +6,7 @@ import {
 	type DeploymentConfig,
 	type IndexerHealth,
 	type InMemoryDataset,
+	type PoolHealth,
 	projectDeploymentEvents,
 	type ReadSource,
 	recordDeploymentLog,
@@ -122,10 +123,18 @@ function mergeDatasets(
 	overallHeadBlock: bigint,
 ): InMemoryDataset {
 	const receivingAddresses = new Map<string, Address>();
+	const deploymentTimestamps: Record<string, bigint> = {};
 	for (const dataset of datasets) {
 		if (dataset.receivingAddresses !== undefined) {
 			for (const [key, value] of dataset.receivingAddresses.entries()) {
 				receivingAddresses.set(key, value);
+			}
+		}
+		if (dataset.deploymentTimestamps !== undefined) {
+			for (const [depId, timestamp] of Object.entries(
+				dataset.deploymentTimestamps,
+			)) {
+				deploymentTimestamps[depId] = timestamp;
 			}
 		}
 	}
@@ -147,6 +156,7 @@ function mergeDatasets(
 		entitlements: datasets.flatMap((dataset) => dataset.entitlements),
 		manifests: datasets.flatMap((dataset) => dataset.manifests),
 		receivingAddresses,
+		deploymentTimestamps,
 	};
 }
 
@@ -237,9 +247,11 @@ export function createProjectionStore(
 	function computeOverallHeads(): {
 		readonly headBlock: bigint;
 		readonly chainHeadBlock: bigint;
+		readonly lagBlocks: bigint;
 	} {
 		let headBlock = ZERO_BIGINT;
 		let chainHeadBlock = ZERO_BIGINT;
+		let lagBlocks = ZERO_BIGINT;
 		for (const id of deploymentOrder) {
 			const book = books.get(id);
 			if (book === undefined) {
@@ -248,11 +260,31 @@ export function createProjectionStore(
 			if (book.headBlock > headBlock) {
 				headBlock = book.headBlock;
 			}
-			if (book.chainHeadBlock > chainHeadBlock) {
-				chainHeadBlock = book.chainHeadBlock;
+			const bookLag = computeHeadLag(book.headBlock, book.chainHeadBlock);
+			if (bookLag.chainHeadBlock > chainHeadBlock) {
+				chainHeadBlock = bookLag.chainHeadBlock;
+			}
+			if (bookLag.lagBlocks > lagBlocks) {
+				lagBlocks = bookLag.lagBlocks;
 			}
 		}
-		return { headBlock, chainHeadBlock };
+		return { headBlock, chainHeadBlock, lagBlocks };
+	}
+
+	function attachDeploymentLag(health: PoolHealth): PoolHealth {
+		const book = books.get(health.deploymentId);
+		if (book === undefined) {
+			return health;
+		}
+		const { chainHeadBlock, lagBlocks } = computeHeadLag(
+			health.indexerHeadBlock,
+			book.chainHeadBlock,
+		);
+		return {
+			...health,
+			chainHeadBlock,
+			lagBlocks,
+		};
 	}
 
 	function ensureCurrentMaterialized(): {
@@ -318,6 +350,7 @@ export function createProjectionStore(
 			book.blockTimestamps.clear();
 			const initialHead = BigInt(book.config.deploymentBlock);
 			book.headBlock = initialHead;
+			book.chainHeadBlock = initialHead;
 			invalidateCache();
 		},
 
@@ -357,6 +390,9 @@ export function createProjectionStore(
 			const perDeployment: InMemoryDataset[] = [];
 			for (const id of deploymentOrder) {
 				const book = books.get(id) as DeploymentLogBook;
+				if (block < BigInt(book.config.deploymentBlock)) {
+					continue;
+				}
 				const clampedBlock = minBigInt(block, book.headBlock);
 				const exactTimestamp = await resolveExactBlockTimestamp(
 					book,
@@ -377,6 +413,9 @@ export function createProjectionStore(
 						},
 					),
 				);
+			}
+			if (perDeployment.length === 0) {
+				return null;
 			}
 			const snapshotDataset = mergeDatasets(indexerId, perDeployment, block);
 			const snapshotSource = createInMemoryReadSource(snapshotDataset);
@@ -399,12 +438,7 @@ export function createProjectionStore(
 
 		async getHealth(): Promise<IndexerHealth> {
 			const { dataset } = ensureCurrentMaterialized();
-			const { headBlock, chainHeadBlock: recordedChainHead } =
-				computeOverallHeads();
-			const { chainHeadBlock, lagBlocks } = computeHeadLag(
-				headBlock,
-				recordedChainHead,
-			);
+			const { headBlock, chainHeadBlock, lagBlocks } = computeOverallHeads();
 			return {
 				indexerId,
 				apiVersion: API_VERSION,
@@ -432,7 +466,17 @@ export function createProjectionStore(
 		},
 
 		async getPool(poolId, deploymentId) {
-			return ensureCurrentMaterialized().source.getPool(poolId, deploymentId);
+			const record = await ensureCurrentMaterialized().source.getPool(
+				poolId,
+				deploymentId,
+			);
+			if (record === null || record.health === null) {
+				return record;
+			}
+			return {
+				...record,
+				health: attachDeploymentLag(record.health),
+			};
 		},
 
 		async getPoolHealth(poolId, deploymentId) {
@@ -441,19 +485,7 @@ export function createProjectionStore(
 			if (health === null) {
 				return null;
 			}
-			const book = books.get(health.deploymentId);
-			if (book === undefined) {
-				return health;
-			}
-			const { chainHeadBlock, lagBlocks } = computeHeadLag(
-				health.indexerHeadBlock,
-				book.chainHeadBlock,
-			);
-			return {
-				...health,
-				chainHeadBlock,
-				lagBlocks,
-			};
+			return attachDeploymentLag(health);
 		},
 
 		async getFeed(poolId, view, order, deploymentId) {

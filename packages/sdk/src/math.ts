@@ -252,3 +252,9 @@ export function quoteChallengePricing(
 		totalValueWei: counterStakeWei + challengeTaxWei + arbitrationFeeWei,
 	};
 }
+
+const MS_PER_SECOND = 1_000;
+
+export function unixSecondsToIso(seconds: bigint): string {
+	return new Date(Number(seconds) * MS_PER_SECOND).toISOString();
+}

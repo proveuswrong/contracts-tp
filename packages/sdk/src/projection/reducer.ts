@@ -2101,6 +2101,31 @@ export function materializeDeploymentDataset(
 		}),
 	);
 
+	const queuedIdsByClaim = new Map<bigint, bigint[]>();
+	for (const challenge of state.challenges.values()) {
+		if (
+			challenge.status === "Queued" &&
+			!state.mootedClaims.has(challenge.claimId)
+		) {
+			const list = queuedIdsByClaim.get(challenge.claimId);
+			if (list !== undefined) {
+				list.push(challenge.challengeId);
+			} else {
+				queuedIdsByClaim.set(challenge.claimId, [challenge.challengeId]);
+			}
+		}
+	}
+	const liveQueuePositions = new Map<bigint, number>();
+	for (const ids of queuedIdsByClaim.values()) {
+		ids.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+		for (let i = 0; i < ids.length; i += 1) {
+			const id = ids[i];
+			if (id !== undefined) {
+				liveQueuePositions.set(id, i + 1);
+			}
+		}
+	}
+
 	const challenges: Challenge[] = Array.from(state.challenges.values()).map(
 		(challenge) => {
 			if (
@@ -2111,6 +2136,14 @@ export function materializeDeploymentDataset(
 					...challenge,
 					status: "Refunded",
 					queuePosition: 0,
+				};
+			}
+			if (challenge.status === "Queued") {
+				return {
+					...challenge,
+					queuePosition:
+						liveQueuePositions.get(challenge.challengeId) ??
+						challenge.queuePosition,
 				};
 			}
 			return challenge;
@@ -2632,6 +2665,9 @@ export function materializeDeploymentDataset(
 		entitlements,
 		manifests: [],
 		receivingAddresses,
+		deploymentTimestamps: {
+			[deploymentId]: options.asOfTimestamp,
+		},
 	};
 }
 

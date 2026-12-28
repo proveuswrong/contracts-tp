@@ -5,6 +5,7 @@ import {
 	DEVELOPMENT_NEWS_POOL_DEFAULTS,
 	type DeploymentConfig,
 	parseDeploymentConfig,
+	unixSecondsToIso,
 	WAD,
 } from "@truth-post/sdk";
 import {
@@ -1593,5 +1594,372 @@ describe("event-driven projection reducer and store", () => {
 		store.resetDeployment(deployment.deploymentId);
 		assert.equal((await store.getPools(deployment.deploymentId)).length, 0);
 		assert.equal(store.getDeploymentHeadBlock(deployment.deploymentId), 10n);
+		assert.equal((await store.getHealth()).lagBlocks, 0n);
+	});
+
+	it("recomputes queued challenge positions after cancellation and activation", async () => {
+		const deployment = makeDeployment("dep-queue", 0, 10);
+		const poolId = 1n;
+		const claimId = 1n;
+		const t0 = 1_700_000_000n;
+		const makeChallengeData = (
+			status: number,
+			queuePosition: bigint,
+			outcome = adjudicationOutcomeCode.Unchallenged,
+			source = adjudicationSourceCode.None,
+		) => ({
+			claimId,
+			poolId,
+			challenger: ADDRESSES.challenger,
+			reasonType: reasonTypeCode.ScopeViolation,
+			challengedProposition: "P1",
+			challengedRevision: 1,
+			challengedManifestCid: "bafkreimanifest1",
+			quote: {
+				bondAtChallengeOpenWei: WAD,
+				counterStakeWei: WAD / 4n,
+				challengeTaxWei: WAD / 100n,
+				arbitrationFeeWei: WAD / 10n,
+			},
+			counterEvidenceId: 0n,
+			queuePosition,
+			status,
+			queuedAt: t0 + 10n,
+			activatedAt: status === challengeStatusCode.Active ? t0 + 10n : 0n,
+			cancellationWindowEndsAt: 0n,
+			linkedDisputeId: status === challengeStatusCode.Active ? 1n : 0n,
+			outcome,
+			source,
+		});
+
+		const store = createProjectionStore({
+			indexerId: "queue-positions",
+			deployments: [deployment],
+		});
+
+		store.recordLogs(
+			deployment.deploymentId,
+			[
+				decodeOrThrow(
+					deployment,
+					"poolRegistry",
+					"PoolCreated",
+					{
+						poolId,
+						createdBy: ADDRESSES.author,
+						createdAt: t0,
+						config: makePoolConfig(deployment.addresses.arbitrator),
+					},
+					10n,
+					t0,
+					0,
+				),
+				decodeOrThrow(
+					deployment,
+					"claimRegistry",
+					"ClaimUpdated",
+					{
+						claimId,
+						poolId,
+						author: ADDRESSES.author,
+						data: {
+							poolId,
+							author: ADDRESSES.author,
+							currentRevision: 1,
+							authorBondWei: WAD,
+							pendingBondAdjustmentWei: 0n,
+							bondAdjustmentEffectiveAt: 0n,
+							withdrawalAvailableAt: 0n,
+							operationalState: operationalStateCode.Live,
+							preChallengeOperationalState: operationalStateCode.Draft,
+							adjudicationOutcome: adjudicationOutcomeCode.Unchallenged,
+							adjudicationSource: adjudicationSourceCode.None,
+							lastResolvedAdjudicationOutcome:
+								adjudicationOutcomeCode.Unchallenged,
+							lastResolvedChallengeId: 0n,
+							lastResolvedRevision: 0,
+							confidenceIntegral: 0n,
+							lastConfidenceAccrualBlock: 11n,
+							createdAtBlock: 11n,
+							updatedAtBlock: 11n,
+						},
+					},
+					11n,
+					t0 + 10n,
+					0,
+				),
+				decodeOrThrow(
+					deployment,
+					"challengeManager",
+					"ChallengeUpdated",
+					{
+						challengeId: 1n,
+						claimId,
+						data: makeChallengeData(challengeStatusCode.Active, 0n),
+					},
+					12n,
+					t0 + 20n,
+					0,
+				),
+				decodeOrThrow(
+					deployment,
+					"challengeManager",
+					"ChallengeUpdated",
+					{
+						challengeId: 2n,
+						claimId,
+						data: makeChallengeData(challengeStatusCode.Queued, 1n),
+					},
+					12n,
+					t0 + 20n,
+					1,
+				),
+				decodeOrThrow(
+					deployment,
+					"challengeManager",
+					"ChallengeUpdated",
+					{
+						challengeId: 3n,
+						claimId,
+						data: makeChallengeData(challengeStatusCode.Queued, 2n),
+					},
+					12n,
+					t0 + 20n,
+					2,
+				),
+				decodeOrThrow(
+					deployment,
+					"challengeManager",
+					"ChallengeUpdated",
+					{
+						challengeId: 4n,
+						claimId,
+						data: makeChallengeData(challengeStatusCode.Queued, 3n),
+					},
+					12n,
+					t0 + 20n,
+					3,
+				),
+			],
+			12n,
+			t0 + 20n,
+			12n,
+		);
+
+		const beforeCancel = await store.getClaim(poolId, claimId);
+		assert.deepEqual(
+			beforeCancel?.challenges
+				.slice()
+				.sort((a, b) => Number(a.challengeId - b.challengeId))
+				.map((c) => c.queuePosition),
+			[0, 1, 2, 3],
+		);
+
+		store.recordLogs(
+			deployment.deploymentId,
+			[
+				decodeOrThrow(
+					deployment,
+					"challengeManager",
+					"ChallengeUpdated",
+					{
+						challengeId: 1n,
+						claimId,
+						data: makeChallengeData(
+							challengeStatusCode.Finalized,
+							0n,
+							adjudicationOutcomeCode.ChallengeFailed,
+							adjudicationSourceCode.DDR,
+						),
+					},
+					13n,
+					t0 + 30n,
+					0,
+				),
+				decodeOrThrow(
+					deployment,
+					"challengeManager",
+					"ChallengeUpdated",
+					{
+						challengeId: 2n,
+						claimId,
+						data: makeChallengeData(challengeStatusCode.Cancelled, 0n),
+					},
+					14n,
+					t0 + 40n,
+					0,
+				),
+				decodeOrThrow(
+					deployment,
+					"challengeManager",
+					"ChallengeUpdated",
+					{
+						challengeId: 3n,
+						claimId,
+						data: makeChallengeData(challengeStatusCode.Queued, 1n),
+					},
+					14n,
+					t0 + 40n,
+					1,
+				),
+			],
+			14n,
+			t0 + 40n,
+			14n,
+		);
+
+		const afterCancel = await store.getClaim(poolId, claimId);
+		assert.deepEqual(
+			afterCancel?.challenges
+				.slice()
+				.sort((a, b) => Number(a.challengeId - b.challengeId))
+				.map((c) => c.queuePosition),
+			[0, 0, 1, 2],
+		);
+
+		store.recordLogs(
+			deployment.deploymentId,
+			[
+				decodeOrThrow(
+					deployment,
+					"challengeManager",
+					"ChallengeUpdated",
+					{
+						challengeId: 3n,
+						claimId,
+						data: makeChallengeData(challengeStatusCode.Active, 0n),
+					},
+					15n,
+					t0 + 50n,
+					0,
+				),
+			],
+			15n,
+			t0 + 50n,
+			15n,
+		);
+
+		const afterActivate = await store.getClaim(poolId, claimId);
+		assert.deepEqual(
+			afterActivate?.challenges
+				.slice()
+				.sort((a, b) => Number(a.challengeId - b.challengeId))
+				.map((c) => c.queuePosition),
+			[0, 0, 0, 1],
+		);
+	});
+
+	it("isolates mixed-head deployments, propagates real timestamps and pool lag, and skips undeployed snapshots", async () => {
+		const depA = makeDeployment("dep-mixed-a", 0, 10);
+		const depB = makeDeployment("dep-mixed-b", 1, 500);
+		const poolId = 1n;
+		const claimId = 1n;
+		const tA = 1_700_000_322n;
+		const tB = 1_700_001_322n;
+
+		const store = createProjectionStore({
+			indexerId: "mixed-heads",
+			deployments: [depA, depB],
+			async resolveBlockTimestamp(_deploymentId, blockNumber) {
+				return 1_700_000_000n + blockNumber;
+			},
+		});
+
+		store.recordLogs(
+			depA.deploymentId,
+			[
+				decodeOrThrow(
+					depA,
+					"poolRegistry",
+					"PoolCreated",
+					{
+						poolId,
+						createdBy: ADDRESSES.author,
+						createdAt: tA,
+						config: makePoolConfig(depA.addresses.arbitrator),
+					},
+					10n,
+					1_700_000_010n,
+					0,
+				),
+				decodeOrThrow(
+					depA,
+					"claimRegistry",
+					"ClaimUpdated",
+					{
+						claimId,
+						poolId,
+						author: ADDRESSES.author,
+						data: {
+							poolId,
+							author: ADDRESSES.author,
+							currentRevision: 1,
+							authorBondWei: WAD,
+							pendingBondAdjustmentWei: 0n,
+							bondAdjustmentEffectiveAt: 0n,
+							withdrawalAvailableAt: 0n,
+							operationalState: operationalStateCode.Live,
+							preChallengeOperationalState: operationalStateCode.Draft,
+							adjudicationOutcome: adjudicationOutcomeCode.Unchallenged,
+							adjudicationSource: adjudicationSourceCode.None,
+							lastResolvedAdjudicationOutcome:
+								adjudicationOutcomeCode.Unchallenged,
+							lastResolvedChallengeId: 0n,
+							lastResolvedRevision: 0,
+							confidenceIntegral: 0n,
+							lastConfidenceAccrualBlock: 300n,
+							createdAtBlock: 300n,
+							updatedAtBlock: 300n,
+						},
+					},
+					300n,
+					1_700_000_300n,
+					0,
+				),
+			],
+			322n,
+			tA,
+			325n,
+		);
+		store.recordLogs(depB.deploymentId, [], 1_322n, tB, 1_322n);
+
+		const claimA = await store.getClaim(poolId, claimId, depA.deploymentId);
+		assert.equal(claimA?.currentBlock, 322n);
+		assert.equal(claimA?.confidence.lastAccrualBlock, 322n);
+		assert.equal(claimA?.confidence.confidenceIntegral, 22n * WAD);
+
+		const feedA = await store.getFeed(
+			poolId,
+			"main",
+			undefined,
+			depA.deploymentId,
+		);
+		assert.equal(feedA.asOfBlock, 322n);
+		assert.equal(feedA.generatedAt, unixSecondsToIso(tA));
+
+		const poolA = await store.getPool(poolId, depA.deploymentId);
+		const poolHealthA = await store.getPoolHealth(poolId, depA.deploymentId);
+		assert.equal(poolHealthA?.indexerHeadBlock, 322n);
+		assert.equal(poolHealthA?.chainHeadBlock, 325n);
+		assert.equal(poolHealthA?.lagBlocks, 3n);
+		assert.deepEqual(poolA?.health, poolHealthA);
+
+		const overallHealth = await store.getHealth();
+		assert.equal(overallHealth.lagBlocks, 3n);
+
+		const snapshotAt310 = await store.getSnapshotAt(310n);
+		assert.ok(snapshotAt310 !== null);
+		const snapshotDeps = await snapshotAt310.listDeployments();
+		assert.deepEqual(
+			snapshotDeps.map((d) => d.deploymentId),
+			[depA.deploymentId],
+		);
+		const snapshotClaimA = await snapshotAt310.getClaim(
+			poolId,
+			claimId,
+			depA.deploymentId,
+		);
+		assert.equal(snapshotClaimA?.currentBlock, 310n);
+		assert.equal(snapshotClaimA?.confidence.confidenceIntegral, 10n * WAD);
 	});
 });
