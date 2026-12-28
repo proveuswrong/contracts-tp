@@ -12,7 +12,8 @@ export const MAX_CHAIN_PAGE = 100;
 const MIN_CHAIN_PAGE = 0;
 
 const FIRST_ID = 1n;
-const NO_ID = 0n;
+/** The id a contract stores where a record links to nothing. */
+export const NO_ID = 0n;
 const UNSET_TIME = 0n;
 
 export interface IdRange {

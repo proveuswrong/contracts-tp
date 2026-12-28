@@ -1,3 +1,4 @@
+export * from "./challenges.ts";
 export * from "./claims.ts";
 export * from "./entitlements.ts";
 export * from "./pools.ts";

@@ -38,6 +38,8 @@ only for a live claim, because the scheduler parks items that fall due outside `
 reads take record ids from exported id functions that every read source shares, so sources yield
 equal records; a
 locked appeal contribution, which owes nothing yet, appears only as a payment, never as an
-entitlement. Its tests
+entitlement. Challenge, dispute and evidence records come from the challenge manager's views
+rather than its events, so a dispute's phase is the arbitrator's at the read block even when no
+event has recorded it. Its tests
 deploy the protocol onto a fresh anvil from the contracts directory, configurable through
 `TRUTH_POST_CONTRACTS_DIR`.
