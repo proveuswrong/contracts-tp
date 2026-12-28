@@ -111,3 +111,5 @@ local loopback service ports, `.dev/` runtime paths and development timing defau
 deterministic Anvil test accounts derived in `scripts/synthetic-accounts.ts`. Only `scripts` and
 `e2e` import this module; gateways and indexers receive endpoints via CLI flags, and `apps/web`
 reads the generated runtime configuration file so the interface remains independent of the stack.
+`scripts/lib/` owns port readiness probes, Anvil JSON-RPC time travel and validated, atomic
+runtime-config generation for the file read by `apps/web`.
