@@ -113,7 +113,8 @@ configured gateway and verified against its identifier before use.
 
 `packages/sdk` (`@truth-post/sdk`, browser-safe root export plus `@truth-post/sdk/node` for file
 loading) owns the shared deployment-keyed read-model types, `DeploymentConfig` validation, protocol
-constants and exact-fraction arithmetic with truncating display formatting.
+constants, exact-fraction arithmetic with truncating display formatting, and the single feed
+eligibility, confidence percentile and ranking implementation.
 
 ## Local stack
 

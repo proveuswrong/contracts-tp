@@ -3,6 +3,8 @@ export const BPS = 10_000n;
 export const REPORT_GRID = 1000;
 export const PROPOSAL_GRID = 100;
 export const COUNTER_STAKE_BOND_DIVISOR = 4n;
+export const RELEVANCE_QUORUM_NUMERATOR = 4n;
+export const RELEVANCE_QUORUM_DENOMINATOR = 5n;
 
 export const SECONDS_PER_HOUR = 3_600n;
 export const SECONDS_PER_DAY = 86_400n;
