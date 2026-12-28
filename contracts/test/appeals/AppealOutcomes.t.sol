@@ -231,6 +231,14 @@ contract AppealOutcomesTest is AppealTestBase {
         assertEq(_targetFor(1, KAPPA_TWO, WIDEST_REPRESENTABLE_ORDINARY + 1), 0);
     }
 
+    /// `C = ceil(kappa * J_max)`: one ordinary seat at 3 wei plans two appeal seats, so
+    /// `J_max = 6` and `kappa * J_max = 4.5`, which rounds up to 5.
+    function test_fractionalTargetRoundsUp() public {
+        uint256 feePerSeat = 3;
+        uint256 roundedUpTarget = 5;
+        assertEq(_targetFor(feePerSeat, KAPPA_THREE_QUARTERS, SINGLE_SEAT), roundedUpTarget);
+    }
+
     /// Terms whose position target exceeds the representable range admit no proposal, so the
     /// ruling becomes final at admission closure.
     function test_unrepresentableTermsLeaveTheRulingUnappealable() public {

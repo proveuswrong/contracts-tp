@@ -143,6 +143,19 @@ contract AppealCollectionTest is AppealTestBase {
         assertEq(address(appeals).balance, 0);
     }
 
+    function test_rejectionLeavesEarlierBatchTransfersStanding() public {
+        (uint256 refused, uint256 other) = _walletRefund();
+        wallet.setRefusing(true);
+        uint256[] memory batch = new uint256[](2);
+        batch[0] = other;
+        batch[1] = refused;
+        appeals.collectMany(batch);
+        assertEq(appeals.contribution(other).backer.balance, PARTIAL);
+        (,, bool otherCollected) = appeals.entitlement(other);
+        assertTrue(otherCollected);
+        assertEq(address(wallet).balance, 0);
+    }
+
     /// Third-party and batch transfers are gas-capped, a batch even for the owner, so one heavy
     /// receiver cannot starve the entries after it; the owner still collects uncapped one at a time.
     function test_thirdPartyAndBatchTransfersAreCapped() public {
