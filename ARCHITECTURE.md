@@ -88,8 +88,10 @@ losslessly to its 32-byte SHA-256 digest and callers verify bytes against their 
 `/runtime-config.json` from the file named by `TRUTH_POST_RUNTIME_CONFIG`, which the local stack
 generates, so one build reads any deployment and the app never imports the stack's own code.
 
-`packages/sdk/src/write` computes commitment and leak hashes locally using the encoding generated
-from `contracts/src/core/relevance/RelevanceHashes.sol` by `generateHashes.ts`. It separates preparing a
+The browser-safe `@truth-post/sdk` entry point exports the transaction and hash functions from
+`packages/sdk/src/write`. The ballot form verifies new and recovered openings against the chosen
+network, engine and curator locally. Commitment and leak hashes use the encoding generated
+from `contracts/src/core/relevance/RelevanceHashes.sol` by `generateHashes.ts`. The library separates preparing a
 call from submitting it so the exact destination, value and data reviewed by the signer are the
 ones checked against the configured network and simulated before submission.
 
