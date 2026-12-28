@@ -74,6 +74,11 @@ Window closures, funding outcomes and chain finality are functions of recorded s
 
 ## Interface
 
+`packages/sdk/src/write` computes commitment and leak hashes locally using the encoding generated
+from `contracts/src/core/relevance/RelevanceHashes.sol` by `generateHashes.ts`. It separates preparing a
+call from submitting it so the exact destination, value and data reviewed by the signer are the
+ones checked against the configured network and simulated before submission.
+
 `apps/web/src/wallet` checks the signing account and network independently of reading. It uses
 injected wallets or, only on a verified loopback development chain, the node's unlocked synthetic
 accounts; no private keys enter the application.
