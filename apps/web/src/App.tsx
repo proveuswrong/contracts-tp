@@ -17,6 +17,7 @@ import { ActionProvider, withActionRoutes } from "./shell/actionMount.tsx";
 import { Layout } from "./shell/Layout.tsx";
 import { type ConfigState, ShellProvider } from "./shell/ShellContext.tsx";
 import { Notice, ToastProvider } from "./ui/index.ts";
+import { ClaimPage } from "./views/claim/ClaimPage.tsx";
 import { DirectoryPage } from "./views/DirectoryPage.tsx";
 import { FeedPage } from "./views/FeedPage.tsx";
 
@@ -38,6 +39,7 @@ function feedRoute(view: FeedView): RouteDefinition {
 const READING_ROUTES: readonly RouteDefinition[] = [
 	readingRoute("directory", DirectoryPage),
 	...FEED_VIEWS.filter((view) => view !== MAIN_FEED).map(feedRoute),
+	readingRoute("claim", ClaimPage),
 ];
 const FEED_ROUTE = feedRoute(MAIN_FEED);
 

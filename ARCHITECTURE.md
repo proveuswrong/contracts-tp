@@ -131,13 +131,13 @@ generates, so one build reads any deployment and the app never imports the stack
 and is the only code that touches `window.history`. `apps/web/src/shell/theme.ts` owns the
 reader's light, dark or system theme choice: it alone reads and writes it in local storage and sets
 the document root's theme.
-`apps/web/src/shell/ShellContext.tsx` loads the deployment once for indexed and document reads:
+`apps/web/src/shell/ShellContext.tsx` loads the deployment record once:
 `useRead` goes through `readWithFailover` over the configured indexers, and `useContent` through
 the content client over the configured gateways, and each result names the source that answered.
 `apps/web/src/App.tsx` composes them: no page renders until that record has loaded and validated;
-if it cannot, the reader sees why the record is unusable and how the stack provides it.
-Feeds are indexer-only reads: when no indexer answers, the page says so rather than assembling a
-partial view from the chain.
+otherwise the reader sees why and how the stack provides it. Feeds are indexer-only: with no
+indexer answering, the page says so instead of assembling a partial chain view. A document that
+cannot be fetched and verified is reported in place and never hides the chain record beside it.
 
 `apps/web/src/actions/index.ts` registers wallet and transaction providers, author and curator
 routes, and claim, challenge, round and appeal panels via `ActionExtension`. Panels receive page data
