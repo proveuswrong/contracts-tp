@@ -273,8 +273,9 @@ export function PoolHealthPage({ params }: RouteProps) {
 									tone="caution"
 									label="Paused for insufficient funds"
 								/>{" "}
-								New relevance rounds wait until the service budget covers a
-								round's fees.
+								New ordinary relevance rounds wait until the unencumbered
+								service budget covers a round's fees. Contested appeals are not
+								paused and can still proceed.
 							</p>
 						) : null}
 						<DefinitionList
