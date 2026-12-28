@@ -92,8 +92,10 @@ contract ParticipantJourneysTest is RelevanceFixture {
         assertEq(abi.encode(claims.relevanceScore(item)), score);
     }
 
-    function test_aFailedAppealQuorumReopensNeitherAdmissionNorFunding() public {
-        (,, uint256 level) = ordinaryRuling();
+    function test_aFailedAppealQuorumReopensNothingAndKeepsTheScoreAndEarnedFees() public {
+        (uint256 item,, uint256 level) = ordinaryRuling();
+        bytes memory score = abi.encode(claims.relevanceScore(item));
+        assertEq(uint256(claims.relevanceScore(item).origin), uint256(ScoreOrigin.JuryRuling));
         contest(level);
         LevelRecord memory committed = appeals.level(level);
         uint256 failing = startJury(level);
@@ -105,6 +107,11 @@ contract ParticipantJourneysTest is RelevanceFixture {
         draw(failing);
         complete(failing);
         assertEq(uint256(engine.round(failing).cancelReason), uint256(CancelReason.QuorumFailed));
+        assertEq(abi.encode(claims.relevanceScore(item)), score);
+        address[] memory owners = new address[](1);
+        owners[0] = curator;
+        budget.collect(owners);
+        assertEq(curator.balance, ordinaryReserve);
         vm.warp(committed.fundingClosesAt);
         assertEq(appeals.level(level).admissionClosesAt, committed.admissionClosesAt);
         assertEq(appeals.level(level).fundingClosesAt, committed.fundingClosesAt);
@@ -115,17 +122,16 @@ contract ParticipantJourneysTest is RelevanceFixture {
         }
     }
 
-    function test_anUnfundedAppealAndItsDeadlinesStayWithTheAssessedRevision() public {
+    function test_anUnfundedAppealAndItsTermsStayWithTheAssessedRevision() public {
         (uint256 item,, uint256 level) = ordinaryRuling();
-        LevelRecord memory opened = appeals.level(level);
         uint32 assessedRevision = current(item).currentRevision;
         bytes memory score = abi.encode(claims.relevanceScore(item));
         assertEq(uint256(claims.relevanceScore(item).origin), uint256(ScoreOrigin.JuryRuling));
         uint256 contributed = 1;
         uint256 partialFunding = fund(level, LOW, backer, contributed);
+        LevelRecord memory opened = appeals.level(level);
         amend(item, "second revision");
-        assertEq(appeals.level(level).admissionClosesAt, opened.admissionClosesAt);
-        assertEq(appeals.level(level).fundingClosesAt, opened.fundingClosesAt);
+        assertEq(abi.encode(appeals.level(level)), abi.encode(opened));
         vm.warp(opened.fundingClosesAt);
         (LevelStatus status,) = appeals.levelStatus(level);
         assertEq(uint256(status), uint256(LevelStatus.FinalUnfunded));

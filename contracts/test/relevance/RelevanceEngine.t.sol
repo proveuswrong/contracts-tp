@@ -212,16 +212,23 @@ contract RelevanceEngineTest is RelevanceFixture {
     }
 
     function test_RevealsAccumulateTheExactSeatWeightedAggregate() public {
+        address[3] memory jurors = [alice, bob, carol];
+        uint16[3] memory reports = [uint16(400), 607, 1000];
         uint256 roundId = threeCuratorRound();
-        allCommit(roundId, 400, 600, 1000);
+        allCommit(roundId, reports[0], reports[1], reports[2]);
         toReveal(roundId);
-        revealAs(roundId, alice, 400);
-        revealAs(roundId, bob, 600);
-        revealAs(roundId, carol, 1000);
+        uint256 sum;
+        uint256 squares;
+        for (uint256 i; i < jurors.length; ++i) {
+            revealAs(roundId, jurors[i], reports[i]);
+            sum += reports[i];
+            squares += uint256(reports[i]) * reports[i];
+            assertEq(engine.seat(roundId, jurors[i]).reportThousandths, reports[i]);
+        }
         RoundView memory v = engine.round(roundId);
-        assertEq(v.aggregate.validSeats, 3);
-        assertEq(v.aggregate.weightedReportSum, 2000);
-        assertEq(v.aggregate.weightedSquareSum, 400 * 400 + 600 * 600 + 1000 * 1000);
+        assertEq(v.aggregate.validSeats, jurors.length);
+        assertEq(v.aggregate.weightedReportSum, sum);
+        assertEq(v.aggregate.weightedSquareSum, squares);
     }
 
     function test_CompleteWaitsForTheProofCutoff() public {
@@ -642,6 +649,9 @@ contract RelevanceEngineTest is RelevanceFixture {
         assertTrue(engine.settleCommittee(roundId, 100));
         assertEq(stakes.available(POOL, carol), L);
         assertEq(stakes.poolTokenBalance(POOL), 0);
+        assertEq(stakes.rewardBalance(POOL, alice), 0);
+        assertEq(stakes.rewardBalance(POOL, bob), 0);
+        assertEq(stakes.rewardBalance(POOL, carol), 0);
     }
 
     function test_AppealJuryReservesUpToItsCeilingAndRetriesAfterAFailedDraw() public {

@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {RelevanceFixture} from "./RelevanceFixture.sol";
+import {StakeStatus} from "../../src/core/relevance/ICuratorStakeLedger.sol";
 import {IRelevanceEngine} from "../../src/core/relevance/IRelevanceEngine.sol";
 import {RelevanceEngine} from "../../src/core/relevance/RelevanceEngine.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
@@ -80,6 +81,7 @@ contract RoundAccountingTest is RelevanceFixture {
     function test_AnAbsentSeatEarnsNothingAndItsForfeitNeverFundsRewards() public {
         stakeOneSeatEach();
         uint256 roundId = openAndDraft();
+        stake(absent, L);
         assertEq(budget.budget(POOL).reservedWei, JURY_SEATS * FEE);
         finishWithOneAbsence(roundId);
         assertEq(budget.earnedUnassigned(roundId), 0);
@@ -88,6 +90,7 @@ contract RoundAccountingTest is RelevanceFixture {
         assertEq(budget.budget(POOL).unencumberedWei, POOL_BUDGET - REVEALED_FEES);
         assertEq(engine.round(roundId).timetable.completedAt, block.timestamp);
         assertEq(stakes.poolTokenBalance(POOL), L);
+        assertEq(stakes.available(POOL, absent), L);
         expectOutlierSettlement(roundId);
         assertEq(stakes.poolTokenBalance(POOL), L + OUTLIER_PENALTY % COHERENT_CURATORS);
     }
@@ -105,7 +108,10 @@ contract RoundAccountingTest is RelevanceFixture {
         );
         assertTrue(engine.settleCommittee(roundId, ALL_STEPS));
         assertEq(stakes.rewardBalance(POOL, alice), share);
+        assertEq(stakes.stakeOf(POOL, alice).deposited, L);
         assertEq(stakes.stakeOf(POOL, outlier).deposited, L - OUTLIER_PENALTY);
+        assertEq(uint8(stakes.stakeOf(POOL, alice).status), uint8(StakeStatus.Active));
+        assertEq(uint8(stakes.stakeOf(POOL, outlier).status), uint8(StakeStatus.Active));
     }
 
     function test_AnAppealJuryKeepsTheOrdinaryRateDeadlinesAndPenalties() public {
@@ -134,6 +140,7 @@ contract RoundAccountingTest is RelevanceFixture {
             vm.warp(engine.retryAvailableAt(juryId));
             roundId = engine.retryJury(juryId);
             assertEq(engine.round(roundId).plannedSeats, JURY_SEATS);
+            assertEq(engine.round(roundId).timetable.randomnessDeadline, block.timestamp + RANDOMNESS_DEADLINE);
         }
         (, uint256 reserved) = budget.reservation(juryId);
         assertEq(reserved, JURY_SEATS * FEE);
@@ -305,5 +312,37 @@ contract RoundAccountingTest is RelevanceFixture {
         engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
         assertEq(engine.seat(roundId, alice).leakReporter, alice);
         assertEq(stakes.leakEscrow(roundId, alice), L);
+    }
+
+    function test_AFailedAppealQuorumKeepsPenaltiesLeaksAndReserveThenJudgesItsRetryByTheNewDraw() public {
+        stakeOneSeatEach();
+        (uint256 juryId, uint256 roundId) = openAppeal(JURY_SEATS);
+        draftNow(roundId);
+        commitAll(roundId);
+        vm.prank(reporter);
+        engine.reportLeakOpenly(roundId, absent, MID, salt(absent));
+        revealFirst(roundId, COHERENT_CURATORS);
+        toProofCutoff(roundId);
+        engine.complete(roundId);
+        assertEq(uint8(engine.round(roundId).cancelReason), uint8(CancelReason.QuorumFailed));
+        engine.settleSeats(roundId, engine.draftedCurators(roundId));
+        assertEq(stakes.rewardBalance(POOL, reporter), L);
+        assertEq(stakes.poolTokenBalance(POOL), L);
+        assertEq(stakes.available(POOL, alice), L);
+        assertEq(budget.totals().entitlements, 0);
+        (, uint256 reserved) = budget.reservation(juryId);
+        assertEq(reserved, JURY_SEATS * FEE);
+        vm.warp(engine.retryAvailableAt(juryId));
+        vm.roll(block.number + 1);
+        uint256 retry = engine.retryJury(juryId);
+        draftNow(retry);
+        assertEq(engine.round(retry).drawnSeats, COHERENT_CURATORS);
+        for (uint256 i; i < COHERENT_CURATORS; ++i) {
+            commitAs(retry, jurors()[i], MID);
+        }
+        revealFirst(retry, COHERENT_CURATORS);
+        toProofCutoff(retry);
+        engine.complete(retry);
+        assertEq(uint8(engine.round(retry).status), uint8(RoundStatus.Finalized));
     }
 }

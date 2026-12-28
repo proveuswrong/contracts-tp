@@ -12,7 +12,7 @@ import {
     LevelRecord,
     LevelStatus
 } from "../../src/core/appeals/IAppealChains.sol";
-import {RelevanceParams, WAD} from "../../src/core/PoolTypes.sol";
+import {PROPOSAL_GRID, REPORT_GRID, RelevanceParams, WAD} from "../../src/core/PoolTypes.sol";
 
 /// @notice What carries over between the levels of one chain, and what never does.
 contract AppealLevelsTest is AppealTestBase {
@@ -113,6 +113,7 @@ contract AppealLevelsTest is AppealTestBase {
         assertEq(appeals.contribution(first).amountWei, firstAmount);
         assertEq(appeals.contribution(second).amountWei, secondAmount);
         assertEq(appeals.contribution(second).intervalStart, firstAmount);
+        assertEq(appeals.position(appeals.positionOf(levelId, LOW)).proposalHundredths, LOW);
         assertEq(appeals.level(levelId).admissionClosesAt, opened.admissionClosesAt);
         assertEq(appeals.level(levelId).fundingClosesAt, opened.fundingClosesAt);
     }
@@ -138,6 +139,8 @@ contract AppealLevelsTest is AppealTestBase {
         address replacement = makeAddr("replacement");
         vm.prank(backer);
         appeals.setReceivingAddress(replacement);
+        vm.expectRevert(abi.encodeWithSelector(IAppealChainsErrors.NothingToCollect.selector, first));
+        appeals.collect(first);
         assertEq(replacement.balance, 0);
         (EntitlementKind kind, uint256 owed) = _owed(third);
         assertEq(uint8(kind), uint8(EntitlementKind.Refund));
@@ -174,5 +177,37 @@ contract AppealLevelsTest is AppealTestBase {
         ++params.appealContributionMultiplierWad;
         (fee, target) = AppealMath.positionTerms(params, seats);
         assertEq(target, fee / 2 + 1);
+    }
+
+    function test_aLaterLevelThatFailsToFundPaysTheEarlierPotAndEndsOnlyItsOwnHold() public {
+        address receiver = makeAddr("receiver");
+        uint256 partialFunding = DEFAULT_TARGET / 2;
+        uint256 otherItem = ITEM + 1;
+        uint256 pot = 2 * DEFAULT_TARGET - FULL_CONTEST_FEE;
+        uint256 levelId = _issueOrdinary(ORDINARY_SCORE);
+        (uint256 low, uint256 high) = _committedContest(levelId, LOW, HIGH);
+        uint256 later = _issueAppeal(levelId, uint256(HIGH) * REPORT_GRID / PROPOSAL_GRID, FULL_CONTEST_FEE);
+        uint256 unfunded = _fund(backer, later, UNPROPOSED, partialFunding);
+        _toAdmissionClose(later);
+        vm.warp(block.timestamp + 1 hours);
+        _issueOrdinaryOn(POOL, otherItem, REVISION, ORDINARY_SCORE);
+        uint256 feesBefore = side.contestFeeReceived();
+        _toFundingClose(later);
+        assertEq(uint8(_status(later)), uint8(LevelStatus.FinalUnfunded));
+        (bool held,) = appeals.ordinaryRoundHold(POOL, ITEM);
+        assertFalse(held);
+        (held,) = appeals.ordinaryRoundHold(POOL, otherItem);
+        assertTrue(held);
+        assertEq(_collectAs(backer, unfunded), partialFunding);
+        vm.prank(appeals.contribution(high).backer);
+        appeals.setReceivingAddress(receiver);
+        (EntitlementKind kind,) = _owed(high);
+        assertEq(uint8(kind), uint8(EntitlementKind.Payout));
+        assertEq(_collectAs(address(this), high), pot);
+        assertEq(receiver.balance, pot);
+        (, uint256 owedToTheLoser) = _owed(low);
+        assertEq(owedToTheLoser, 0);
+        assertEq(side.contestFeeReceived(), feesBefore);
+        assertEq(address(appeals).balance, 0);
     }
 }

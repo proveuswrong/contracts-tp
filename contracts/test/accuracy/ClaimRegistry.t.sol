@@ -3,6 +3,7 @@ pragma solidity ^0.8.30;
 
 import {AccuracyFixture} from "./AccuracyFixture.sol";
 import {
+    Claim,
     IClaimRegistry,
     OperationalState,
     Revision,
@@ -11,6 +12,8 @@ import {
 } from "../../src/truthpost/ClaimRegistryApi.sol";
 import {PoolConfig} from "../../src/truthpost/PoolRegistryApi.sol";
 import {IAccuracyCredits, ReasonType} from "../../src/core/challenge/ChallengeManagerApi.sol";
+import {AssessmentTarget} from "../../src/core/interfaces/ICurationSubject.sol";
+import {AdjudicationOutcome, AdjudicationSource} from "../../src/core/challenge/IChallengeSubject.sol";
 
 contract ClaimRegistryTest is AccuracyFixture {
     function testStructuralChecksAndOneWeiBoundary() public {
@@ -36,6 +39,15 @@ contract ClaimRegistryTest is AccuracyFixture {
         _invalidRevision(r);
         uint256 id = claims.createClaim{value: 1}(poolId, content());
         assertEq(readClaim(id).authorBondWei, 1);
+        vm.deal(CHALLENGER, 1);
+        r = content();
+        vm.prank(CHALLENGER);
+        id = claims.createClaim{value: 1}(poolId, r);
+        Claim memory byAStranger = readClaim(id);
+        assertEq(byAStranger.author, CHALLENGER);
+        assertEq(uint256(byAStranger.operationalState), uint256(OperationalState.Live));
+        assertEq(uint256(byAStranger.adjudicationOutcome), uint256(AdjudicationOutcome.Unchallenged));
+        assertEq(uint256(byAStranger.adjudicationSource), uint256(AdjudicationSource.None));
     }
 
     function _invalidRevision(RevisionInput memory r) private {
@@ -173,6 +185,7 @@ contract ClaimRegistryTest is AccuracyFixture {
         assertEq(uint256(state), uint256(ConfidenceAccrualState.Terminated));
         assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Withdrawn));
         assertEq(readClaim(id).authorBondWei, 0);
+        assertEq(ledger.reputation(poolId, address(this)).repWad, 0);
         vm.expectRevert(IAccuracyCredits.TransferFailed.selector);
         manager.withdrawCredit(payable(address(this)));
         assertEq(manager.creditOf(address(this)), BOND);
@@ -283,11 +296,34 @@ contract ClaimRegistryTest is AccuracyFixture {
         assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Challenged));
     }
 
-    function testEarnedReputationNeverReplacesTheBond() public {
+    function testEarnedReputationNeverReplacesTheBondNorProtectsAClaim() public {
         ruleOn(file(publish(), CHALLENGER, ReasonType.Debunking), FAILED);
         assertGt(ledger.reputation(poolId, address(this)).repWad, 0);
         RevisionInput memory r = content();
         vm.expectRevert(IClaimRegistry.InvalidAdjustment.selector);
         claims.createClaim(poolId, r);
+        uint256 id = publish();
+        ruleOn(file(id, CHALLENGER, ReasonType.Debunking), DEBUNKED);
+        assertEq(uint256(readClaim(id).adjudicationOutcome), DEBUNKED);
+    }
+
+    function testALiveClaimKeepsItsPoolRulesAfterDeprecationAndASuccessor() public {
+        PoolConfig memory other = config(address(court));
+        other.claimTemplate.version++;
+        other.evidencePolicy.version++;
+        other.withdrawalCooldownSeconds++;
+        uint256 successor = pools.createPool(other);
+        uint256 id = publish();
+        (AssessmentTarget memory target,) = claims.assessmentTarget(poolId, id);
+        uint256 cooldown = pools.pool(poolId).config.withdrawalCooldownSeconds;
+        pools.setSuccessor(poolId, successor);
+        pools.deprecatePool(poolId);
+        (AssessmentTarget memory afterwards,) = claims.assessmentTarget(poolId, id);
+        assertEq(abi.encode(afterwards), abi.encode(target));
+        assertEq(readClaim(id).poolId, poolId);
+        claims.initiateAmendment(id);
+        claims.finalizeAmendment(id, content());
+        claims.initiateWithdrawal(id);
+        assertEq(readClaim(id).withdrawalAvailableAt, block.timestamp + cooldown);
     }
 }

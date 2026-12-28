@@ -120,6 +120,17 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
         assertEq(later.joinedAt, opened.joinedAt);
         assertEq(uint8(later.status), uint8(StakeStatus.Active));
         assertEq(later.deposited, 2 * L);
+        assertEq(stakes.stakeOf(POOL + 1, alice).deposited, 0);
         assertEq(token.balanceOf(alice), L);
+    }
+
+    function test_EtherNeverBacksASeat() public {
+        vm.deal(alice, L);
+        vm.prank(alice);
+        (bool accepted,) = address(stakes).call{value: L}("");
+        assertFalse(accepted);
+        assertEq(stakes.ticketsAt(POOL, alice, block.number), 0);
+        stake(alice, L);
+        assertEq(stakes.ticketsAt(POOL, alice, block.number), 1);
     }
 }

@@ -69,13 +69,17 @@ contract ExternalSurfaceTest is ProtocolFixture {
     }
 
     function test_theListCoversEveryDeployedContractExceptTheDevelopmentAdapters() public view {
-        address[DEPLOYED_ADDRESSES] memory all = abi.decode(abi.encode(modules), (address[12]));
-        assertEq(abi.encode(all), abi.encode(modules));
+        address[DEPLOYED_ADDRESSES] memory all = _allAddresses();
         for (uint256 i; i < all.length; ++i) {
             bool isAdapter =
                 all[i] == modules.utilityToken || all[i] == modules.randomness || all[i] == modules.arbitrator;
             assertEq(_isListed(all[i]), !isAdapter);
         }
+    }
+
+    function _allAddresses() private view returns (address[DEPLOYED_ADDRESSES] memory all) {
+        all = abi.decode(abi.encode(modules), (address[12]));
+        assertEq(abi.encode(all), abi.encode(modules));
     }
 
     function _isListed(address at) private view returns (bool) {
@@ -118,10 +122,10 @@ contract ExternalSurfaceTest is ProtocolFixture {
         return string.concat(".abi[", vm.toString(index), "]");
     }
 
-    function test_noProtocolContractCanReplaceOrDestroyItsCode() public view {
-        Deployed[CONTRACTS] memory deployed = _deployed();
-        for (uint256 i; i < deployed.length; ++i) {
-            _assertFixedCode(deployed[i].at.code);
+    function test_noDeployedContractCanReplaceOrDestroyItsCode() public view {
+        address[DEPLOYED_ADDRESSES] memory all = _allAddresses();
+        for (uint256 i; i < all.length; ++i) {
+            _assertFixedCode(all[i].code);
         }
     }
 

@@ -195,6 +195,8 @@ contract ChallengeManagerTest is AccuracyFixture {
         claims.finalizeAmendment(id, r);
         ruleOn(challengeId, FAILED);
         assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.PendingEdit));
+        assertEq(uint256(readClaim(id).adjudicationOutcome), FAILED);
+        assertEq(uint256(readClaim(id).adjudicationSource), uint256(AdjudicationSource.DDR));
         uint256 resumedEditingBlocks = 8;
         vm.roll(vm.getBlockNumber() + resumedEditingBlocks);
         assertEq(integral(id), BOND * liveBlocks);
@@ -263,6 +265,7 @@ contract ChallengeManagerTest is AccuracyFixture {
             assertEq(uint256(manager.challenge(challengeId).outcome), uint256(AdjudicationOutcome.Unchallenged));
             uint256 creditBefore = manager.creditOf(CHALLENGER);
             ruleOn(challengeId, DEBUNKED);
+            assertEq(uint256(manager.challenge(challengeId).status), uint256(ChallengeStatus.Finalized));
             Challenge memory settled = manager.challenge(challengeId);
             assertEq(uint256(settled.reasonType), i);
             assertEq(uint256(settled.outcome), DEBUNKED);
@@ -285,6 +288,7 @@ contract ChallengeManagerTest is AccuracyFixture {
         assertEq(manager.challenge(active).queuedAt, 0);
         assertEq(manager.dispute(active).challengeId, active);
         assertEq(manager.dispute(active).claimId, id);
+        assertEq(manager.challenge(active).linkedDisputeId, active);
         assertEq(manager.dispute(active).ddrProviderId, pools.challengeParams(poolId).ddrProviderId);
         assertEq(manager.dispute(active).finalizedAt, 0);
         uint256 finalizedAt = 2 * queuedAt;
@@ -295,11 +299,15 @@ contract ChallengeManagerTest is AccuracyFixture {
         assertEq(uint256(manager.challenge(queued).status), uint256(ChallengeStatus.Refunded));
     }
 
-    function testAChallengeRemembersThatWithdrawalWasPending() public {
+    function testAFailedChallengeOfAWithdrawingClaimRestoresLive() public {
         uint256 id = publish();
         claims.initiateWithdrawal(id);
-        file(id, CHALLENGER, ReasonType.Debunking);
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
         assertEq(uint256(readClaim(id).preChallengeOperationalState), uint256(OperationalState.WithdrawPending));
+        vm.expectRevert(IClaimRegistry.WrongState.selector);
+        claims.initiateWithdrawal(id);
+        ruleOn(challengeId, FAILED);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
     }
 
     function testActivationAndRulingSpeakTheArbitrationStandard() public {

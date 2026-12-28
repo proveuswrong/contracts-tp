@@ -25,6 +25,7 @@ contract ReputationLedgerTest is PoolFixture {
         vm.warp(epoch - 1);
         ledger.recordOutcome(poolId, AUTHOR, 1, AdjudicationOutcome.ChallengeFailed, AdjudicationSource.DDR);
         assertEq(ledger.reputation(poolId, AUTHOR).repWad, 2 * WAD);
+        assertEq(ledger.reputation(poolId, address(this)).repWad, 0);
         vm.warp(epoch);
         assertEq(ledger.reputation(poolId, AUTHOR).repWad, 1.8e18);
         uint256 debunkedAt = epoch * 3;
