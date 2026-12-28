@@ -1,0 +1,39 @@
+# Limitations
+
+What running this implementation does not establish. It demonstrates that the specified state
+transitions execute; it does not show validated incentives, decentralization, security or
+production readiness. Source abbreviations (FP, BP) and line citations (`L`) are defined in
+`reconciliation.md`, and decision ids (AC-n, RL-n) in its Sources section.
+
+## Economics and incentives
+
+- Pool funding is voluntary. No protocol mechanism rewards sponsors, so ordinary relevance rounds
+  pause when no one funds the budget (BP L1087, L1089; RL-11).
+- Stake splitting is not defended against beyond the aggregate deterrence of escalation and graduated
+  slashing; more stake simply means more seats, weight and risk (BP L1252).
+- A timely, valid reveal shows participation, not research effort or accuracy, and the eligibility rule
+  does not establish truthful incentives (FP L287).
+- Fee and stake parameters have not been calibrated jointly, including against low-value utility tokens
+  and coordinated reports, so no calibration claim is made (FP L287).
+- The per-item workload behind the reference ETH fee is a planning assumption, not a measured duration;
+  the code adds no timer or effort check for it (FP L289; BP L116).
+- Reference defaults are unvalidated: the simulation parameters are assumed or swept (FP L734-742),
+  and the relevance and reputation parameters await calibration (BP L116, L118).
+- Competitive pool selection is an untested, conditional hypothesis, not a correction mechanism this
+  implementation relies on or demonstrates (FP L961; BP L786, L793).
+
+## Development adapters
+
+The local stack runs on development stand-ins, never production components: a mock arbitrator that
+anyone can drive and that is not decentralized adjudication (AC-2), an open-mint test token and a
+block-hash randomness source that a block producer can bias (RL-15). An outcome produced through them
+is not evidence about how a real court or randomness source would behave.
+
+## Implementation limits
+
+These are recorded once in `open-questions.md`:
+
+- lifetime curator capacity per pool and the single-transaction draft (O-15)
+- liveness of a queued challenge when the arbitration fee rises before activation (O-13)
+- finality-time credits that materialize only at the first settlement or collection (O-19)
+- the mempool front-running hazard on leak reports (O-5)
