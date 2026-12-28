@@ -36,8 +36,15 @@ export function createContractReads({
 	const claims = at("claimRegistry").read;
 	const pools = at("poolRegistry").read;
 	return {
+		poolCount: () => pools.poolCount(),
 		pool: (id: bigint) => pools.pool([id]),
+		budget: (poolId: bigint) => budget.budget([poolId]),
+		claimCount: () => claims.claimCount(),
 		claim: (id: bigint) => claims.claim([id]),
+		revision: (claimId: bigint, revision: number) =>
+			claims.revision([claimId, revision]),
+		relevanceScore: (claimId: bigint) => claims.relevanceScore([claimId]),
+		challenge: (id: bigint) => challenge.challenge([id]),
 		quoteChallenge: (id: bigint) => challenge.quoteChallenge([id]),
 		refundAvailable: (id: bigint) => challenge.refundAvailable([id]),
 		dispute: (id: bigint) => challenge.dispute([id]),
@@ -59,6 +66,7 @@ export function createContractReads({
 			return { kind, amountWei, collected };
 		},
 		levelStatus: (levelId: bigint) => appeals.levelStatus([levelId]),
+		levelReferencing: (roundId: bigint) => appeals.levelReferencing([roundId]),
 		level: (levelId: bigint) => appeals.level([levelId]),
 		position: (positionId: bigint) => appeals.position([positionId]),
 		positionOf: (levelId: bigint, proposalHundredths: number) =>
@@ -66,6 +74,8 @@ export function createContractReads({
 		committeeReference: (roundId: bigint) =>
 			appeals.committeeReference([roundId]),
 		dueHead: (poolId: bigint) => scheduler.dueHead([poolId]),
+		activeOrdinaryRound: (poolId: bigint, itemId: bigint) =>
+			scheduler.activeOrdinaryRound([poolId, itemId]),
 		canWake: async (poolId: bigint, itemId: bigint) => {
 			const { key, ...request } = wakeRequest(poolId, itemId);
 			return (
@@ -79,6 +89,7 @@ export function createContractReads({
 		nextRelevanceRoundAt: (poolId: bigint, itemId: bigint) =>
 			scheduler.nextRelevanceRoundAt([poolId, itemId]),
 		round: (roundId: bigint) => engine.round([roundId]),
+		draftedCurators: (roundId: bigint) => engine.draftedCurators([roundId]),
 		seat: (roundId: bigint, curator: Address) =>
 			engine.seat([roundId, curator]),
 		currentAttempt: (juryId: bigint) => engine.currentAttempt([juryId]),
