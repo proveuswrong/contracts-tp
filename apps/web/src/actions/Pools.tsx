@@ -56,7 +56,10 @@ const groups = [
 export function CreatePoolPage() {
 	const { config } = useShell();
 	const newsPoolId = BigInt(config.newsPoolId);
-	const seed = useRead((source) => source.getPool(newsPoolId), [newsPoolId]);
+	const seed = useRead(
+		(source) => source.getPool(newsPoolId, config.deploymentId),
+		[newsPoolId, config.deploymentId],
+	);
 	if (seed.state === "loading")
 		return <p role="status">Reading deployment settings…</p>;
 	const dispute =

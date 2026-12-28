@@ -1,7 +1,7 @@
 import type { Pool } from "@truth-post/sdk";
 import { type InputHTMLAttributes, type ReactNode, useState } from "react";
 import { PARAM } from "../routes.ts";
-import { useRead } from "../shell/index.ts";
+import { useRead, useShell } from "../shell/index.ts";
 import { Button, Field, Notice, Section } from "../ui/index.ts";
 import { stageEvidence } from "./documents.ts";
 import { problem } from "./input.ts";
@@ -58,7 +58,11 @@ export function PoolPicker({
 	query: URLSearchParams;
 	children: (pool: Pool) => ReactNode;
 }) {
-	const pools = useRead((source) => source.getPools(), []);
+	const { config } = useShell();
+	const pools = useRead(
+		(source) => source.getPools(config.deploymentId),
+		[config.deploymentId],
+	);
 	const [id, setId] = useState(query.get(PARAM.pool));
 	if (pools.state === "loading") return <p role="status">Loading pools…</p>;
 	if (pools.state === "error")

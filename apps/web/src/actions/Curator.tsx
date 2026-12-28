@@ -77,8 +77,8 @@ function Staking({ pool, account }: { pool: Pool; account: Address }) {
 	const [quantity, setQuantity] = useState(String(seatSize));
 	const amount = () => positive(integer(quantity));
 	const view = useRead(
-		(source) => source.getCurator(poolId, account),
-		[poolId, account],
+		(source) => source.getCurator(poolId, account, config.deploymentId),
+		[poolId, account, config.deploymentId],
 	);
 	const balances = useContract(`${poolId}:${account}`, async (reads) => {
 		const [wallet, allowance, reward] = await Promise.all([
@@ -343,9 +343,10 @@ function PastAssignment({
 	poolId: bigint;
 	roundId: bigint;
 }) {
+	const { config } = useShell();
 	const state = useRead(
-		(source) => source.getRound(poolId, roundId),
-		[poolId, roundId],
+		(source) => source.getRound(poolId, roundId, config.deploymentId),
+		[poolId, roundId, config.deploymentId],
 	);
 	if (state.state !== "ok" || !state.data)
 		return (
