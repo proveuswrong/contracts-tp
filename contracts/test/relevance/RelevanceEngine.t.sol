@@ -471,6 +471,17 @@ contract RelevanceEngineTest is RelevanceFixture {
         engine.openSealedLeak(roundId, alice, reporter, MID, salt(alice), nonce);
     }
 
+    function test_ASealMisfiledUnderAnotherCuratorStillRegistersAndOpensForItsTarget() public {
+        uint256 roundId = threeCuratorRound();
+        allCommit(roundId, MID, MID, MID);
+        bytes32 nonce = keccak256("nonce");
+        bytes32 sealForBob = engine.leakSealHash(roundId, bob, reporter, MID, salt(bob), nonce);
+        engine.registerSealedLeak(roundId, alice, sealForBob);
+        engine.registerSealedLeak(roundId, bob, sealForBob);
+        engine.openSealedLeak(roundId, bob, reporter, MID, salt(bob), nonce);
+        assertEq(engine.seat(roundId, bob).leakReporter, reporter);
+    }
+
     function test_ASealedProofOpensOnce() public {
         uint256 roundId = threeCuratorRound();
         allCommit(roundId, MID, MID, MID);

@@ -81,7 +81,6 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
     }
 
     struct SealedLeak {
-        address accused;
         uint64 seq;
         bool opened;
     }
@@ -93,7 +92,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
     mapping(uint256 roundId => Round) private _rounds;
     mapping(uint256 roundId => mapping(address curator => Seat)) private _seats;
     mapping(uint256 roundId => address[]) private _drafted;
-    mapping(uint256 roundId => mapping(bytes32 seal => SealedLeak)) private _sealedLeaks;
+    mapping(uint256 roundId => mapping(address accused => mapping(bytes32 seal => SealedLeak))) private _sealedLeaks;
 
     error NotScheduler();
     error NotAppeals();
@@ -277,10 +276,10 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         if (!ProvisionalLeakRule.mayRegister(block.timestamp, r.timetable.revealDeadline, _disclosed(s))) {
             revert LeakRegistrationClosed();
         }
-        SealedLeak storage registration = _sealedLeaks[roundId][seal];
+        SealedLeak storage registration = _sealedLeaks[roundId][accused][seal];
         if (ProvisionalLeakRule.isRecorded(registration.seq)) revert SealAlreadyRegistered();
         seq = ++_inclusionSeq;
-        _sealedLeaks[roundId][seal] = SealedLeak(accused, uint64(seq), false);
+        registration.seq = uint64(seq);
         emit LeakRegistered(roundId, accused, seq, msg.sender, seal, false);
     }
 
@@ -296,9 +295,8 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         if (reporter == address(0)) revert ZeroReporter();
         bytes32 seal =
             RelevanceHashes.leakSeal(address(this), roundId, accused, reporter, reportThousandths, salt, sealNonce);
-        SealedLeak storage registration = _sealedLeaks[roundId][seal];
-        bool registered = ProvisionalLeakRule.isRecorded(registration.seq) && registration.accused == accused;
-        if (!registered) revert UnknownSeal();
+        SealedLeak storage registration = _sealedLeaks[roundId][accused][seal];
+        if (!ProvisionalLeakRule.isRecorded(registration.seq)) revert UnknownSeal();
         if (registration.opened) revert SealAlreadyOpened();
         if (!ProvisionalLeakRule.mayProve(block.timestamp, r.timetable.proofCutoff)) revert OutsideWindow();
         Seat storage s = _seats[roundId][accused];

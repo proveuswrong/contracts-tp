@@ -3,6 +3,18 @@ pragma solidity ^0.8.30;
 
 import {RelevanceFixture} from "./RelevanceFixture.sol";
 import {CuratorStakeLedger} from "../../src/core/relevance/CuratorStakeLedger.sol";
+import {ITransferToken, CheckedTransfer} from "../../src/core/relevance/ITransferToken.sol";
+
+/// A token whose transfer calls report failure through their return value instead of reverting.
+contract FalseReturningToken {
+    function transfer(address, uint256) external pure returns (bool) {
+        return false;
+    }
+
+    function transferFrom(address, address, uint256) external pure returns (bool) {
+        return false;
+    }
+}
 
 contract CuratorStakeLedgerTest is RelevanceFixture {
     uint256 internal constant ROUND = 1;
@@ -36,5 +48,46 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
         assertEq(stakes.totalTicketsAt(POOL, previous), 2);
         assertEq(stakes.ticketOwnerAt(POOL, 0, previous), bob);
         assertEq(stakes.ticketOwnerAt(POOL, 1, previous), alice);
+    }
+
+    function test_WithdrawStopsAtTheUnlockedBalance() public {
+        stake(alice, 2 * L);
+        vm.prank(address(engine));
+        stakes.lockSeat(POOL, ROUND, alice, L);
+        vm.startPrank(alice);
+        vm.expectRevert(CuratorStakeLedger.ExceedsUnlocked.selector);
+        stakes.withdraw(POOL, L + 1);
+        stakes.withdraw(POOL, L);
+        vm.stopPrank();
+        assertEq(token.balanceOf(alice), L);
+        assertEq(stakes.stakeOf(POOL, alice).locked, L);
+    }
+
+    function test_ExitWaitsForRoundLocksAndARejoinGetsANewStakeId() public {
+        stake(alice, L);
+        uint256 firstStakeId = stakes.stakeOf(POOL, alice).stakeId;
+        vm.prank(address(engine));
+        stakes.lockSeat(POOL, ROUND, alice, L);
+        vm.expectRevert(CuratorStakeLedger.LocksOutstanding.selector);
+        vm.prank(alice);
+        stakes.exit(POOL);
+        vm.prank(address(engine));
+        stakes.releaseLock(POOL, ROUND, alice);
+        vm.prank(alice);
+        stakes.exit(POOL);
+        assertEq(token.balanceOf(alice), L);
+        stake(alice, L);
+        assertGt(stakes.stakeOf(POOL, alice).stakeId, firstStakeId);
+    }
+
+    function test_ADepositRevertsWhenTheTokenReportsFailureOrHasNoCode() public {
+        ITransferToken[2] memory failing =
+            [ITransferToken(address(new FalseReturningToken())), ITransferToken(makeAddr("codeless token"))];
+        for (uint256 i; i < failing.length; ++i) {
+            CuratorStakeLedger ledger = new CuratorStakeLedger(failing[i], pools, address(engine));
+            vm.expectRevert(CheckedTransfer.TokenTransferFailed.selector);
+            vm.prank(alice);
+            ledger.deposit(POOL, L);
+        }
     }
 }
