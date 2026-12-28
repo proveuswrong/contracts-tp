@@ -37,6 +37,41 @@ test.describe("Browser fault and resilience journeys", () => {
 		await expect(page.locator("li.feed-item").first()).toBeVisible();
 	});
 
+	test("both indexers down: claim page loads from chain and says so, feed page reports outage without partial feed", async ({
+		page,
+		seed,
+		faults,
+	}) => {
+		const poolId = seed.poolIds[DEFAULT_NEWS_POOL_SLUG];
+		const claimId = seed.claimIds.adoptedScore;
+		await faults.setIndexer("primary", { failRequests: true });
+		await faults.setIndexer("secondary", { failRequests: true });
+
+		await page.goto(poolFeedPath(poolId));
+		await expect(
+			page.getByText("is unavailable: no indexer is answering"),
+		).toBeVisible();
+		await expect(
+			page.getByText(
+				"Ranked feeds and pool health are computed by indexers and cannot be assembled from the chain alone.",
+			),
+		).toBeVisible();
+		await expect(page.locator("li.feed-item")).toHaveCount(0);
+
+		await page.goto(claimDetailPath(poolId, claimId));
+		const sources = page.getByRole("status", { name: "Data sources" });
+		await expect(sources).toContainText(
+			"No indexer could answer with fresh data, so this page is assembled from the chain directly.",
+		);
+		await expect(page.getByText(`Claim ${claimId}`).first()).toBeVisible();
+		await expect(
+			page.getByRole("heading", { name: "Propositions", exact: true }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("heading", { name: "Article", exact: true }),
+		).toBeVisible();
+	});
+
 	test("stale indexer: content is labelled stale", async ({
 		page,
 		seed,
