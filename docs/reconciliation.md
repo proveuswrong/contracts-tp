@@ -33,20 +33,19 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 |---|---|---|
 | Timeout "paid their share" when only the challenger pays a DDR fee | OPEN (O-1) | BP L1344-1366 vs BP L912, L945, FP L225-227. CP L108-114 settles timeouts for public goods only (SQ L65), and its refund rules contradict BP L1352 |
 | Counter-stake split (FP L227, L551) vs the timeout refund (BP L1352) | RB | FP has no timeout concept and leaves DDR process to the court (FP L226); BP L1352 carves timeouts out of the challenger-loss rule |
-| Reputation reward on a timeout `ChallengeFailed` | RB | None: FP L541 and BP L1160 grant it on a final ruling, and a timeout is not a ruling (BP L1352). A timeout `Debunked` applies all effects (BP L1354) |
-| Reputation reward when a queued challenge remains | RB | Due on every final `ChallengeFailed` ruling (BP L1160, FP L541); BP L930 is silent on it rather than denying it |
+| Reputation reward on a timeout `ChallengeFailed` or with a queue remaining | RB | FP L541, BP L930, L1160, L1352-1354; implemented as accuracy decision AC-4 |
 | Court boundary and intervention authority | RS | Kleros-like court adapter (#181); no exceptional-intervention power (#183). Both are shared decisions recorded for the companion, and they agree with BP L1324-1372 |
 | Accuracy appeal crowdfunding | OPEN (O-2) | BP L1368-1372 forbids a Truth Post appeal layer; Kleros v1 has no side crowdfunding |
 | Ruling 0 (refusal to arbitrate) | OPEN (O-12) | BP L1334 defines two rulings only |
 | Evidence window end | OPEN (O-8) | BP L419 |
-| `Evidence` keyed by dispute (BP L1336) | RB | ERC-1497 keys `Evidence` by evidence group, and `Dispute` links the group (BP L1337), so each challenge has a group from filing and queued-challenge evidence is emitted on it |
+| `Evidence` keyed by dispute (BP L1336) | RB | ERC-1497 keys `Evidence` by evidence group, and `Dispute` links the group (BP L1337); implemented as AC-12 |
 | Pre-challenge author evidence in a later dispute | OPEN (O-17) | BP L404 allows it but gives it no group |
-| Arbitration cost drift for queued challenges | OPEN (O-13) | BP L923, L927. Lead ruling: revert activation on a shortfall with no top-up, because every remedy adds a rule and contradicts the blueprint's "MUST activate". The path is live only with a fixed-price adapter, and the development mock is fixed-price |
+| Arbitration cost drift for queued challenges | OPEN (O-13) | BP L923, L927. Lead ruling: no remedy, because each one adds a rule and contradicts the blueprint's "MUST activate"; implemented as AC-11 |
 | One MetaEvidence per pool | RB | BP L1338 |
 | Queue cancellation window | RB | BP L927, L929-930 |
-| Zero author bond | RB | A claim is "bonded" (BP L11, L164; FP L156, L223); BP L77 sets no minimum. Lead ruling: positive bond required, 1 wei allowed, no configurable minimum |
-| Failed challenge during a withdrawal cooldown | CONFLICT (O-14) | FP L227 and L238 restore `WithdrawPending`; BP L739, L741, L929 return to `Live`. Lead ruling: follow BP, which is complete, whereas FP is silent on what restoring a cooldown means |
-| Challenge at or after the cooldown deadline | RB | Rejected: challenges are allowed "during cooldown" (BP L738), and cooldown end triggers the bond return (BP L735, L1109). Terminal exit keys on the completed withdrawal (BP L1014) |
+| Zero author bond | RB | A claim is "bonded" (BP L11, L164; FP L156, L223) and BP L77 sets no minimum; lead ruling implemented as AC-5 |
+| Failed challenge during a withdrawal cooldown | CONFLICT (O-14) | FP L227, L238 vs BP L739, L741, L929. Lead ruling: follow BP, which is complete, whereas FP is silent on what restoring a cooldown means; implemented as AC-7 |
+| Challenge at or after the cooldown deadline | RB | BP L735, L738, L1014, L1109; implemented as AC-7 |
 
 ### Revision-pinned assessments and dispute targets
 
@@ -99,7 +98,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Gap | Class | Basis and applicability |
 |---|---|---|
 | No owner, pause or upgrade | RS | FP L189; #183 |
-| Gas cap per transfer in permissionless collection | RS | FP L509 requires that batch payouts settle independently and that a rejected transfer stay reserved, so a cap is faithful for batches. Recommended: leave a recipient-triggered single collection uncapped, because otherwise a contract recipient with an expensive receive is never paid |
+| Gas cap per transfer in permissionless collection | RS | FP L509 requires batch payouts to settle independently and a rejected transfer to stay reserved. Third-party triggers are capped; the owner and its receiving address forward all gas (`contracts/src/core/PullPayment.sol`) |
 | Receiving-address resolution at payment | RS | FP L499-511: direct-call authorization; signed updates are optional |
 | Wallet fixed at accrual | PG | CP L177 contradicts FP L507, so it stays public-goods-only |
 | Funding allocation: proportional shares, caps, holdback, accrual | PG | CP L163-177; news has no beneficiary funding |
