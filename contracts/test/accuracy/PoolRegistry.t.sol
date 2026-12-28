@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.30;
+
+import {PoolFixture} from "./PoolFixture.sol";
+import {IPoolRegistry, PoolConfig, Pool, PoolStatus} from "../../src/truthpost/PoolRegistryApi.sol";
+import {PoolRegistry, APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE} from "../../src/truthpost/PoolRegistry.sol";
+import {BPS} from "../../src/core/PoolTypes.sol";
+
+contract PoolRegistryTest is PoolFixture {
+    PoolRegistry private pools;
+
+    function setUp() public {
+        pools = new PoolRegistry();
+    }
+
+    function testFuzzDiscoveryNeverMutatesThePolicyPackage(uint16 tax, address creator) public {
+        vm.assume(creator != address(0));
+        PoolConfig memory p = config(address(this));
+        p.challenge.challengeTaxBps = uint16(bound(tax, 0, BPS));
+        uint256 successor = pools.createPool(p);
+        p.relevance.appealContributionMultiplierWad = APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE + 1;
+        vm.startPrank(creator);
+        uint256 id = pools.createPool(p);
+        assertNotEq(id, successor);
+        assertTrue(pools.poolExists(id));
+        Pool memory beforeChange = pools.pool(id);
+        assertEq(beforeChange.createdBy, creator);
+        assertEq(beforeChange.createdAt, block.timestamp);
+        assertEq(uint256(beforeChange.status), uint256(PoolStatus.Active));
+        pools.setSuccessor(id, successor);
+        pools.deprecatePool(id);
+        vm.stopPrank();
+        Pool memory afterChange = pools.pool(id);
+        assertEq(afterChange.successorPoolId, successor);
+        assertEq(uint256(afterChange.status), uint256(PoolStatus.Deprecated));
+        assertEq(abi.encode(afterChange.config), abi.encode(p));
+        assertEq(abi.encode(pools.challengeParams(id)), abi.encode(p.challenge));
+        assertEq(abi.encode(pools.relevanceParams(id)), abi.encode(p.relevance));
+        assertEq(abi.encode(pools.reputationParams(id)), abi.encode(p.reputation));
+    }
+
+    function testCreatorOnlyAndUnknownPool() public {
+        vm.expectRevert(IPoolRegistry.UnknownPool.selector);
+        pools.pool(1);
+        uint256 id = pools.createPool(config(address(this)));
+        vm.startPrank(address(23));
+        vm.expectRevert(IPoolRegistry.NotPoolCreator.selector);
+        pools.deprecatePool(id);
+        vm.expectRevert(IPoolRegistry.NotPoolCreator.selector);
+        pools.setSuccessor(id, 0);
+    }
+
+    function testRejectInvalidBoundaryParameters() public {
+        PoolConfig memory p = config(address(this));
+        p.relevance.appealContributionMultiplierWad = APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE;
+        _invalid(p);
+        p = config(address(this));
+        p.challenge.challengeTaxBps = uint16(BPS + 1);
+        _invalid(p);
+        p = config(address(this));
+        p.relevance.seatSize = 0;
+        _invalid(p);
+        p = config(address(this));
+        p.relevance.ethFeePerSeatWei = 0;
+        _invalid(p);
+        p = config(address(this));
+        p.relevance.proofWindowSeconds = 0;
+        _invalid(p);
+        p = config(address(this));
+        p.reputation.authorBustSlashBps = uint16(BPS + 1);
+        _invalid(p);
+        p = config(address(this));
+        p.evidencePolicy.cid = "";
+        _invalid(p);
+    }
+
+    function _invalid(PoolConfig memory p) private {
+        vm.expectRevert(IPoolRegistry.InvalidPoolConfig.selector);
+        pools.createPool(p);
+    }
+}

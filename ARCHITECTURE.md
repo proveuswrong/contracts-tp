@@ -31,6 +31,15 @@ The two assets never share a ledger. Ether funds author bonds, challenges, the p
 budget, appeal positions and service fees. The utility token backs curator seats and is the only
 asset slashed or redistributed for coherence, non-participation and leaks.
 
+### Accuracy
+
+The news pool registry fixes three policy references and pool economics. The claim registry owns
+revision history, bond-time and eligibility through `ICurationSubject`; the reputation ledger tracks
+only pool-author pairs. `contracts/src/core/challenge` sees a pinned target through
+`IChallengeSubject`, not the news profile. It owns queue escrow, pull credits, provider callbacks
+and dispute records. External adapters report phases and timeout funding shares separately from
+the binary arbitrator callback.
+
 ## Interface
 
 `apps/web/src/wallet` checks the signing account and network independently of reading. It uses
