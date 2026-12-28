@@ -93,6 +93,10 @@ losslessly to its 32-byte SHA-256 digest and callers verify bytes against their 
 `apps/web` is a Vite single-page application. Its development and preview servers serve
 `/runtime-config.json` from the file named by `TRUTH_POST_RUNTIME_CONFIG`, which the local stack
 generates, so one build reads any deployment and the app never imports the stack's own code.
+`apps/web/src/router` owns browser history: it matches the patterns in `apps/web/src/routes.ts`
+and is the only code that touches `window.history`. `apps/web/src/shell/theme.ts` owns the
+reader's light, dark or system theme choice: it alone reads and writes it in local storage and sets
+the document root's theme.
 
 The browser-safe `@truth-post/sdk` entry point exports the transaction and hash functions from
 `packages/sdk/src/write`. The ballot form verifies new and recovered openings against the chosen
