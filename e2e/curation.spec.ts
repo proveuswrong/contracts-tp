@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
 import * as sdk from "@truth-post/sdk";
-import { appealChainsAbi } from "@truth-post/sdk/abis";
+import {
+	appealChainsAbi,
+	cancelReasonCode,
+	roundStatusCode,
+	seatOutcomeCode,
+} from "@truth-post/sdk/abis";
 import { getSyntheticAccount } from "@truth-post/stack/config";
 import type { SeedManifest } from "@truth-post/stack/seed";
 import {
@@ -28,6 +33,7 @@ const PROPOSE_POSITION = "Propose position";
 const SCORE = {
 	committed: "0.600",
 	forged: "0.100",
+	leaked: "0.420",
 	upheld: "0.25",
 	contested: "0.85",
 } as const;
@@ -380,4 +386,65 @@ test("a forged opening is refused, and no reveal is offered after the reveal dea
 	await expect(page.getByText("Reporting has closed.")).toBeVisible();
 	await expect(reveal).toHaveCount(0);
 	expect((await read.seat(round.roundId, curator)).revealed).toBe(false);
+});
+
+test("a round without quorum is cancelled and returns only the revealers' locks", async ({
+	page,
+}) => {
+	const { deployment, read, send, travelTo } = protocol();
+	const round = await freshRound();
+	const [revealer, absent] = round.drafted;
+	const opening = await commitDirectly(
+		round.roundId,
+		revealer,
+		SCORE.committed,
+	);
+	await travelTo((await round.timetable()).commitDeadline);
+	await send(
+		sdk.prepareReveal({ deployment, roundId: round.roundId, ...opening }),
+		revealer,
+	);
+	await travelTo((await round.timetable()).proofCutoff);
+	await visitAs(page, round.path, round.author);
+	await transact(page, "Issue ruling");
+	await expect(page.getByText("Reason: Quorum failed.")).toBeVisible();
+	await transact(page, "Settle seats");
+	expect(await read.round(round.roundId)).toMatchObject({
+		status: roundStatusCode.Cancelled,
+		cancelReason: cancelReasonCode.QuorumFailed,
+	});
+	expect((await read.seat(round.roundId, revealer)).outcome).toBe(
+		seatOutcomeCode.ReturnedAfterFailedRound,
+	);
+	expect((await read.seat(round.roundId, absent)).outcome).toBe(
+		seatOutcomeCode.NonParticipant,
+	);
+});
+
+test("a reporter proves a leaked opening and is credited the penalty at seat settlement", async ({
+	page,
+}) => {
+	const { read, travelTo } = protocol();
+	const round = await freshRound();
+	const [accused] = round.drafted;
+	const { salt } = await commitDirectly(round.roundId, accused, SCORE.leaked);
+	const reporter = getSyntheticAccount("reporterMarco").address;
+	const before = await read.rewardBalance(round.poolId, reporter);
+	await visitAs(page, round.path, reporter);
+	await page.getByText("Report a leak").click();
+	await page.getByLabel("Reporting method").selectOption("Report openly");
+	await page.getByLabel("Accused curator").fill(accused);
+	await page.getByLabel("Leaked score").fill(SCORE.leaked);
+	await page.getByLabel("Leaked salt").fill(salt);
+	await transact(page, "Report leak");
+	const seat = await read.seat(round.roundId, accused);
+	expect(seat.leakReporter).toBe(reporter);
+	await travelTo((await round.timetable()).proofCutoff);
+	await refresh(page);
+	await transact(page, "Issue ruling");
+	const { relevance } = (await read.pool(round.poolId)).config;
+	await transact(page, "Settle seats");
+	expect((await read.rewardBalance(round.poolId, reporter)) - before).toBe(
+		BigInt(relevance.leakSlashMultiplier) * seat.seats * relevance.seatSize,
+	);
 });
