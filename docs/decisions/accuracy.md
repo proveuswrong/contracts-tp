@@ -11,9 +11,49 @@ details, not empirical calibration of the mechanism.
 | AC-4 | Each failed court challenge earns the configured reward, including one followed by a queued challenge. Timeout failure earns nothing. Either kind of debunking slashes. | BP Flow D step 10, Author Reputation Model and Timeout And Fallback | A timeout has no favorable court ruling, while forfeiture explicitly has the same economic impact as debunking on the merits. |
 | AC-5 | Interpret “bonded claim” as a positive bond, with one wei sufficient. Reject a decrease to zero. | BP lines 11, 77, 164 and Flow H | There is no configurable minimum. Zero collateral would allow exit without the withdrawal cooldown. |
 | AC-6 | Use the first successful claim mutation at or after a bond adjustment deadline as its accrual block. Anyone may apply it. Quote the new price as soon as the deadline arrives. Only one adjustment may be pending. | BP Bond Adjustment and Flow C | A timestamp does not identify a historical block. Snapshot before changing rate; never backdate. A cancelled increase returns its extra deposit. |
-| AC-7 | Challenge filing closes at the cooldown deadline. Anyone can complete an unchallenged withdrawal then. Only completion or final debunking notifies the scheduler of exit. A challenge cancels withdrawal; successful defense restores editing or live publication, never a cooldown. | BP lines 735–741, 929 and Flow H | The news-specific transition for withdrawal overrides the general restoration statement in FP Accuracy layer. |
-| AC-8 | Revision numbers start at one. Pin a digest of pool, claim, revision, all content references and policy versions. Keep the immutable revision data and optional history pointer. Initial evidence uses content identifiers containing hashes. Additional author evidence before a challenge has challenge ID zero; anyone can append to an active dispute in the adapter's evidence phase. | BP Claim, EvidenceItem and Flow B | Treat structural presence separately from admissibility and availability. One required counter-evidence pointer at filing bounds work when a queued challenge activates. |
+| AC-7 | Challenge filing closes at the cooldown deadline. Anyone can complete an unchallenged withdrawal then. Only completion or final debunking notifies the scheduler of exit. A challenge cancels withdrawal; successful defense restores editing or live publication, never a cooldown. | BP lines 735–741, 929 and Flow H; O-14 | Pending author resolution of O-14, follow the news-specific transition rather than the general restoration statement in FP Accuracy layer. |
+| AC-8 | Revision numbers start at one. Pin a digest of pool, claim, revision, all content references and policy versions. Keep the immutable revision data and optional history pointer. Initial evidence uses content identifiers containing hashes. Additional author evidence before a challenge has challenge ID zero; anyone can append while queued or during the adapter's evidence phase. | BP Claim, EvidenceItem and Flow B | Treat structural presence separately from admissibility and availability. Require a counter-evidence pointer at filing; further evidence never needs to be replayed at activation. |
 | AC-9 | Queue order is per claim. On a failed challenge or cancellation the next head alone gets a fresh window. At its deadline anyone can activate it. On debunking all remaining rows immediately read as refunded; anyone can materialize each refund once for its challenger. | BP Flow D steps 5, 9 and 10 | No unbounded refund loop. Author and challenger payments, including bond returns, become pull credits in the challenge manager; only the credited account can send them to a chosen receiver. The pool budget and court receive funds directly. |
 | AC-10 | The internal dispute ID equals its challenge ID. Scope external IDs by arbitrator and use the pool ID as the evidence-policy ID. Ruling one means failed challenge, two debunked and zero refusal. A refusal leaves the active challenge for the party-triggered timeout measured from activation. | BP dispute resolution integration | Distinguish refusal from a verdict. Timeout needs payment flags but not a responsive phase lookup: snapshot the latest court phase if available, otherwise retain the last recorded phase. |
 | AC-11 | Require a fixed-price adapter for queue liveness. A lower activation fee returns the difference; a higher one reverts with `ArbitrationFeeShortfall`. | BP Flow D steps 5 and 9; O-13 | No rule assigns a shortfall. A price increase after the cancellation window can indefinitely block the head, the queue and the claim. There is no top-up, second cancellation window or cross-escrow subsidy. |
 | AC-12 | Use the challenge ID as the evidence group from filing, including queued submissions. Bind that group to the external dispute at activation without replaying earlier evidence. | BP lines 417–419 and 1336–1337; O-17 | The external dispute may not exist at submission. Author submissions with no challenge have no group and emit only the application evidence event. |
+
+## Intentional Forge diagnostics
+
+Each row identifies a diagnostic by function and operation. The challenge manager enters its
+transient guard before the protected body and clears it on return. The two unguarded payment
+entries accept only the immutable subject: one receives a forfeited bond, the other books an
+exactly funded credit. Neither can withdraw, settle or change queue order.
+
+| Contract and operation | Diagnostic | Why retained |
+|---|---|---|
+| PoolRegistry multiplier bound | unsafe-typecast | The fixed scale of 10^18 fits in the 128-bit multiplier field before division. |
+| ReputationLedger constructor | missing-zero-check | Deployment must validate the predicted registry addresses together; a nonzero address alone cannot establish correct wiring. |
+| ReputationLedger epoch loop | block-timestamp | Calendar epochs use chain time, not block height. |
+| ReputationLedger epoch low bit | block-timestamp | Each selected bit applies a power of retention for the same elapsed epoch count. |
+| ReputationLedger scale | divide-before-multiply | The remainder term restores all fractional contributions before the final floor while keeping products bounded. |
+| MockArbitrator balance | locked-ether | AC-2 excludes fee recipients from the development adapter. |
+| MockArbitrator executable phase | block-timestamp | A simulated appeal closes exactly at its deadline. |
+| ClaimRegistry initial evidence | require-revert-in-loop | Reject the whole caller-supplied revision on any empty pointer; partial publication is not valid. |
+| ClaimRegistry ClaimUpdated | reentrancy-events | Snapshot the resulting state after immutable ledger, manager or lifecycle calls, none of which pays an author or challenger directly. |
+| ClaimRegistry withdrawal due | block-timestamp | Cooldown ends at the first timestamp at or beyond the deadline. |
+| ClaimRegistry adjustment maturity | block-timestamp | The grace period is in seconds; AC-6 defines the corresponding accrual block. |
+| ChallengeManager onChallengeOpened | reentrancy-no-eth | The guard is already set when the subject pauses the claim and may credit a cancelled increase. |
+| ChallengeManager activation ChallengeUpdated | reentrancy-events | The guarded activation writes active status before announcing it and calling the court. |
+| ChallengeManager activation QueueUpdated | reentrancy-events | The active head is installed before the log and cannot be replaced during the protected call. |
+| ChallengeManager AccuracyCredit | reentrancy-events | Each log follows its own balance increase; a new credit during withdrawal follows the original debit log. |
+| ChallengeManager MetaEvidence | reentrancy-events | The pool marker is set before emission and before the guarded dispute creation. |
+| ChallengeManager createDispute | arbitrary-send-eth | Only the immutable pool court receives the fee, bounded by this challenge's escrow. |
+| ChallengeManager Dispute | reentrancy-events | The external identifier is available only upon return; the guard bars synchronous adjudication. |
+| ChallengeManager DisputeUpdated | reentrancy-events | Mirror the court result before reporting its stored phase; protected calls serialize updates. |
+| ChallengeManager EvidenceAdded | reentrancy-events | The immutable item is stored before emission; guarded admission prevents a competing append. |
+| ChallengeManager Evidence | reentrancy-events | The pool lookup is read-only; the group is fixed by the already stored challenge. |
+| ChallengeManager appealPeriod | unused-return | Only the deadline is mirrored; the external court alone enforces the start of its appeal period. |
+| ChallengeManager onChallengeResolved | reentrancy-no-eth | The guard and finalized status precede the subject callback; forfeited collateral returns through the subject-only receiver. |
+| ChallengeManager settlement ChallengeUpdated | reentrancy-events | Report the final outcome after atomic settlement, with no call to either party's wallet. |
+| ChallengeManager settlement QueueUpdated | reentrancy-events | Report the queue after resolution; protected entry prevents a head change during settlement. |
+| ChallengeManager onQueueEmptied | reentrancy-no-eth | The last cancellation removes the head before the guarded callback restores the subject. |
+| ChallengeManager cancellation check | block-timestamp | The cancellation window excludes its end. |
+| ChallengeManager cancellation QueueUpdated | reentrancy-events | Report the new head or the empty queue after subject restoration, still under the guard. |
+| ChallengeManager activation check | block-timestamp | The activation interval includes the instant cancellation closes. |
+| ChallengeManager timeout check | block-timestamp | Measure the full timeout from activation, not the earlier filing time. |

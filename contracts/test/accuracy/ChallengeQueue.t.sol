@@ -8,8 +8,7 @@ import {
     IChallengeManager,
     ChallengeQueue,
     ChallengeStatus,
-    ReasonType,
-    CANCELLATION_WINDOW
+    ReasonType
 } from "../../src/core/challenge/ChallengeManagerApi.sol";
 
 contract ChallengeQueueTest is AccuracyFixture {
@@ -22,6 +21,10 @@ contract ChallengeQueueTest is AccuracyFixture {
         uint256 tax = manager.challenge(first).quote.challengeTaxWei;
         uint256 next = file(id, SECOND, ReasonType.ScopeViolation);
         uint256 behind = file(id, THIRD, ReasonType.NonFalsifiable);
+        (, ChallengeQueue memory projected) = claims.claim(id);
+        assertEq(projected.activeChallengeId, first);
+        assertEq(projected.firstQueuedChallengeId, next);
+        assertEq(projected.queuedChallengeCount, 2);
         assertEq(inflows[poolId][Inflow.ChallengeTax], tax);
         assertEq(address(court).balance, ARBITRATION_FEE);
         assertEq(manager.challenge(next).cancellationWindowEndsAt, 0);
@@ -31,7 +34,8 @@ contract ChallengeQueueTest is AccuracyFixture {
         manager.cancelChallenge(next);
         ruleOn(first, FAILED);
         uint256 end = manager.challenge(next).cancellationWindowEndsAt;
-        assertEq(end, block.timestamp + CANCELLATION_WINDOW);
+        uint256 firstWindow = end - vm.getBlockTimestamp();
+        assertEq(firstWindow, 1 days);
         assertEq(manager.challenge(behind).cancellationWindowEndsAt, 0);
         assertEq(manager.queue(id).activeChallengeId, 0);
         assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Challenged));
@@ -48,7 +52,7 @@ contract ChallengeQueueTest is AccuracyFixture {
         assertEq(manager.creditOf(SECOND), price(id));
         assertEq(manager.challenge(behind).queuePosition, 1);
         uint256 secondEnd = manager.challenge(behind).cancellationWindowEndsAt;
-        assertEq(secondEnd, block.timestamp + CANCELLATION_WINDOW);
+        assertEq(secondEnd - vm.getBlockTimestamp(), firstWindow);
         vm.warp(secondEnd);
         vm.prank(THIRD);
         vm.expectRevert(IChallengeManager.WrongWindow.selector);

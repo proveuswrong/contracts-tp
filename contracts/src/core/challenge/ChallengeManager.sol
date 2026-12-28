@@ -16,6 +16,7 @@ import {
 } from "./ChallengeManagerApi.sol";
 import {IArbitrator, IDisputeAdapter, DisputePhase} from "./IArbitrator.sol";
 import {ChallengeParams, BPS} from "../PoolTypes.sol";
+import {PullPayment} from "../PullPayment.sol";
 import {
     IChallengeSubject,
     ChallengeTarget,
@@ -75,9 +76,8 @@ contract ChallengeManager is IChallengeManager {
         if (amount == 0) revert NothingToWithdraw();
         if (receiver == address(0)) revert TransferFailed();
         creditOf[msg.sender] = 0;
-        (bool paid,) = receiver.call{value: amount}("");
-        if (!paid) revert TransferFailed();
         emit AccuracyWithdrawal(msg.sender, receiver, amount);
+        if (!PullPayment.tryPay(receiver, amount, false)) revert TransferFailed();
     }
 
     function queue(uint256 claimId) external view returns (ChallengeQueue memory) {

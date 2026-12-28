@@ -52,11 +52,11 @@ contract ClaimRegistryTest is AccuracyFixture {
         assertNotEq(initialTarget, bytes32(0));
         uint256 liveBlocks = 7;
         uint256 editingBlocks = 2;
-        vm.roll(block.number + liveBlocks);
+        vm.roll(vm.getBlockNumber() + liveBlocks);
         claims.initiateAmendment(id);
         (, bool eligible) = claims.assessmentTarget(poolId, id);
         assertFalse(eligible);
-        vm.roll(block.number + editingBlocks);
+        vm.roll(vm.getBlockNumber() + editingBlocks);
         assertEq(integral(id), BOND * liveBlocks);
         RevisionInput memory amended = content();
         amended.claimManifestCid = "amended";
@@ -113,11 +113,11 @@ contract ClaimRegistryTest is AccuracyFixture {
         vm.warp(deadline - 1);
         vm.expectRevert(IClaimRegistry.NotReady.selector);
         claims.applyBondAdjustment(id);
-        vm.roll(block.number + oldBlocks);
+        vm.roll(vm.getBlockNumber() + oldBlocks);
         vm.warp(deadline);
         vm.prank(CHALLENGER);
         claims.applyBondAdjustment(id);
-        vm.roll(block.number + newBlocks);
+        vm.roll(vm.getBlockNumber() + newBlocks);
         assertEq(integral(id), BOND * oldBlocks + increased * newBlocks);
         assertEq(address(claims).balance, increased);
     }
@@ -152,7 +152,7 @@ contract ClaimRegistryTest is AccuracyFixture {
     function testCompleteWithdrawalFreezesHistoryAndCreditsEvenIfAuthorRejectsPayment() public {
         uint256 id = publish();
         uint256 liveBlocks = 4;
-        vm.roll(block.number + liveBlocks);
+        vm.roll(vm.getBlockNumber() + liveBlocks);
         claims.initiateWithdrawal(id);
         uint256 deadline = readClaim(id).withdrawalAvailableAt;
         assertEq(deadline, block.timestamp + pools.pool(poolId).config.withdrawalCooldownSeconds);
@@ -164,7 +164,8 @@ contract ClaimRegistryTest is AccuracyFixture {
         vm.prank(CHALLENGER);
         claims.completeWithdrawal(id);
         assertTrue(exited[id]);
-        vm.roll(block.number + 1_000_000);
+        uint256 blocksSinceWithdrawal = 1_000_000;
+        vm.roll(vm.getBlockNumber() + blocksSinceWithdrawal);
         (uint256 value, ConfidenceAccrualState state) = claims.confidence(id);
         assertEq(value, BOND * liveBlocks);
         assertEq(uint256(state), uint256(ConfidenceAccrualState.Terminated));

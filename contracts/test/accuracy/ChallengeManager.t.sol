@@ -5,6 +5,7 @@ import {AccuracyFixture} from "./AccuracyFixture.sol";
 import {Claim, IClaimRegistry, OperationalState, RevisionInput} from "../../src/truthpost/ClaimRegistryApi.sol";
 import {
     IChallengeManager,
+    IAccuracyCredits,
     Challenge,
     ChallengeQuote,
     ReasonType,
@@ -18,6 +19,33 @@ import {DisputePhase} from "../../src/core/challenge/IArbitrator.sol";
 import {WAD} from "../../src/core/PoolTypes.sol";
 
 contract ChallengeManagerTest is AccuracyFixture {
+    uint256 private secondWithdrawal;
+
+    receive() external payable {
+        claims.completeWithdrawal(secondWithdrawal);
+        vm.expectRevert(IAccuracyCredits.ReentrantCall.selector);
+        manager.withdrawCredit(payable(CHALLENGER));
+    }
+
+    function testWithdrawalEventPrecedesNewCreditFromReceiverAndNestedWithdrawalIsBlocked() public {
+        uint256 first = publish();
+        secondWithdrawal = publish();
+        claims.initiateWithdrawal(first);
+        claims.initiateWithdrawal(secondWithdrawal);
+        vm.warp(readClaim(secondWithdrawal).withdrawalAvailableAt);
+        claims.completeWithdrawal(first);
+        vm.expectEmit(address(manager));
+        emit IAccuracyCredits.AccuracyWithdrawal(address(this), address(this), BOND);
+        vm.expectEmit(address(manager));
+        emit IAccuracyCredits.AccuracyCredit(address(this), BOND);
+        manager.withdrawCredit(payable(address(this)));
+        assertTrue(exited[secondWithdrawal]);
+        assertEq(manager.creditOf(address(this)), BOND);
+        assertEq(address(manager).balance, BOND);
+        manager.withdrawCredit(payable(CHALLENGER));
+        assertEq(CHALLENGER.balance, BOND);
+    }
+
     function testQuoteMinimumAndPinnedIncreaseAtGraceBoundary() public {
         uint256 tiny = claims.createClaim{value: 1}(poolId, content());
         ChallengeQuote memory q = manager.quoteChallenge(tiny);
@@ -132,32 +160,33 @@ contract ChallengeManagerTest is AccuracyFixture {
         uint256 id = publish();
         claims.initiateBondAdjustment{value: 1}(id, BOND + 1);
         uint256 liveBlocks = 4;
-        vm.roll(block.number + liveBlocks);
+        vm.roll(vm.getBlockNumber() + liveBlocks);
         uint256 challengeId = file(id, CHALLENGER, ReasonType.NonFalsifiable);
         assertEq(manager.creditOf(address(this)), 1);
         assertEq(readClaim(id).bondAdjustmentEffectiveAt, 0);
         vm.expectRevert(IClaimRegistry.WrongState.selector);
         claims.initiateAmendment(id);
-        vm.roll(block.number + 7);
+        uint256 disputeBlocks = 7;
+        vm.roll(vm.getBlockNumber() + disputeBlocks);
         ruleOn(challengeId, FAILED);
         Claim memory c = readClaim(id);
         assertEq(uint256(c.operationalState), uint256(OperationalState.Live));
         assertEq(c.confidenceIntegral, BOND * liveBlocks);
-        assertEq(c.lastConfidenceAccrualBlock, block.number);
+        assertEq(c.lastConfidenceAccrualBlock, vm.getBlockNumber());
         assertEq(uint256(c.adjudicationOutcome), FAILED);
         assertEq(uint256(c.adjudicationSource), uint256(AdjudicationSource.DDR));
         assertEq(ledger.reputation(poolId, address(this)).repWad, 2 * WAD);
         assertEq(manager.creditOf(address(this)), 188);
         assertEq(inflows[poolId][Inflow.FailedChallengeShare], 63);
         assertEq(address(claims).balance, BOND);
-        vm.roll(block.number + 1);
+        vm.roll(vm.getBlockNumber() + 1);
         assertEq(integral(id), BOND * (liveBlocks + 1));
     }
 
     function testDefenseRestoresPendingEditThenResetsOnlyCurrentOutcome() public {
         uint256 id = publish();
         uint256 liveBlocks = 2;
-        vm.roll(block.number + liveBlocks);
+        vm.roll(vm.getBlockNumber() + liveBlocks);
         claims.initiateAmendment(id);
         uint256 challengeId = file(id, CHALLENGER, ReasonType.TemplateViolation);
         RevisionInput memory r = content();
@@ -166,7 +195,8 @@ contract ChallengeManagerTest is AccuracyFixture {
         claims.finalizeAmendment(id, r);
         ruleOn(challengeId, FAILED);
         assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.PendingEdit));
-        vm.roll(block.number + 8);
+        uint256 resumedEditingBlocks = 8;
+        vm.roll(vm.getBlockNumber() + resumedEditingBlocks);
         assertEq(integral(id), BOND * liveBlocks);
         claims.finalizeAmendment(id, r);
         Claim memory c = readClaim(id);
@@ -205,7 +235,7 @@ contract ChallengeManagerTest is AccuracyFixture {
         uint256 other = publish();
         uint256 challengeId = file(id, CHALLENGER, ReasonType.TemplateViolation);
         uint256 disputeBlocks = 7;
-        vm.roll(block.number + disputeBlocks);
+        vm.roll(vm.getBlockNumber() + disputeBlocks);
         ruleOn(challengeId, DEBUNKED);
         assertTrue(exited[id]);
         assertFalse(exited[other]);
