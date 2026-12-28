@@ -12,12 +12,14 @@ across sources or sections are separate checks, not distinct features or tests.
   formulas, schemas, reference defaults and other rules without an uppercase keyword.
 - `classification`: specified, conflicting, underspecified or open. This describes the source,
   not whether code works. Notes reference source lines (`BP:323`, `FP:541`), implementation
-  decisions (`D-`) and open questions (`O-`). External adjudication and production independence
+  [decisions](decisions.md) (`D-`), [accuracy choices](decisions/accuracy.md) (`AC-`) and
+  [open questions](open-questions.md) (`O-`). External adjudication and production independence
   are outside this local mock deployment; beneficiary funding is outside the news profile.
 - `status`: planned means no implementation verified yet. Implemented means code inspected;
   tested additionally requires an independently run passing case sensitive to this obligation.
   Blocked means a decision prevents conformance; not-applicable records a scope exclusion.
-  A module name is a target until replaced with an implementation path.
+  A module name is a target until replaced with an implementation path. Test references give
+  the file and case name; a mock-provider case checks only the local adapter boundary.
 
 Run `node docs/traceability.mjs` after edits to validate identifiers and refresh the table.
 
@@ -25,9 +27,9 @@ Run `node docs/traceability.mjs` after edits to validate identifiers and refresh
 
 | Status | specified | conflicting | underspecified | open | Total |
 | --- | --- | --- | --- | --- | --- |
-| planned | 1853 | 0 | 7 | 0 | 1860 |
-| implemented | 0 | 0 | 0 | 0 | 0 |
-| tested | 0 | 0 | 0 | 0 | 0 |
-| blocked | 0 | 7 | 12 | 13 | 32 |
+| planned | 1752 | 5 | 7 | 0 | 1764 |
+| implemented | 22 | 0 | 0 | 0 | 22 |
+| tested | 81 | 0 | 0 | 0 | 81 |
+| blocked | 0 | 2 | 10 | 18 | 30 |
 | not-applicable | 41 | 0 | 0 | 0 | 41 |
-| Total | 1894 | 7 | 19 | 13 | 1933 |
+| Total | 1896 | 7 | 17 | 18 | 1938 |
