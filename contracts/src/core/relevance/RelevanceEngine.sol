@@ -31,7 +31,7 @@ import {NonReentrant} from "./NonReentrant.sol";
 /// module opens appeal juries; commits and reveals come from the drafted curator itself, and every other step,
 /// including the cancellation of a round whose draft or quorum fails, is permissionless. A state-changing
 /// call's work is bounded by its arguments, except that `draft` visits up to
-/// `DRAFT_VISIT_MULTIPLE * min(T, plannedSeats)` tickets in one call; a large enough jury exceeds a block
+/// `min(T, DRAFT_VISIT_MULTIPLE * plannedSeats)` tickets in one call; a large enough jury exceeds a block
 /// (open question O-15). Windows are half-open: commits in `[draftedAt, commitDeadline)`, reveals in
 /// `[commitDeadline, revealDeadline)`, proofs before `proofCutoff`.
 contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant {
