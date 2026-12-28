@@ -38,6 +38,10 @@
 	--rule-heavy: 3px;
 	--focus-width: 3px;
 	--duration: 160ms;
+	--overlay-gutter: var(--space-4);
+	--overlay-max-width: calc(100vw - 2 * var(--overlay-gutter));
+	--layer-toasts: 1;
+	--layer-skip-link: 2;
 
 	--paper: #fbfaf6;
 	--paper-raised: #ffffff;
