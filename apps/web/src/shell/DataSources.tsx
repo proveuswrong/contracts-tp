@@ -1,6 +1,6 @@
 import type { FetchAttempt } from "@truth-post/content";
 import type { Provenance } from "@truth-post/sdk";
-import { formatInteger } from "@truth-post/sdk";
+import { formatInteger, provenanceAtBlock } from "@truth-post/sdk";
 import { classes } from "../ui/classes.ts";
 import { Button } from "../ui/index.ts";
 import { useShell } from "./ShellContext.tsx";
@@ -19,13 +19,15 @@ function skipped(provenance: Provenance): string {
  * lower bound.
  */
 export function DataSources({
-	answer: { provenance, refreshing },
+	answer: { provenance: probed, refreshing },
 	asOfBlock,
 }: {
 	answer: ReadAnswer<unknown>;
 	asOfBlock?: bigint;
 }) {
 	const { refresh } = useShell();
+	const provenance =
+		asOfBlock === undefined ? probed : provenanceAtBlock(probed, asOfBlock);
 	const freshness = provenance.freshness;
 	const degraded =
 		provenance.stale ||
