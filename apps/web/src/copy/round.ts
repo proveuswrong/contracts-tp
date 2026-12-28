@@ -36,7 +36,8 @@ export const ROUND_STATUS: Readonly<
 	Scheduled: {
 		label: ROUND_STEP_LABEL.Scheduled,
 		tone: "neutral",
-		explanation: "Curators are drafted; the commit window has not opened.",
+		explanation:
+			"The round is open and its jury has not been drafted yet; the commit window has not opened.",
 	},
 	CommitOpen: {
 		label: "Commit window open",
@@ -52,7 +53,7 @@ export const ROUND_STATUS: Readonly<
 		label: ROUND_STEP_LABEL.Scoring,
 		tone: "info",
 		explanation:
-			"Reveals are closed; leak proofs can still be filed before the score is issued.",
+			"Reveals are closed. Leak proofs are accepted only before the proof cutoff, which does not move if the score is issued later.",
 	},
 	Finalized: {
 		label: ROUND_STEP_LABEL.Finalized,
@@ -101,12 +102,12 @@ export const APPEAL_LEVEL_STATUS: Readonly<
 	ContestedAwaitingJury: {
 		label: "Contested",
 		tone: "caution",
-		explanation: `${CONTEST_RULE}; that jury has not been drawn yet.`,
+		explanation: `${CONTEST_RULE}; that jury has not been committed yet.`,
 	},
 	JuryActive: {
-		label: "Appeal jury sitting",
+		label: "Appeal jury committed",
 		tone: "caution",
-		explanation: `${CONTEST_RULE}; that jury is now sitting.`,
+		explanation: `${CONTEST_RULE}; that jury is committed, and its seats may still be drawing, retrying or ruling.`,
 	},
 	Adjudicated: {
 		label: "Ruled by appeal jury",
