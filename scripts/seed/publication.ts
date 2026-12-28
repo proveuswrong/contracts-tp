@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+	type AdjudicationOutcome,
 	ArticleBodySchema,
 	ChallengeStatementSchema,
 	ClaimManifestSchema,
@@ -31,6 +32,14 @@ const publishedAt = "2042-06-12T18:00:00Z";
 const geography = "Lantern Shoals (fictional)";
 const timeframe = { description: "Evening watch", startsAt: publishedAt };
 const source = "Lantern Shoals register (synthetic)";
+
+type Correction = {
+	predecessor: { claimManifestCid: string; revisionHistoryCid: string };
+	currentRevision: number;
+	priorAdjudicationOutcome: AdjudicationOutcome;
+	headline: string;
+	summary: string;
+};
 
 function pinned(result: PublishResult) {
 	assert(result.meetsRedundancyTarget, JSON.stringify(result.failed));
@@ -72,8 +81,29 @@ export async function openNewsroom(repoRoot: string, urls: StackUrls) {
 			mimeType: "application/json",
 		});
 	}
-	async function revision(key: keyof typeof stories, pool: PoolPolicyBundle) {
-		const [author, headline, summary] = stories[key];
+	async function revision(
+		key: keyof typeof stories,
+		pool: PoolPolicyBundle,
+		correction?: Correction,
+	) {
+		const [author, originalHeadline, originalSummary] = stories[key];
+		const headline = correction?.headline ?? originalHeadline;
+		const summary = correction?.summary ?? originalSummary;
+		const previousManifestCid =
+			correction?.predecessor.claimManifestCid ?? null;
+		const entries = correction
+			? (
+					await client.fetchJson(
+						correction.predecessor.revisionHistoryCid,
+						RevisionHistorySchema,
+					)
+				).value.entries
+			: [];
+		if (correction) {
+			const previous = entries.at(-1);
+			assert.equal(previous?.revision, correction.currentRevision);
+			assert.equal(previous?.manifestCid, previousManifestCid);
+		}
 		const { outlet } = getSyntheticAccount(author);
 		const item = await evidence(summary);
 		const article = await publish(ArticleBodySchema, {
@@ -89,7 +119,7 @@ export async function openNewsroom(repoRoot: string, urls: StackUrls) {
 			claimTemplateVersion: pool.claimTemplate.templateVersion,
 			evidencePolicyVersion: pool.evidencePolicy.policyVersion,
 		};
-		const revisionNumber = 1;
+		const revisionNumber = (correction?.currentRevision ?? 0) + 1;
 		const manifest = await publish(ClaimManifestSchema, {
 			schema: DOCUMENT_SCHEMAS.claimManifest,
 			poolSlug: pool.slug,
@@ -113,12 +143,13 @@ export async function openNewsroom(repoRoot: string, urls: StackUrls) {
 			],
 			timeframe,
 			revision: revisionNumber,
-			previousManifestCid: null,
+			previousManifestCid,
 			publishedAt,
 		});
 		const history = await publish(RevisionHistorySchema, {
 			schema: DOCUMENT_SCHEMAS.revisionHistory,
 			entries: [
+				...entries,
 				{
 					revision: revisionNumber,
 					manifestCid: manifest.cid,
@@ -126,7 +157,8 @@ export async function openNewsroom(repoRoot: string, urls: StackUrls) {
 					evidenceCids: content.initialEvidenceCids,
 					createdAt: publishedAt,
 					summary,
-					priorAdjudicationOutcome: null,
+					priorAdjudicationOutcome:
+						correction?.priorAdjudicationOutcome ?? null,
 				},
 			],
 		});
