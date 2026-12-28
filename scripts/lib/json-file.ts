@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fsp from "node:fs/promises";
 import path from "node:path";
 
-const JSON_INDENT = 2;
+export const JSON_INDENT = 2;
 
 export async function writeJsonAtomic(
 	filePath: string,

@@ -3,12 +3,19 @@ import type {
 	GatewayFaultConfig,
 	GatewayFaultPatch,
 } from "@truth-post/content/gateway";
+import { type FaultConfig, INDEXER_ROUTES } from "@truth-post/sdk";
 
 export const DEFAULT_GATEWAY_FAULTS: GatewayFaultConfig = {
 	failRequests: false,
 	delayMs: 0,
 	corruptBytes: false,
 	corruptCids: [],
+};
+
+export const DEFAULT_INDEXER_FAULTS: FaultConfig = {
+	stopFollowing: false,
+	serveStaleBlocks: 0,
+	failRequests: false,
 };
 
 export interface GatewayFaultResponse {
@@ -92,4 +99,51 @@ export async function resetGatewayFaults(
 	baseUrl: string,
 ): Promise<GatewayFaultResponse> {
 	return setGatewayFaults(baseUrl, DEFAULT_GATEWAY_FAULTS);
+}
+
+export function parseIndexerFaultResponse(
+	raw: string,
+	url: string,
+): FaultConfig {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		throw new Error(
+			`Fault response from indexer (${url}) was not valid JSON: ${raw}`,
+		);
+	}
+	return INDEXER_ROUTES.setFaults.validateResponse(parsed).faults;
+}
+
+export async function setIndexerFaults(
+	baseUrl: string,
+	patch: Partial<FaultConfig>,
+): Promise<FaultConfig> {
+	const url = `${baseUrl.replace(/\/$/, "")}${INDEXER_ROUTES.setFaults.path}`;
+	let response: Response;
+	try {
+		response = await fetch(url, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify(patch),
+		});
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		throw new Error(`Fault request to indexer (${url}) failed: ${message}`);
+	}
+
+	const raw = await response.text();
+	if (!response.ok) {
+		throw new Error(
+			`Fault request to indexer (${url}) returned HTTP ${response.status}: ${raw}`,
+		);
+	}
+	return parseIndexerFaultResponse(raw, url);
+}
+
+export async function resetIndexerFaults(
+	baseUrl: string,
+): Promise<FaultConfig> {
+	return setIndexerFaults(baseUrl, DEFAULT_INDEXER_FAULTS);
 }

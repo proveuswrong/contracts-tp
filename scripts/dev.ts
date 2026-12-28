@@ -1,3 +1,4 @@
+import { JSON_INDENT } from "./lib/json-file.ts";
 import { resolveRepoRoot, runCliMain } from "./lib/services.ts";
 import {
 	DEFAULT_LOCAL_STACK_OPTIONS,
@@ -73,7 +74,7 @@ async function main(): Promise<void> {
 					: 0,
 			},
 			null,
-			2,
+			JSON_INDENT,
 		)}\n`,
 	);
 

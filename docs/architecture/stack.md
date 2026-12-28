@@ -21,7 +21,9 @@ deployment (serialized across concurrent runs by an atomic PID-and-token lock fi
 directory alongside the resolved contracts checkout so Foundry's broadcast recovery state never
 collides), SDK ABI
 generation, independent content gateways, independent indexers, Vite web app serving
-`/runtime-config.json`, and allowlist-bounded runtime state resets. `scripts/lib/stack-runner.ts`
+`/runtime-config.json`, and allowlist-bounded runtime state resets. `scripts/lib/faults.ts` and `scripts/fault.ts` drive
+gateway and indexer fault-injection switches through `@truth-post/content` and `@truth-post/sdk`'s
+versioned `INDEXER_ROUTES` contract. `scripts/lib/stack-runner.ts`
 (exported as `@truth-post/stack/runner`) and `scripts/dev.ts` orchestrate the stack in dependency
 order (port preflight, chain, contract deployment, gateways, scenario seeding or policy fixture
 publishing, indexers, runtime configuration, and interface), attempting teardown of all started

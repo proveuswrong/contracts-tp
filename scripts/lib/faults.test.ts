@@ -10,6 +10,7 @@ import {
 	createContentClient,
 	GATEWAY_ROUTES,
 } from "@truth-post/content";
+import { INDEXER_ROUTES } from "@truth-post/sdk";
 import { parseFaultCliArgs } from "../fault.ts";
 import { runReset } from "../reset.ts";
 import {
@@ -21,7 +22,9 @@ import {
 import { parseTimeCliArgs } from "../time.ts";
 import {
 	DEFAULT_GATEWAY_FAULTS,
+	DEFAULT_INDEXER_FAULTS,
 	parseGatewayFaultResponse,
+	parseIndexerFaultResponse,
 	resetGatewayFaults,
 	setGatewayFaults,
 } from "./faults.ts";
@@ -45,10 +48,12 @@ const SAMPLE_DELAY_MS = 250;
 describe("faults and stack utility CLIs", () => {
 	it("parses and validates fault and time CLI arguments", () => {
 		assert.deepEqual(parseFaultCliArgs(["gw1", "fail"]), {
+			kind: "gateway",
 			target: SERVICE_NAMES.gatewayPrimary,
 			patch: { failRequests: true },
 		});
 		assert.deepEqual(parseFaultCliArgs(["gw2", "corrupt"]), {
+			kind: "gateway",
 			target: SERVICE_NAMES.gatewaySecondary,
 			patch: { corruptBytes: true },
 		});
@@ -59,6 +64,7 @@ describe("faults and stack utility CLIs", () => {
 				"bafkreitest",
 			]),
 			{
+				kind: "gateway",
 				target: SERVICE_NAMES.gatewayPrimary,
 				patch: { corruptCids: ["bafkreitest"] },
 			},
@@ -66,19 +72,46 @@ describe("faults and stack utility CLIs", () => {
 		assert.deepEqual(
 			parseFaultCliArgs(["gw1", "delay", String(SAMPLE_DELAY_MS)]),
 			{
+				kind: "gateway",
 				target: SERVICE_NAMES.gatewayPrimary,
 				patch: { delayMs: SAMPLE_DELAY_MS },
 			},
 		);
 		assert.deepEqual(parseFaultCliArgs(["gw2", "reset"]), {
+			kind: "gateway",
 			target: SERVICE_NAMES.gatewaySecondary,
 			patch: DEFAULT_GATEWAY_FAULTS,
+		});
+		assert.deepEqual(parseFaultCliArgs(["idx1", "fail"]), {
+			kind: "indexer",
+			target: SERVICE_NAMES.indexerPrimary,
+			patch: { failRequests: true },
+		});
+		assert.deepEqual(parseFaultCliArgs(["idx2", "stall"]), {
+			kind: "indexer",
+			target: SERVICE_NAMES.indexerSecondary,
+			patch: { stopFollowing: true },
+		});
+		assert.deepEqual(
+			parseFaultCliArgs([SERVICE_NAMES.indexerPrimary, "stale", "5"]),
+			{
+				kind: "indexer",
+				target: SERVICE_NAMES.indexerPrimary,
+				patch: { serveStaleBlocks: 5 },
+			},
+		);
+		assert.deepEqual(parseFaultCliArgs(["idx2", "reset"]), {
+			kind: "indexer",
+			target: SERVICE_NAMES.indexerSecondary,
+			patch: DEFAULT_INDEXER_FAULTS,
 		});
 		assert.throws(() => parseFaultCliArgs([]), /usage/i);
 		assert.throws(() => parseFaultCliArgs(["unknown", "fail"]), /target/i);
 		assert.throws(() => parseFaultCliArgs(["constructor", "fail"]), /target/i);
 		assert.throws(() => parseFaultCliArgs(["gw1", "stall"]), /action/i);
 		assert.throws(() => parseFaultCliArgs(["gw1", "delay", "-1"]), /delay/i);
+		assert.throws(() => parseFaultCliArgs(["idx1", "corrupt"]), /action/i);
+		assert.throws(() => parseFaultCliArgs(["idx1", "stale", "-1"]), /stale/i);
 
 		assert.deepEqual(parseTimeCliArgs([String(ADVANCE_SECONDS)]), {
 			seconds: ADVANCE_SECONDS,
@@ -116,6 +149,26 @@ describe("faults and stack utility CLIs", () => {
 					"http://127.0.0.1/admin/faults",
 				),
 			/unexpected gateway fault field/i,
+		);
+		const indexerFaultsUrl = `http://${STACK_HOST}${INDEXER_ROUTES.setFaults.path}`;
+		assert.deepEqual(
+			parseIndexerFaultResponse(
+				JSON.stringify({ faults: DEFAULT_INDEXER_FAULTS }),
+				indexerFaultsUrl,
+			),
+			DEFAULT_INDEXER_FAULTS,
+		);
+		assert.throws(
+			() => parseIndexerFaultResponse("not-json", indexerFaultsUrl),
+			/not valid JSON/i,
+		);
+		assert.throws(
+			() => parseIndexerFaultResponse("[]", indexerFaultsUrl),
+			/object/i,
+		);
+		assert.throws(
+			() => parseIndexerFaultResponse("{}", indexerFaultsUrl),
+			/faults/i,
 		);
 	});
 

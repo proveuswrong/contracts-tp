@@ -4,9 +4,10 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { parseDeploymentConfig } from "@truth-post/sdk";
+import { INDEXER_ROUTES, parseDeploymentConfig } from "@truth-post/sdk";
 import { parseDevCliArgs } from "../dev.ts";
 import { resolveCheckoutDirs, STACK_HOST } from "../stack-config.ts";
+import { resetIndexerFaults, setIndexerFaults } from "./faults.ts";
 import { findFreePort } from "./ports.ts";
 import { listRecordedProcesses } from "./process-manager.ts";
 import { resolveRepoRoot } from "./services.ts";
@@ -14,6 +15,8 @@ import { startLocalStack } from "./stack-runner.ts";
 
 const REPO_ROOT = resolveRepoRoot();
 const READY_TIMEOUT_MS = 25_000;
+const HTTP_OK = 200;
+const HTTP_SERVICE_UNAVAILABLE = 503;
 
 describe("stack-runner and dev CLI", () => {
 	it("parses dev CLI flags and resolves checkout directory overrides", () => {
@@ -54,12 +57,20 @@ describe("stack-runner and dev CLI", () => {
 		assert.equal(overridden.indexerDir, "/external/indexer");
 	});
 
-	it("fails fast on port collision, rolls back partial startups, and boots chain, gateways, seeded scenario, and web app with clean teardown", async () => {
+	it("fails fast on port collision, rolls back partial startups, and boots the full seeded stack including both indexers with clean teardown", async () => {
 		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tp-stack-runner-"));
 		const stateDir = path.join(tmpDir, "state");
 		const logsDir = path.join(tmpDir, "logs");
 		const runtimeConfigPath = path.join(tmpDir, "runtime-config.json");
 		const deploymentPath = path.join(tmpDir, "deployment.json");
+		const gatewayStores = [
+			path.join(tmpDir, "gw-1"),
+			path.join(tmpDir, "gw-2"),
+		] as const;
+		const indexerDataDirs = [
+			path.join(tmpDir, "idx-1"),
+			path.join(tmpDir, "idx-2"),
+		] as const;
 
 		const [
 			chain,
@@ -101,10 +112,8 @@ describe("stack-runner and dev CLI", () => {
 							logsDir,
 							deploymentPath,
 							runtimeConfigPath,
-							gatewayStores: [
-								path.join(tmpDir, "gw-1"),
-								path.join(tmpDir, "gw-2"),
-							],
+							gatewayStores,
+							indexerDataDirs,
 							seed: false,
 							startIndexers: false,
 							startWeb: true,
@@ -127,10 +136,8 @@ describe("stack-runner and dev CLI", () => {
 						deploymentPath,
 						runtimeConfigPath,
 						contractsDir: path.join(tmpDir, "missing-contracts"),
-						gatewayStores: [
-							path.join(tmpDir, "gw-1"),
-							path.join(tmpDir, "gw-2"),
-						],
+						gatewayStores,
+						indexerDataDirs,
 						seed: false,
 						startIndexers: false,
 						startWeb: false,
@@ -147,9 +154,10 @@ describe("stack-runner and dev CLI", () => {
 				logsDir,
 				deploymentPath,
 				runtimeConfigPath,
-				gatewayStores: [path.join(tmpDir, "gw-1"), path.join(tmpDir, "gw-2")],
+				gatewayStores,
+				indexerDataDirs,
 				seed: true,
-				startIndexers: false,
+				startIndexers: true,
 				startWeb: true,
 				readyTimeoutMs: READY_TIMEOUT_MS,
 			});
@@ -163,10 +171,30 @@ describe("stack-runner and dev CLI", () => {
 				assert.ok(stack.seedManifest.claimIds.adoptedScore);
 				assert.ok(stack.seedManifest.poolIds["truth-post-news"]);
 
+				for (const indexerUrl of stack.urls.indexers) {
+					const health = await fetch(
+						`${indexerUrl}${INDEXER_ROUTES.health.path}`,
+					);
+					assert.equal(health.status, HTTP_OK);
+				}
+
+				const [primaryIndexerUrl] = stack.urls.indexers;
+				const deploymentsUrl = `${primaryIndexerUrl}${INDEXER_ROUTES.listDeployments.path}`;
+				const faulted = await setIndexerFaults(primaryIndexerUrl, {
+					failRequests: true,
+				});
+				assert.equal(faulted.failRequests, true);
+				const failedData = await fetch(deploymentsUrl);
+				assert.equal(failedData.status, HTTP_SERVICE_UNAVAILABLE);
+				const restored = await resetIndexerFaults(primaryIndexerUrl);
+				assert.equal(restored.failRequests, false);
+				const recoveredData = await fetch(deploymentsUrl);
+				assert.equal(recoveredData.status, HTTP_OK);
+
 				const configResponse = await fetch(
 					`${stack.urls.web}/runtime-config.json`,
 				);
-				assert.equal(configResponse.status, 200);
+				assert.equal(configResponse.status, HTTP_OK);
 				const runtimeConfig = parseDeploymentConfig(
 					await configResponse.json(),
 				);
