@@ -28,8 +28,12 @@ Article bodies fetched from gateways are untrusted: `apps/web/src/format/markdow
 small Markdown subset into a tree that React renders as elements, never as HTML, and keeps only
 http, https and mailto links.
 
-`packages/sdk/scripts/generate-abis.ts` checks source hashes against Foundry build metadata,
-then emits shared application binary interfaces and enum ordinals in `@truth-post/sdk/abis`.
+`packages/sdk/scripts/generate-abis.ts` checks source hashes against Foundry build metadata
+before emitting application binary interfaces and enum ordinals in `@truth-post/sdk/abis`.
+These and the hash schemas in `packages/sdk/src/write/hashSchema.generated.ts` are checked
+in so the application builds without Solidity. The generators and drift test resolve the
+contracts checkout from `TRUTH_POST_CONTRACTS_DIR` or the local default. A missing default
+explicitly skips the comparison; a bad override or stale output fails the check.
 
 The browser-safe `@truth-post/sdk` entry point exposes `packages/sdk/src/write` for live
 contract quotes, typed call preparation and receipt decoding. Decoders accept events only from
@@ -38,8 +42,8 @@ calls and test-token minting require a development profile, the local chain iden
 the corresponding adapter. Ordinary token approval does not require a faucet.
 
 The ballot form verifies new and recovered openings against the network, engine and
-curator locally. Commitment and leak hashes use
-encoding generated from `contracts/src/core/relevance/RelevanceHashes.sol`. The library
+curator locally. Commitment and leak hashes use the encoding generated from Solidity’s
+`RelevanceHashes` library. The client
 simulates the reviewed destination, value and data on the configured network before submission.
 
 `apps/web/src/wallet` checks the signing account and network independently of reading. It uses

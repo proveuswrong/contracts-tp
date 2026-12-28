@@ -3,6 +3,7 @@ import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { type Abi, keccak256 } from "viem";
 import type { DeploymentAddressKey } from "../src/types.ts";
+import { requireContracts } from "./contracts.ts";
 
 const targets = {
 	utilityToken: "TestUtilityToken",
@@ -99,16 +100,19 @@ export function generateAbiModule(root: URL) {
 	return `${lines.join("\n")}\n`;
 }
 
-if (
-	process.argv[1] &&
-	pathToFileURL(process.argv[1]).href === import.meta.url
-) {
-	const root = new URL("../../../contracts/", import.meta.url);
+export function buildAbiModule(root: URL) {
 	execFileSync("forge", ["build", "--skip", "test", "--skip", "script"], {
 		cwd: root,
 		stdio: "inherit",
 	});
-	const text = generateAbiModule(root);
+	return generateAbiModule(root);
+}
+
+if (
+	process.argv[1] &&
+	pathToFileURL(process.argv[1]).href === import.meta.url
+) {
+	const text = buildAbiModule(requireContracts());
 	const output = new URL(import.meta.resolve("@truth-post/sdk/abis"));
 	mkdirSync(new URL(".", output), { recursive: true });
 	writeFileSync(output, text);

@@ -8,16 +8,13 @@ import {
 	zeroHash,
 } from "viem";
 import { foundry } from "viem/chains";
-import { hashSchemas } from "../src/write/generateHashes.ts";
 import {
 	computeCommitmentHash,
 	computeLeakSealHash,
 } from "../src/write/hashes.ts";
-import { hashSchema } from "../src/write/hashSchema.generated.ts";
 import { submitPreparedCall } from "../src/write/submit.ts";
 
 test("commitment and sealed leak match Foundry abi.encode vectors for RelevanceHashes.sol", () => {
-	assert.deepEqual(hashSchema, hashSchemas());
 	const opening = {
 		chainId: foundry.id,
 		engine: "0x0000000000000000000000000000000000000002",

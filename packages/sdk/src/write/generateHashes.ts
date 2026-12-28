@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { keccak256, stringToHex } from "viem";
+import { requireContracts } from "../../scripts/contracts.ts";
 
 function encodedFields(source: string, method: string) {
 	const body = source.split(`function ${method}(`)[1]?.split("}")[0];
@@ -43,12 +44,9 @@ function encodedFields(source: string, method: string) {
 	};
 }
 
-export function hashSchemas() {
+export function hashSchemas(root = requireContracts()) {
 	const source = readFileSync(
-		new URL(
-			"../../../../contracts/src/core/relevance/RelevanceHashes.sol",
-			import.meta.url,
-		),
+		new URL("src/core/relevance/RelevanceHashes.sol", root),
 		"utf8",
 	);
 	return {

@@ -4,7 +4,7 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
-		"./abis": "./dist/abis.ts",
+		"./abis": "./generated/abis.ts",
 		"./node": "./src/node.ts"
 	},
 	"scripts": {
