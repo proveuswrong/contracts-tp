@@ -18,6 +18,7 @@ const CONTRACTS_DIR =
 	process.env.TRUTH_POST_CONTRACTS_DIR ??
 	fileURLToPath(new URL("../../../contracts/", import.meta.url));
 const RECORD_DIR = join(CONTRACTS_DIR, "..", ".dev");
+const ANVIL_ACCOUNTS = 12;
 /** The pool the development deploy seeds, and the id the next created pool receives. */
 export const NEWS_POOL = 1n;
 export const SECOND_POOL = 2n;
@@ -35,9 +36,13 @@ function startAnvil(): Promise<{
 	readonly url: string;
 	readonly process: ChildProcess;
 }> {
-	const anvil = spawn("anvil", ["--port", "0"], {
-		stdio: ["ignore", "pipe", "inherit"],
-	});
+	const anvil = spawn(
+		"anvil",
+		["--port", "0", "--accounts", String(ANVIL_ACCOUNTS)],
+		{
+			stdio: ["ignore", "pipe", "inherit"],
+		},
+	);
 	process.once("exit", () => anvil.kill());
 	return new Promise((resolve, reject) => {
 		anvil.once("error", reject);
@@ -154,5 +159,22 @@ function connect(
 			account: deployer as `0x${string}`,
 		}),
 		stop,
+	};
+}
+
+interface VersionedPolicies {
+	readonly claimTemplate: { readonly version: number };
+	readonly evidencePolicy: { readonly version: number };
+}
+
+/** Revision content under a pool's current policies, every identifier derived from `manifest`. */
+export function articleContent(manifest: string, policies: VersionedPolicies) {
+	return {
+		articleBodyCid: `${manifest}:body`,
+		claimManifestCid: manifest,
+		initialEvidenceCids: [`${manifest}:evidence`],
+		revisionHistoryCid: `${manifest}:history`,
+		claimTemplateVersion: policies.claimTemplate.version,
+		evidencePolicyVersion: policies.evidencePolicy.version,
 	};
 }

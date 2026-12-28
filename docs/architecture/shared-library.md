@@ -34,6 +34,10 @@ Every call reads at one block height (head by default, fetched uncached), so the
 agree with each other unless a reorganization replaces that block during the call. Paged reads take an id range of at most `MAX_CHAIN_PAGE` ids, and event queries run from
 the deployment block in windows of `LOG_WINDOW_BLOCKS`. Derived fields follow the contracts: the
 confidence integral is evaluated at the read block, and a queued relevance round time is reported
-only for a live claim, because the scheduler parks items that fall due outside `Live`. Its tests
+only for a live claim, because the scheduler parks items that fall due outside `Live`. Entitlement
+reads take record ids from exported id functions that every read source shares, so sources yield
+equal records; a
+locked appeal contribution, which owes nothing yet, appears only as a payment, never as an
+entitlement. Its tests
 deploy the protocol onto a fresh anvil from the contracts directory, configurable through
 `TRUTH_POST_CONTRACTS_DIR`.

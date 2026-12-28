@@ -9,6 +9,7 @@ import {
 } from "../src/chain/index.ts";
 import { evaluateConfidenceAtBlock } from "../src/feed.ts";
 import {
+	articleContent,
 	type LocalChain,
 	NEWS_POOL,
 	SECOND_POOL,
@@ -42,14 +43,7 @@ describe("direct-chain claim reads", () => {
 			functionName: "pool",
 			args: [NEWS_POOL],
 		});
-		const article = (manifest: string) => ({
-			articleBodyCid: `${manifest}:body`,
-			claimManifestCid: manifest,
-			initialEvidenceCids: [`${manifest}:evidence`],
-			revisionHistoryCid: `${manifest}:history`,
-			claimTemplateVersion: news.config.claimTemplate.version,
-			evidencePolicyVersion: news.config.evidencePolicy.version,
-		});
+		const article = (manifest: string) => articleContent(manifest, news.config);
 		send = async (write) => {
 			const target =
 				write.functionName === "createPool"
