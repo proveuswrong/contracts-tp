@@ -1,8 +1,4 @@
-import {
-	ClaimTemplateSchema,
-	EvidencePolicySchema,
-	RevisionHistorySchema,
-} from "@truth-post/content";
+import { RevisionHistorySchema } from "@truth-post/content";
 import {
 	type Claim,
 	type Pool,
@@ -11,7 +7,8 @@ import {
 	publishedClaimId,
 } from "@truth-post/sdk";
 import { claimPath, PATTERN, poolPath, poolSubPath } from "../routes.ts";
-import { Link, useContent, useShell } from "../shell/index.ts";
+import { Link, useShell } from "../shell/index.ts";
+import { usePolicyDocument } from "../shell/usePolicyDocument.ts";
 import { EthAmount, Notice, Section } from "../ui/index.ts";
 import { ether } from "./amounts.ts";
 import { stagePublication } from "./documents.ts";
@@ -109,8 +106,21 @@ function draft(data: FormData) {
 
 export function Publication({ pool, claim }: { pool: Pool; claim?: Claim }) {
 	const { content } = useShell();
-	const template = useContent(pool.claimTemplate.cid, ClaimTemplateSchema);
-	const evidence = useContent(pool.evidencePolicy.cid, EvidencePolicySchema);
+	const template = usePolicyDocument(pool, "claimTemplate");
+	const evidence = usePolicyDocument(pool, "evidencePolicy");
+	const problems = [template, evidence].flatMap((state) =>
+		state.state === "inconsistent" ? state.problems : [],
+	);
+	if (problems.length)
+		return (
+			<Notice tone="negative" title="Pool rules inconsistent">
+				{problems.join(" ")} This form cannot check a submission against
+				unverified rules.{" "}
+				<Link to={poolSubPath(PATTERN.policies, pool.poolId)}>
+					Inspect the recorded policies
+				</Link>
+			</Notice>
+		);
 	if (template.state === "unavailable" || evidence.state === "unavailable")
 		return (
 			<Notice tone="negative" title="Pool rules unavailable">

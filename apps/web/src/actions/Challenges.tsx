@@ -1,7 +1,4 @@
-import {
-	CHALLENGE_REASON_TYPES,
-	EvidencePolicySchema,
-} from "@truth-post/content";
+import { CHALLENGE_REASON_TYPES } from "@truth-post/content";
 import {
 	type Challenge,
 	type ClaimDetail,
@@ -18,7 +15,8 @@ import {
 } from "@truth-post/sdk";
 import { isAddressEqual } from "viem";
 import { formatDuration } from "../format/time.ts";
-import { type SlotProps, useContent, useShell } from "../shell/index.ts";
+import { type SlotProps, useShell } from "../shell/index.ts";
+import { usePolicyDocument } from "../shell/usePolicyDocument.ts";
 import {
 	DefinitionList,
 	EthAmount,
@@ -39,18 +37,23 @@ import { queueStep } from "./windows.ts";
 const formNames = fieldNames("reason", "proposition");
 
 function Attachment({ detail }: { detail: ClaimDetail }) {
-	const policy = useContent(
-		detail.pool.evidencePolicy.cid,
-		EvidencePolicySchema,
-	);
+	const policy = usePolicyDocument(detail.pool, "evidencePolicy");
 	return (
-		<EvidenceFields
-			sourceClass={
-				policy.state === "ok"
-					? policy.value.admissibleSourceClasses[0]
-					: undefined
-			}
-		/>
+		<>
+			{(policy.state === "inconsistent" || policy.state === "unavailable") && (
+				<Notice tone="caution" title="Evidence policy not verified">
+					{policy.state === "inconsistent" && policy.problems.join(" ")} You can
+					still submit evidence. Enter the source class yourself.
+				</Notice>
+			)}
+			<EvidenceFields
+				sourceClass={
+					policy.state === "ok"
+						? policy.value.admissibleSourceClasses[0]
+						: undefined
+				}
+			/>
+		</>
 	);
 }
 export function EvidenceAction({
