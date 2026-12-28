@@ -1,7 +1,13 @@
+import {
+	assertProposalHundredths,
+	assertReportThousandths,
+	PROPOSAL_GRID,
+	REPORT_GRID,
+} from "@truth-post/sdk";
 import { etherUnits, maxUint256, parseUnits } from "viem";
 
-export const reportDigits = 3;
-export const proposalDigits = 2;
+export const reportDigits = Math.log10(REPORT_GRID);
+export const proposalDigits = Math.log10(PROPOSAL_GRID);
 
 function unsigned(input: string, digits: number) {
 	const text = input.trim();
@@ -27,15 +33,23 @@ export function integer(input: string) {
 	return unsigned(input, 0);
 }
 
-function score(input: string, digits: number) {
+function score(
+	input: string,
+	digits: number,
+	validate: (value: number) => number,
+) {
 	const units = unsigned(input, digits);
-	if (units > 10n ** BigInt(digits))
+	try {
+		return validate(Number(units));
+	} catch {
 		throw new Error("Enter a score between 0 and 1.");
-	return Number(units);
+	}
 }
 
-export const report = (input: string) => score(input, reportDigits);
-export const proposal = (input: string) => score(input, proposalDigits);
+export const report = (input: string) =>
+	score(input, reportDigits, assertReportThousandths);
+export const proposal = (input: string) =>
+	score(input, proposalDigits, assertProposalHundredths);
 
 export function contribution(target: bigint, funded: bigint, offered: bigint) {
 	if (target <= 0n || funded < 0n || funded > target || offered < 0n)

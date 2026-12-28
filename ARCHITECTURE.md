@@ -97,7 +97,9 @@ ones checked against the configured network and simulated before submission.
 injected wallets or, only on a verified loopback development chain, the node's unlocked synthetic
 accounts; no private keys enter the application.
 
-`apps/web/src/actions` prepares exact amounts and keeps curator openings in encrypted IndexedDB
+`apps/web/src/actions` derives available actions from claim, queue, jury and appeal states plus
+chain time. It checks filing quotes against client-library pricing before review; the contracts
+remain authoritative at inclusion. It keeps curator openings in encrypted IndexedDB
 records scoped to deployment, round, signer and commitment. The browser key lives alongside the
 ciphertext and is usable by same-origin code; recovery after storage loss needs a separate
 [passphrase-protected backup](docs/decisions/actions.md).
