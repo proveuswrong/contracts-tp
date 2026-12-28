@@ -15,6 +15,7 @@ import {
 } from "../src/index.ts";
 import type { ReadSource } from "../src/read-source.ts";
 import {
+	CHAIN_SUITE,
 	type LocalChain,
 	NEWS_POOL,
 	startLocalChain,
@@ -26,7 +27,7 @@ const ABSENT_POOL = 99n;
 const OTHER_DEPLOYMENT = "another-deployment";
 const SINGLE_RECORD = { indexerOnly: false } as const;
 
-describe("direct-chain source handle", () => {
+describe("direct-chain source handle", CHAIN_SUITE, () => {
 	let local: LocalChain;
 	let handle: SourceHandle<ReadSource>;
 	let beforeTopUp: bigint;

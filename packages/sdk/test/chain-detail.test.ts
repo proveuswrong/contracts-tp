@@ -17,6 +17,7 @@ import {
 	readWithFailover,
 } from "../src/index.ts";
 import {
+	CHAIN_SUITE,
 	type LocalChain,
 	NEWS_POOL,
 	SECOND_POOL,
@@ -31,7 +32,7 @@ const UNKNOWN_CLAIM = 99n;
 const LATE_EVIDENCE = "late";
 const OTHER_DEPLOYMENT = "another-deployment";
 
-describe("direct-chain claim detail", () => {
+describe("direct-chain claim detail", CHAIN_SUITE, () => {
 	let local: LocalChain;
 	let protocol: Protocol;
 	let detailed: bigint;

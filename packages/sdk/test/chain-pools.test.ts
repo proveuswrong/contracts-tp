@@ -9,6 +9,7 @@ import {
 	readPools,
 } from "../src/chain/index.ts";
 import {
+	CHAIN_SUITE,
 	type LocalChain,
 	NEWS_POOL,
 	SECOND_POOL,
@@ -19,7 +20,7 @@ const ABSENT_POOL = 3n;
 const FIRST_CLAIM = 1n;
 const ONE_BLOCK = 1n;
 
-describe("direct-chain pool reads", () => {
+describe("direct-chain pool reads", CHAIN_SUITE, () => {
 	let local: LocalChain;
 	let beforeChangesBlock: bigint;
 	let secondCreatedAt: bigint;

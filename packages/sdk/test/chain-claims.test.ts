@@ -10,6 +10,7 @@ import {
 import { evaluateConfidenceAtBlock } from "../src/feed.ts";
 import {
 	articleContent,
+	CHAIN_SUITE,
 	type LocalChain,
 	NEWS_POOL,
 	SECOND_POOL,
@@ -23,7 +24,7 @@ const ABSENT = 4n;
 const BOND = parseEther("1");
 const RAISED_BOND = parseEther("2");
 
-describe("direct-chain claim reads", () => {
+describe("direct-chain claim reads", CHAIN_SUITE, () => {
 	let local: LocalChain;
 	let send: (write: {
 		functionName: string;

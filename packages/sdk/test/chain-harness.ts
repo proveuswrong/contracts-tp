@@ -6,6 +6,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { createPublicClient, createWalletClient, http } from "viem";
+import {
+	contractsDirectory,
+	contractsVariable,
+	requireContracts,
+} from "../scripts/contracts.ts";
 import type { ChainSource } from "../src/chain/index.ts";
 import {
 	createTruthPostChain,
@@ -14,10 +19,13 @@ import {
 } from "../src/index.ts";
 
 const run = promisify(execFile);
-const CONTRACTS_DIR =
-	process.env.TRUTH_POST_CONTRACTS_DIR ??
-	fileURLToPath(new URL("../../../contracts/", import.meta.url));
-const RECORD_DIR = join(CONTRACTS_DIR, "..", ".dev");
+const contractsRoot = contractsDirectory();
+/** Options for a suite that deploys onto anvil: skipped by name when no contracts checkout resolves. */
+export const CHAIN_SUITE = {
+	skip: contractsRoot
+		? false
+		: `no contracts checkout; set ${contractsVariable} to run direct-chain tests`,
+};
 const ANVIL_ACCOUNTS = 12;
 /** The pool the development deploy seeds, and the id the next created pool receives. */
 export const NEWS_POOL = 1n;
@@ -79,9 +87,9 @@ export async function startLocalChain(): Promise<LocalChain> {
  * Forge keeps a per-script, per-chain recovery lock under its cache path, so parallel deployments
  * each get a private cache seeded with the shared compilation cache to skip recompiling.
  */
-async function seedForgeCache(cache: string): Promise<void> {
+async function seedForgeCache(contracts: string, cache: string): Promise<void> {
 	await copyFile(
-		join(CONTRACTS_DIR, "cache", COMPILATION_CACHE),
+		join(contracts, "cache", COMPILATION_CACHE),
 		join(cache, COMPILATION_CACHE),
 	).catch((error: NodeJS.ErrnoException) => {
 		if (error.code !== "ENOENT") throw error;
@@ -97,12 +105,14 @@ async function deployOnto(url: string, stop: () => void): Promise<LocalChain> {
 	]);
 	const [deployer] = JSON.parse(stdout) as string[];
 	if (!deployer) throw new Error("anvil exposes no unlocked account");
+	const contracts = fileURLToPath(requireContracts());
+	const recordDir = join(contracts, "..", ".dev");
 	const recordName = `chain-reader-${randomUUID()}.json`;
-	const record = join(RECORD_DIR, recordName);
+	const record = join(recordDir, recordName);
 	const cache = await mkdtemp(join(tmpdir(), "chain-reader-"));
 	try {
-		await seedForgeCache(cache);
-		await mkdir(RECORD_DIR, { recursive: true });
+		await seedForgeCache(contracts, cache);
+		await mkdir(recordDir, { recursive: true });
 		await run(
 			"forge",
 			[
@@ -116,7 +126,7 @@ async function deployOnto(url: string, stop: () => void): Promise<LocalChain> {
 				deployer,
 			],
 			{
-				cwd: CONTRACTS_DIR,
+				cwd: contracts,
 				env: {
 					...process.env,
 					TRUTH_POST_PROFILE: "development",

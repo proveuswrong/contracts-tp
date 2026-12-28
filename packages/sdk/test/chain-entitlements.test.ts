@@ -16,7 +16,11 @@ import {
 	prepareSettleCommittee,
 	resolveDeploymentId,
 } from "../src/index.ts";
-import { type LocalChain, startLocalChain } from "./chain-harness.ts";
+import {
+	CHAIN_SUITE,
+	type LocalChain,
+	startLocalChain,
+} from "./chain-harness.ts";
 import { driveProtocol } from "./chain-protocol.ts";
 
 const BOND = parseEther("1");
@@ -27,7 +31,7 @@ const COMMITTEE_PASSES = 2n;
 const ABSENT_CONTRIBUTION = 2n;
 const ONE_BLOCK = 1n;
 
-describe("direct-chain entitlement reads", () => {
+describe("direct-chain entitlement reads", CHAIN_SUITE, () => {
 	let local: LocalChain;
 	let backer: Address;
 	let backerReceiver: Address;
