@@ -95,22 +95,16 @@ async function compareSnapshot(
 			for (const claim of claims) {
 				const { poolId, claimId } = claim;
 				await views.checkClaim(claim);
-				const served = await indexer.getClaim(poolId, claimId, deploymentId);
-				assert(served);
+				const [served, direct] = await Promise.all([
+					indexer.getClaim(poolId, claimId, deploymentId),
+					sdk.readClaimDetail(source, poolId, claimId, block),
+				]);
+				assert(served && direct);
+				await views.checkRoundsAndAppeals(served);
+				assert.deepEqual(served, direct);
 				details.push(served);
 				assert.deepEqual(served.claim, claim);
 				assert.equal(served.currentBlock, block);
-				const adjudication = await sdk.readClaimAdjudication(
-					source,
-					claimId,
-					block,
-				);
-				const { challenges, disputes, evidence } = served;
-				assert.deepEqual({ challenges, disputes, evidence }, adjudication);
-				assert.deepEqual(
-					served.pool,
-					await sdk.readPool(source, poolId, block),
-				);
 				const { percentiles } = sdk.computePoolConfidenceCohort(
 					claims,
 					deploymentId,

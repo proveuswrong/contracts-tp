@@ -40,8 +40,10 @@ state-keyed manifest of pool, claim, challenge, round, level and contribution id
 before atomic publication and on repeat runs.
 
 `e2e/protocol` runs a private chain, gateways and indexer without a browser. It compares
-registry views, direct reads and indexed responses at the same block and checks feed order
-against the direct cohort. Publishing during a pause and requesting withdrawal while the
+contract views, direct reads and indexed responses at the same block and checks feed order
+against the direct cohort. Because both readers project rounds and appeals from the same
+events with the same code, the suite also checks targets, jury sizes, funding terms and
+contributions against contract storage. Publishing during a pause and requesting withdrawal while the
 indexer is offline exercise lag reporting, replay after restart and subsequent live updates.
 
 `e2e/playwright.config.ts`, `e2e/global-setup.ts`, and `e2e/fixtures.ts` provide the single-worker

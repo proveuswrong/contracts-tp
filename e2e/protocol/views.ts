@@ -32,6 +32,16 @@ export function contractViews(
 		abi: contracts.claimRegistry,
 		address: addresses.claimRegistry,
 	}).read;
+	const engine = getContract({
+		client,
+		abi: contracts.relevanceEngine,
+		address: addresses.relevanceEngine,
+	}).read;
+	const appeals = getContract({
+		client,
+		abi: contracts.appealChains,
+		address: addresses.appealChains,
+	}).read;
 
 	async function checkPool({ pool, budget, health }: sdk.PoolRecord) {
 		const { poolId } = pool;
@@ -115,9 +125,66 @@ export function contractViews(
 		}
 	}
 
+	async function checkContributions(position: sdk.AppealPosition) {
+		for (const entry of position.contributions) {
+			const record = await appeals.contribution([entry.contributionId], at);
+			assert.equal(record.positionId, position.positionId);
+			assert.partialDeepStrictEqual(entry, {
+				backer: record.backer,
+				amountWei: record.amountWei,
+				intervalStart: record.intervalStart,
+				claimed: record.collected,
+			});
+		}
+	}
+
+	async function checkRoundsAndAppeals({
+		rounds,
+		appealChains,
+	}: sdk.ClaimDetail) {
+		for (const round of rounds) {
+			const stored = await engine.round([round.roundId], at);
+			assert.partialDeepStrictEqual(round, {
+				...stored.target,
+				claimId: stored.itemId,
+				poolId: stored.poolId,
+				snapshotBlock: stored.timetable.snapshotBlock,
+				targetRoundSize: Number(stored.plannedSeats),
+				actualDraftSize: Number(stored.drawnSeats),
+			});
+		}
+		for (const chain of appealChains) {
+			const stored = await appeals.chain([chain.chainId], at);
+			assert.partialDeepStrictEqual(chain, {
+				...stored.target,
+				claimId: stored.itemId,
+				poolId: stored.poolId,
+				originRoundId: stored.originRoundId,
+			});
+			for (const level of chain.levels) {
+				const terms = await appeals.level([level.levelId], at);
+				assert.equal(terms.chainId, chain.chainId);
+				assert.partialDeepStrictEqual(level, {
+					level: terms.depth,
+					referencedRoundId: terms.referencedRoundId,
+					maxFeeWei: terms.feeCeilingWei,
+					positionTargetWei: terms.positionTargetWei,
+					admissionClosesAt: terms.admissionClosesAt,
+					fundingClosesAt: terms.fundingClosesAt,
+				});
+				assert.deepEqual(
+					level.positions.map((p) => p.positionId),
+					await appeals.levelPositions([level.levelId], at),
+				);
+				await Promise.all(level.positions.map(checkContributions));
+			}
+		}
+	}
+
 	return {
 		checkPool,
 		checkClaim,
+		checkRoundsAndAppeals,
 		poolCount: () => registry.poolCount(at),
 		claimCount: () => claims.claimCount(at),
 		async newsParameters() {
