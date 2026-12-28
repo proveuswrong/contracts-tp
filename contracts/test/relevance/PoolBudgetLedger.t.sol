@@ -187,25 +187,25 @@ contract PoolBudgetLedgerTest is RelevanceFixture {
 
     function test_AReceiverCollectsOddWeiAmountsForEveryFeeUntilReplaced() public {
         uint256 oddFee = 1 gwei + 7;
-        address replacement = carol;
-        address[3] memory receivers = [bob, bob, replacement];
+        uint256 feesEach = 2;
+        address[2] memory receivers = [bob, carol];
         fund(1 ether);
         vm.prank(bob);
         budget.setReceivingAddress(address(this));
-        for (uint256 id; id < receivers.length; ++id) {
-            if (budget.receivingAddress(alice) != receivers[id]) {
-                vm.prank(alice);
-                budget.setReceivingAddress(receivers[id]);
+        for (uint256 i; i < receivers.length; ++i) {
+            vm.prank(alice);
+            budget.setReceivingAddress(receivers[i]);
+            for (uint256 j; j < feesEach; ++j) {
+                uint256 id = i * feesEach + j;
+                vm.startPrank(address(engine));
+                budget.reserveOrdinary(POOL, id, oddFee);
+                budget.earnFromReservation(id, id, oddFee);
+                budget.assignFee(id, alice, alice, oddFee);
+                vm.stopPrank();
+                vm.prank(bob);
+                budget.collect(one(alice));
             }
-            uint256 balanceBefore = receivers[id].balance;
-            vm.startPrank(address(engine));
-            budget.reserveOrdinary(POOL, id, oddFee);
-            budget.earnFromReservation(id, id, oddFee);
-            budget.assignFee(id, alice, alice, oddFee);
-            vm.stopPrank();
-            vm.prank(bob);
-            budget.collect(one(alice));
-            assertEq(receivers[id].balance - balanceBefore, oddFee);
+            assertEq(receivers[i].balance, feesEach * oddFee);
         }
         assertEq(budget.entitlement(alice), 0);
         assertEq(budget.entitlement(bob), 0);
