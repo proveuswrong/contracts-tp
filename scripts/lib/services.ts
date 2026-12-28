@@ -12,6 +12,7 @@ import {
 	STACK_HOST,
 	type StackPorts,
 	type StackUrls,
+	SYNTHETIC_ACCOUNTS,
 } from "../stack-config.ts";
 import {
 	type PoolPolicyBundle,
@@ -224,6 +225,9 @@ export async function startAnvilChain(options: {
 				String(options.port),
 				"--chain-id",
 				String(chainId),
+				"--accounts",
+				String(SYNTHETIC_ACCOUNTS.length),
+				"--silent",
 			],
 		},
 		async () => {

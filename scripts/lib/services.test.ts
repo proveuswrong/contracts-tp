@@ -15,6 +15,7 @@ import {
 	SERVICE_IDS,
 	STACK_CHAIN_ID,
 	STACK_HOST,
+	SYNTHETIC_ACCOUNTS,
 } from "../stack-config.ts";
 import { DEFAULT_NEWS_POOL_SLUG, POOL_SLUGS } from "./policy-fixtures.ts";
 import { findFreePort } from "./ports.ts";
@@ -22,6 +23,7 @@ import {
 	createProcessSupervisor,
 	listRecordedProcesses,
 } from "./process-manager.ts";
+import { rpcCall } from "./rpc.ts";
 import { writeRuntimeConfigFromDeployment } from "./runtime-config.ts";
 import {
 	deployProtocol,
@@ -142,11 +144,22 @@ describe("services", () => {
 					/basename/i,
 				);
 
-				await startAnvilChain({
+				const chainChild = await startAnvilChain({
 					supervisor,
 					port: chainPort,
 					readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
 				});
+
+				const unlocked = await rpcCall<readonly string[]>(
+					urls.rpc,
+					"eth_accounts",
+				);
+				assert.deepEqual(
+					unlocked.map((account) => account.toLowerCase()),
+					SYNTHETIC_ACCOUNTS.map((account) => account.address.toLowerCase()),
+				);
+				const chainLog = await fs.readFile(chainChild.logFile, "utf8");
+				assert.equal(chainLog.includes("Private Keys"), false);
 
 				const deployed = await deployProtocol({
 					repoRoot: REPO_ROOT,
