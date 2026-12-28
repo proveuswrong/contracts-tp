@@ -280,23 +280,25 @@ contract ClaimRegistry is IClaimRegistry {
             if (!delivered) revert IAccuracyCredits.TransferFailed();
             listener.onItemExitedByClosureOrWithdrawal(c.poolId, id);
         } else if (!queueRemains) {
-            _restoreAfterDefense(c);
+            _restoreAfterDefense(id, c);
         }
         _emitClaim(id, c);
     }
 
     function onQueueEmptied(uint256 id) external onlyManager {
         Claim storage c = _claim(id);
-        _restoreAfterDefense(c);
+        _restoreAfterDefense(id, c);
         _emitClaim(id, c);
     }
 
-    function _restoreAfterDefense(Claim storage c) private {
-        if (c.preChallengeOperationalState == OperationalState.PendingEdit) {
+    function _restoreAfterDefense(uint256 id, Claim storage c) private {
+        bool resumeEdit = c.preChallengeOperationalState == OperationalState.PendingEdit;
+        delete c.preChallengeOperationalState;
+        if (resumeEdit) {
             c.operationalState = OperationalState.PendingEdit;
         } else {
             _resume(c);
+            listener.onItemResumedOrdinaryEligibility(c.poolId, id);
         }
-        delete c.preChallengeOperationalState;
     }
 }

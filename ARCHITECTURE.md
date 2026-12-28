@@ -47,7 +47,8 @@ the binary arbitrator callback. Anyone can drive phases and verdicts in the deve
 it simulates payment flags, not a real court. Only the claim registry records reputation outcomes.
 The ledger applies calendar decay on read and at each update, without a background job.
 The claim registry retains immutable revisions, deposits and confidence snapshots. It sends
-publication and terminal-exit notifications to the scheduler and reads scores by current revision.
+publication, eligibility resumption and terminal-exit notifications to the scheduler and reads scores
+by current revision. Restoring ordinary eligibility after a defense preserves the existing due time.
 The challenge manager credits authors and challengers instead of calling them during settlement; debunking
 marks an entire queue refundable at once, with individual collection independent of closure.
 

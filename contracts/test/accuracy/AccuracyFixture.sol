@@ -51,6 +51,13 @@ abstract contract AccuracyFixture is PoolFixture, IItemLifecycleListener, IPoolB
         notifiedRevision[id] = target.revision;
     }
 
+    function onItemResumedOrdinaryEligibility(uint256 pool, uint256 id) external view {
+        assertEq(msg.sender, address(claims));
+        (AssessmentTarget memory target, bool eligible) = claims.assessmentTarget(pool, id);
+        assertTrue(eligible);
+        assertEq(target.revision, notifiedRevision[id]);
+    }
+
     function onItemExitedByClosureOrWithdrawal(uint256 pool, uint256 id) external {
         assertEq(msg.sender, address(claims));
         (, bool eligible) = claims.assessmentTarget(pool, id);

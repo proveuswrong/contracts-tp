@@ -62,9 +62,22 @@ contract ChallengeQueueTest is AccuracyFixture {
         assertEq(manager.queue(id).queuedChallengeCount, 0);
         assertEq(inflows[poolId][Inflow.ChallengeTax], tax * 2);
         assertEq(address(court).balance, ARBITRATION_FEE * 2);
+        vm.expectCall(address(this), abi.encodeCall(this.onItemResumedOrdinaryEligibility, (poolId, id)), 1);
         ruleOn(behind, FAILED);
         assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
         assertEq(readClaim(id).lastResolvedChallengeId, behind);
+    }
+
+    function testOnlyLastCancellationRestoresOrdinaryEligibility() public {
+        uint256 id = publish();
+        uint256 first = file(id, CHALLENGER, ReasonType.Debunking);
+        uint256 last = file(id, SECOND, ReasonType.ScopeViolation);
+        ruleOn(first, FAILED);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Challenged));
+        vm.expectCall(address(this), abi.encodeCall(this.onItemResumedOrdinaryEligibility, (poolId, id)), 1);
+        vm.prank(SECOND);
+        manager.cancelChallenge(last);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
     }
 
     function testQueuedEvidenceUsesOneGroupFromFilingThroughDisputeCreation() public {

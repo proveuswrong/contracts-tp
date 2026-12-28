@@ -7,7 +7,6 @@ struct AssessmentTarget {
     bytes32 targetId;
 }
 
-/// @notice An application's item registry as seen by the relevance mechanism.
 interface ICurationSubject {
     function assessmentTarget(uint256 poolId, uint256 itemId)
         external
@@ -19,6 +18,9 @@ interface ICurationSubject {
 interface IItemLifecycleListener {
     /// @notice A newly posted item or finalized amendment; never reverts for lack of budget.
     function onRevisionAwaitingAssessment(uint256 poolId, uint256 itemId) external;
+
+    /// @notice Eligibility restored without a new revision; preserve the item's existing ordinary due time.
+    function onItemResumedOrdinaryEligibility(uint256 poolId, uint256 itemId) external;
 
     function onItemExitedByClosureOrWithdrawal(uint256 poolId, uint256 itemId) external;
 }
