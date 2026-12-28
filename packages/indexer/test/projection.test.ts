@@ -11,6 +11,7 @@ import {
 import {
 	adjudicationOutcomeCode,
 	adjudicationSourceCode,
+	cancelReasonCode,
 	challengeStatusCode,
 	disputePhaseCode,
 	inflowCode,
@@ -20,7 +21,7 @@ import {
 	scheduleStateCode,
 	seatOutcomeCode,
 } from "@truth-post/sdk/abis";
-import { type Address, type Hex, type Log, zeroHash } from "viem";
+import { type Address, type Hex, type Log, zeroAddress, zeroHash } from "viem";
 import {
 	bigintSqrtFloor,
 	createProjectionStore,
@@ -121,6 +122,99 @@ function decodeOrThrow(
 }
 
 describe("event-driven projection reducer and store", () => {
+	it("keeps a confiscated leak pending through quorum failure until the seat settles", () => {
+		const deployment = makeDeployment("dep-leak", 1);
+		const roundId = 18n;
+		const juryId = 5n;
+		const poolId = 1n;
+		const curator = ADDRESSES.curator1;
+		const reporter = ADDRESSES.curator2;
+		const penalty = 12n * WAD;
+		const failureBlock = 20n;
+		const settlementBlock = failureBlock + 1n;
+		const events: DecodedLogEvent[] = [];
+		function log(
+			block: bigint,
+			contract: IndexedContractName,
+			event: string,
+			args: Record<string, unknown>,
+		) {
+			events.push(
+				decodeOrThrow(
+					deployment,
+					contract,
+					event,
+					args,
+					block,
+					block,
+					events.length,
+				),
+			);
+		}
+		log(11n, "relevanceEngine", "RoundOpened", {
+			roundId,
+			juryId,
+			poolId,
+			itemId: 1n,
+			target: { revision: 1, targetId: zeroHash },
+			snapshotBlock: 10n,
+			randomnessDeadline: 14n,
+		});
+		log(12n, "relevanceEngine", "SeatsDrawn", {
+			roundId,
+			curator,
+			seats: 4n,
+			lockedWeight: 4n * WAD,
+		});
+		log(13n, "relevanceEngine", "LeakProofAccepted", {
+			roundId,
+			accused: curator,
+			registrationSeq: 1n,
+			reporter,
+		});
+		log(13n, "stakeLedger", "LeakPenaltyConfiscated", {
+			poolId,
+			roundId,
+			curator,
+			fromUnlocked: penalty,
+			fromRoundLock: 0n,
+		});
+		log(failureBlock, "relevanceEngine", "RoundCancelled", {
+			roundId,
+			juryId,
+			reason: cancelReasonCode.QuorumFailed,
+		});
+		log(settlementBlock, "stakeLedger", "LeakPenaltyPaid", {
+			poolId,
+			roundId,
+			curator,
+			reporter,
+			amount: penalty,
+		});
+		log(settlementBlock, "relevanceEngine", "SeatSettled", {
+			roundId,
+			curator,
+			outcome: seatOutcomeCode.NonParticipant,
+			leakConfiscated: penalty,
+			feeRecipient: zeroAddress,
+			feeWei: 0n,
+		});
+		const at = (block: bigint) =>
+			projectDeploymentEvents(deployment, events, {
+				asOfBlock: block,
+				asOfTimestamp: block,
+			}).rounds[0];
+		const pending = at(failureBlock);
+		assert.equal(pending?.draftedCurators[0]?.curator, curator);
+		assert.equal(pending?.preRevealLeakReports[0]?.confiscatedTokens, penalty);
+		assert.deepEqual(pending?.settlements, []);
+		const settled = at(settlementBlock)?.settlements;
+		assert.equal(settled?.length, 1);
+		assert.equal(settled[0]?.curator, curator);
+		assert.equal(settled[0]?.leakConfiscatedTokens, penalty);
+		assert.equal(settled[0]?.ethFeeWei, 0n);
+	});
+
 	it("replays protocol events deterministically regardless of input order or duplicate logs", async () => {
 		const deployment = makeDeployment("dep-replay", 1);
 		const poolId = 1n;

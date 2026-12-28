@@ -45,6 +45,7 @@ import type {
 	Claim,
 	ClaimRevision,
 	ConfidenceAccrualState,
+	CuratorRoundSettlement,
 	CuratorStake,
 	Dispute,
 	DisputePhase,
@@ -375,8 +376,10 @@ interface MutableRoundSettlement {
 	leakConfiscatedTokens: bigint;
 	returnedTokens: bigint;
 	tokenReward: bigint;
-	ethFeeWei: bigint;
-	feeRecipient: Address;
+	settledSeat: Pick<
+		CuratorRoundSettlement,
+		"ethFeeWei" | "feeRecipient"
+	> | null;
 }
 
 interface MutableRound {
@@ -625,8 +628,7 @@ function getOrCreateSettlement(
 			leakConfiscatedTokens: ZERO_BIGINT,
 			returnedTokens: ZERO_BIGINT,
 			tokenReward: ZERO_BIGINT,
-			ethFeeWei: ZERO_BIGINT,
-			feeRecipient: curator,
+			settledSeat: null,
 		};
 		round.settlements.set(key, entry);
 	}
@@ -1571,8 +1573,7 @@ function applyRelevanceEngineEvent(
 				return;
 			}
 			const settlement = getOrCreateSettlement(round, curator);
-			settlement.ethFeeWei = feeWei;
-			settlement.feeRecipient = feeRecipient;
+			settlement.settledSeat = { ethFeeWei: feeWei, feeRecipient };
 			if (!isAddressEqual(feeRecipient, curator)) {
 				const leak = round.leakReports.get(addressKey(curator));
 				if (leak !== undefined) {
@@ -2195,7 +2196,10 @@ export function materializeDeploymentDataset(
 				proofClosesAt: round.proofClosesAt,
 				finalizedAt: round.finalizedAt,
 				revealedScores: Array.from(round.revealedScores.values()),
-				settlements: Array.from(round.settlements.values()),
+				settlements: Array.from(round.settlements.values()).flatMap(
+					({ settledSeat, ...totals }) =>
+						settledSeat === null ? [] : [{ ...totals, ...settledSeat }],
+				),
 				meanScore: round.meanScore,
 				stdDevWad: round.stdDevWad,
 				epsilonSigmaWad: pool?.relevanceParams.epsilonSigmaWad ?? ZERO_BIGINT,
