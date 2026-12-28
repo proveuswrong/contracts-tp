@@ -26,6 +26,12 @@ struct ChallengeQuote {
     uint256 arbitrationFeeWei;
 }
 
+function filingCost(ChallengeQuote memory q) pure returns (uint256) {
+    return q.counterStakeWei + q.challengeTaxWei + q.arbitrationFeeWei;
+}
+
+uint256 constant CANCELLATION_WINDOW = 24 hours;
+
 struct EvidenceRef {
     string uriOrCid;
     bytes32 contentHash;
@@ -101,6 +107,7 @@ interface IChallengeManager is IArbitrable, IAccuracyCredits {
     error NotParty();
     error NoDispute();
     error InvalidRuling();
+    error ArbitrationFeeShortfall();
 
     event ChallengeUpdated(uint256 indexed challengeId, uint256 indexed claimId, Challenge data);
     event QueueUpdated(uint256 indexed claimId, ChallengeQueue queue);
@@ -116,10 +123,14 @@ interface IChallengeManager is IArbitrable, IAccuracyCredits {
         EvidenceRef calldata counterEvidence
     ) external payable returns (uint256 challengeId);
     function creditBondReturn(address author) external payable;
+    function submitPreChallengeEvidence(uint256 claimId, EvidenceRef calldata evidence)
+        external
+        returns (uint256 itemId);
     function submitEvidence(uint256 challengeId, EvidenceRef calldata evidence) external returns (uint256 itemId);
     function cancelChallenge(uint256 challengeId) external;
     function activateChallenge(uint256 challengeId) external;
     function collectRefund(uint256 challengeId) external;
+    function refundAvailable(uint256 challengeId) external view returns (bool);
     function syncDispute(uint256 challengeId) external;
     function resolveTimeout(uint256 challengeId) external;
     function challengeCount() external view returns (uint256);

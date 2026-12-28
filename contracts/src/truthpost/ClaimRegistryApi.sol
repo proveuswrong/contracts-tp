@@ -4,6 +4,8 @@ pragma solidity ^0.8.30;
 import {ICurationSubject} from "../core/interfaces/ICurationSubject.sol";
 import {IChallengeSubject, AdjudicationOutcome, AdjudicationSource} from "../core/challenge/IChallengeSubject.sol";
 import {ChallengeQueue} from "../core/challenge/ChallengeManagerApi.sol";
+import {ScheduleState} from "../core/relevance/IOrdinaryRoundScheduler.sol";
+import {AdoptedScore} from "../core/appeals/IAppealChains.sol";
 
 enum OperationalState {
     Draft,
@@ -67,6 +69,7 @@ interface IClaimRegistry is ICurationSubject, IChallengeSubject {
     error WrongState();
     error InvalidAdjustment();
     error NotReady();
+    error WithdrawalDue();
 
     event ClaimUpdated(uint256 indexed claimId, uint256 indexed poolId, address indexed author, Claim data);
     event RevisionPublished(uint256 indexed claimId, uint32 indexed revisionNumber, Revision data);
@@ -82,4 +85,6 @@ interface IClaimRegistry is ICurationSubject, IChallengeSubject {
     function claim(uint256 claimId) external view returns (Claim memory data, ChallengeQueue memory challenges);
     function revision(uint256 claimId, uint32 revisionNumber) external view returns (Revision memory);
     function confidence(uint256 claimId) external view returns (uint256 integral, ConfidenceAccrualState state);
+    function nextRelevanceRoundAt(uint256 claimId) external view returns (ScheduleState state, uint64 at);
+    function relevanceScore(uint256 claimId) external view returns (AdoptedScore memory);
 }

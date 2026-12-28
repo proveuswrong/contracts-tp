@@ -45,6 +45,10 @@ and dispute records. External adapters report phases and timeout funding shares 
 the binary arbitrator callback. Anyone can drive phases and verdicts in the development mock;
 it simulates payment flags, not a real court. Only the claim registry records reputation outcomes.
 The ledger applies calendar decay on read and at each update, without a background job.
+The claim registry retains immutable revisions, deposits and confidence snapshots. It sends
+publication and terminal-exit notifications to the scheduler and reads scores by current revision.
+The challenge manager credits authors and challengers instead of calling them during settlement; debunking
+marks an entire queue refundable at once, with individual collection independent of closure.
 
 ### Relevance
 

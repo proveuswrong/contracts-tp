@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.30;
+
+import {AccuracyFixture} from "./AccuracyFixture.sol";
+import {Claim, IClaimRegistry, OperationalState, RevisionInput} from "../../src/truthpost/ClaimRegistryApi.sol";
+import {
+    IChallengeManager,
+    Challenge,
+    ChallengeQuote,
+    ReasonType,
+    ChallengeStatus,
+    EvidenceItem,
+    EvidenceRef,
+    AccuracyDispute
+} from "../../src/core/challenge/ChallengeManagerApi.sol";
+import {AdjudicationOutcome, AdjudicationSource} from "../../src/core/challenge/IChallengeSubject.sol";
+import {DisputePhase} from "../../src/core/challenge/IArbitrator.sol";
+import {WAD} from "../../src/core/PoolTypes.sol";
+
+contract ChallengeManagerTest is AccuracyFixture {
+    function testQuoteMinimumAndPinnedIncreaseAtGraceBoundary() public {
+        uint256 tiny = claims.createClaim{value: 1}(poolId, content());
+        ChallengeQuote memory q = manager.quoteChallenge(tiny);
+        assertEq(q.counterStakeWei, pools.challengeParams(poolId).minChallengeStakeWei);
+        assertEq(q.challengeTaxWei, 0);
+        uint256 id = publish();
+        uint256 newBond = BOND * 2;
+        claims.initiateBondAdjustment{value: newBond - BOND}(id, newBond);
+        uint256 deadline = readClaim(id).bondAdjustmentEffectiveAt;
+        vm.warp(deadline - 1);
+        assertEq(manager.quoteChallenge(id).bondAtChallengeOpenWei, BOND);
+        vm.warp(deadline);
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
+        Challenge memory dispute = manager.challenge(challengeId);
+        assertEq(dispute.quote.bondAtChallengeOpenWei, newBond);
+        assertEq(dispute.quote.counterStakeWei, 500);
+        assertEq(dispute.quote.challengeTaxWei, 40);
+        assertEq(dispute.quote.arbitrationFeeWei, ARBITRATION_FEE);
+        assertEq(readClaim(id).authorBondWei, newBond);
+        assertEq(dispute.challengedRevision, 1);
+        assertEq(dispute.challengedManifestCid, content().claimManifestCid);
+        assertEq(uint256(dispute.status), uint256(ChallengeStatus.Active));
+        assertEq(inflows[poolId][Inflow.ChallengeTax], dispute.quote.challengeTaxWei);
+        assertEq(address(court).balance, ARBITRATION_FEE);
+    }
+
+    function testRejectMissingPropositionInvalidEvidenceAndPayment() public {
+        uint256 id = publish();
+        uint256 total = price(id);
+        EvidenceRef memory ref = evidenceRef();
+        vm.expectRevert(IChallengeManager.InvalidChallenge.selector);
+        manager.fileChallenge{value: total}(id, ReasonType.Debunking, "", ref);
+        vm.expectRevert(IChallengeManager.InvalidChallenge.selector);
+        manager.fileChallenge{value: total}(id, ReasonType.Debunking, "  \t\n", ref);
+        vm.expectRevert(IChallengeManager.InvalidPayment.selector);
+        manager.fileChallenge{value: total - 1}(id, ReasonType.Debunking, "A", ref);
+        ref.contentHash = 0;
+        vm.expectRevert(IChallengeManager.InvalidEvidence.selector);
+        manager.fileChallenge{value: total}(id, ReasonType.Debunking, "A", ref);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
+    }
+
+    function testUnknownChallengeEvidenceAndForgedRule() public {
+        vm.expectRevert(IChallengeManager.InvalidChallenge.selector);
+        manager.challenge(1);
+        vm.expectRevert(IChallengeManager.InvalidEvidence.selector);
+        manager.evidenceItem(1);
+        uint256 id = publish();
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
+        AccuracyDispute memory d = manager.dispute(challengeId);
+        vm.expectRevert(IChallengeManager.NoDispute.selector);
+        manager.rule(d.externalDisputeId, DEBUNKED);
+        assertEq(manager.queue(id).activeChallengeId, challengeId);
+    }
+
+    function testAnyPartyEvidenceOnlyInProviderEvidencePhase() public {
+        uint256 id = publish();
+        EvidenceRef memory ref = evidenceRef();
+        vm.prank(CHALLENGER);
+        vm.expectRevert(IClaimRegistry.NotAuthor.selector);
+        manager.submitPreChallengeEvidence(id, ref);
+        uint256 initial = manager.submitPreChallengeEvidence(id, ref);
+        assertEq(manager.evidenceItem(initial).challengeId, 0);
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.ScopeViolation);
+        uint256 counter = manager.challenge(challengeId).counterEvidenceId;
+        assertEq(manager.evidenceItem(counter).submittedBy, CHALLENGER);
+        address thirdParty = address(73);
+        vm.prank(thirdParty);
+        uint256 later = manager.submitEvidence(challengeId, ref);
+        assertGt(later, counter);
+        EvidenceItem memory item = manager.evidenceItem(later);
+        assertEq(item.claimId, id);
+        assertEq(item.challengeId, challengeId);
+        assertEq(item.submittedBy, thirdParty);
+        assertEq(item.submittedAt, block.timestamp);
+        assertEq(abi.encode(item.evidence), abi.encode(ref));
+        AccuracyDispute memory d = manager.dispute(challengeId);
+        assertEq(d.metaEvidenceId, poolId);
+        assertEq(uint256(d.phase), uint256(DisputePhase.Evidence));
+        court.advancePhase(d.externalDisputeId);
+        assertEq(uint256(manager.dispute(challengeId).phase), uint256(DisputePhase.Commit));
+        vm.expectRevert(IChallengeManager.EvidenceClosed.selector);
+        manager.submitEvidence(challengeId, ref);
+        manager.syncDispute(challengeId);
+        assertEq(uint256(manager.dispute(challengeId).phase), uint256(DisputePhase.Commit));
+        court.advancePhase(d.externalDisputeId);
+        uint256 appealWindow = 1 days;
+        court.giveRuling(d.externalDisputeId, DEBUNKED, appealWindow);
+        manager.syncDispute(challengeId);
+        assertEq(manager.dispute(challengeId).appealDeadline, block.timestamp + appealWindow);
+        court.appeal(d.externalDisputeId, "");
+        manager.syncDispute(challengeId);
+        assertEq(manager.dispute(challengeId).currentRound, 2);
+        assertEq(manager.evidenceItem(counter).submittedBy, CHALLENGER);
+    }
+
+    function testProviderAppealWithoutManualSyncPinsFinalRound() public {
+        uint256 id = publish();
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
+        uint256 externalId = manager.dispute(challengeId).externalDisputeId;
+        court.advancePhase(externalId);
+        court.advancePhase(externalId);
+        court.giveRuling(externalId, DEBUNKED, 1 hours);
+        court.appeal(externalId, "");
+        ruleOn(challengeId, FAILED);
+        AccuracyDispute memory finalized = manager.dispute(challengeId);
+        assertEq(finalized.currentRound, 2);
+        assertEq(uint256(finalized.finalRuling), FAILED);
+    }
+
+    function testCancellationOfIncreaseAndMeritsSplitPreservePausedIntegral() public {
+        uint256 id = publish();
+        claims.initiateBondAdjustment{value: 1}(id, BOND + 1);
+        uint256 liveBlocks = 4;
+        vm.roll(block.number + liveBlocks);
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.NonFalsifiable);
+        assertEq(manager.creditOf(address(this)), 1);
+        assertEq(readClaim(id).bondAdjustmentEffectiveAt, 0);
+        vm.expectRevert(IClaimRegistry.WrongState.selector);
+        claims.initiateAmendment(id);
+        vm.roll(block.number + 7);
+        ruleOn(challengeId, FAILED);
+        Claim memory c = readClaim(id);
+        assertEq(uint256(c.operationalState), uint256(OperationalState.Live));
+        assertEq(c.confidenceIntegral, BOND * liveBlocks);
+        assertEq(c.lastConfidenceAccrualBlock, block.number);
+        assertEq(uint256(c.adjudicationOutcome), FAILED);
+        assertEq(uint256(c.adjudicationSource), uint256(AdjudicationSource.DDR));
+        assertEq(ledger.reputation(poolId, address(this)).repWad, 2 * WAD);
+        assertEq(manager.creditOf(address(this)), 188);
+        assertEq(inflows[poolId][Inflow.FailedChallengeShare], 63);
+        assertEq(address(claims).balance, BOND);
+        vm.roll(block.number + 1);
+        assertEq(integral(id), BOND * (liveBlocks + 1));
+    }
+
+    function testDefenseRestoresPendingEditThenResetsOnlyCurrentOutcome() public {
+        uint256 id = publish();
+        uint256 liveBlocks = 2;
+        vm.roll(block.number + liveBlocks);
+        claims.initiateAmendment(id);
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.TemplateViolation);
+        RevisionInput memory r = content();
+        r.claimManifestCid = "next";
+        vm.expectRevert(IClaimRegistry.WrongState.selector);
+        claims.finalizeAmendment(id, r);
+        ruleOn(challengeId, FAILED);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.PendingEdit));
+        vm.roll(block.number + 8);
+        assertEq(integral(id), BOND * liveBlocks);
+        claims.finalizeAmendment(id, r);
+        Claim memory c = readClaim(id);
+        assertEq(c.lastResolvedChallengeId, challengeId);
+        assertEq(c.lastResolvedRevision, 1);
+        assertEq(uint256(c.lastResolvedAdjudicationOutcome), FAILED);
+        assertEq(uint256(c.adjudicationOutcome), uint256(AdjudicationOutcome.Unchallenged));
+        assertEq(uint256(c.adjudicationSource), uint256(AdjudicationSource.None));
+        assertEq(c.confidenceIntegral, 0);
+        assertEq(manager.challenge(challengeId).challengedManifestCid, content().claimManifestCid);
+    }
+
+    function testWithdrawalChallengeRequiresFreshCooldownAndCannotStartAtDeadline() public {
+        uint256 id = publish();
+        claims.initiateWithdrawal(id);
+        uint256 deadline = readClaim(id).withdrawalAvailableAt;
+        vm.warp(deadline - 1);
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
+        assertEq(readClaim(id).withdrawalAvailableAt, 0);
+        vm.warp(deadline);
+        ruleOn(challengeId, FAILED);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
+        vm.expectRevert(IClaimRegistry.NotReady.selector);
+        claims.completeWithdrawal(id);
+        claims.initiateWithdrawal(id);
+        vm.warp(readClaim(id).withdrawalAvailableAt);
+        vm.expectRevert(IClaimRegistry.WithdrawalDue.selector);
+        manager.quoteChallenge(id);
+        assertFalse(exited[id]);
+        claims.completeWithdrawal(id);
+        assertTrue(exited[id]);
+    }
+
+    function testDebunkOneClaimLeavesOtherClaimsWithIdenticalContentIndependent() public {
+        uint256 id = publish();
+        uint256 other = publish();
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.TemplateViolation);
+        uint256 disputeBlocks = 7;
+        vm.roll(block.number + disputeBlocks);
+        ruleOn(challengeId, DEBUNKED);
+        assertTrue(exited[id]);
+        assertFalse(exited[other]);
+        assertEq(integral(other), BOND * disputeBlocks);
+        assertEq(readClaim(id).authorBondWei, 0);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Closed));
+        assertEq(uint256(manager.dispute(challengeId).finalRuling), DEBUNKED);
+        assertEq(manager.creditOf(CHALLENGER), BOND + manager.challenge(challengeId).quote.counterStakeWei);
+        vm.expectRevert(IClaimRegistry.WrongState.selector);
+        manager.quoteChallenge(id);
+        uint256 fresh = publish();
+        assertEq(uint256(readClaim(fresh).adjudicationOutcome), uint256(AdjudicationOutcome.Unchallenged));
+        assertEq(integral(fresh), 0);
+    }
+}
