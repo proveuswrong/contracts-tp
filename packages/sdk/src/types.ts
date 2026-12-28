@@ -1,9 +1,24 @@
-import type { Address, Hex } from "viem";
+import type { Address } from "viem";
+import {
+	expectAddress,
+	expectArray,
+	expectBigInt,
+	expectBoolean,
+	expectHex,
+	expectNullable,
+	expectNumber,
+	expectOneOf,
+	expectPositiveBigInt,
+	expectString,
+	type InferSchema,
+	objectSchema,
+} from "./schema.ts";
 
-export interface ExactFraction {
-	readonly numerator: bigint;
-	readonly denominator: bigint;
-}
+export const exactFractionSchema = objectSchema("ExactFraction", {
+	numerator: expectBigInt,
+	denominator: expectPositiveBigInt,
+});
+export type ExactFraction = InferSchema<typeof exactFractionSchema>;
 
 export const DEVELOPMENT_ADAPTER_KEYS = [
 	"arbitrator",
@@ -39,519 +54,625 @@ export type DeploymentAddresses = Readonly<
 export const DEPLOYMENT_PROFILES = ["reference", "development"] as const;
 export type DeploymentProfile = (typeof DEPLOYMENT_PROFILES)[number];
 
-export interface DeploymentSummary {
-	readonly deploymentId: string;
-	readonly chainId: number;
-	readonly label: string | null;
-	readonly deprecated: boolean;
-	readonly headBlock: bigint;
-	readonly deploymentBlock: number;
-}
+export const deploymentSummarySchema = objectSchema("DeploymentSummary", {
+	deploymentId: expectString,
+	chainId: expectNumber,
+	label: expectNullable(expectString),
+	deprecated: expectBoolean,
+	headBlock: expectBigInt,
+	deploymentBlock: expectNumber,
+});
+export type DeploymentSummary = InferSchema<typeof deploymentSummarySchema>;
 
-export interface PolicyRef {
-	readonly version: number;
-	readonly contentHash: Hex;
-	readonly cid: string;
-}
+export const policyRefSchema = objectSchema("PolicyRef", {
+	version: expectNumber,
+	contentHash: expectHex,
+	cid: expectString,
+});
+export type PolicyRef = InferSchema<typeof policyRefSchema>;
 
-export interface ChallengeParams {
-	readonly minChallengeStakeWei: bigint;
-	readonly challengeTaxBps: number;
-	readonly counterStakeAuthorSplitBps: number;
-	readonly ddrTimeoutSeconds: bigint;
-	readonly arbitrator: Address;
-	readonly arbitratorExtraData: Hex;
-	readonly ddrProviderId: Hex;
-}
+export const challengeParamsSchema = objectSchema("ChallengeParams", {
+	minChallengeStakeWei: expectBigInt,
+	challengeTaxBps: expectNumber,
+	counterStakeAuthorSplitBps: expectNumber,
+	ddrTimeoutSeconds: expectBigInt,
+	arbitrator: expectAddress,
+	arbitratorExtraData: expectHex,
+	ddrProviderId: expectHex,
+});
+export type ChallengeParams = InferSchema<typeof challengeParamsSchema>;
 
-export interface RelevanceParams {
-	readonly seatSize: bigint;
-	readonly roundTargetSize: number;
-	readonly cadenceSeconds: bigint;
-	readonly commitWindowSeconds: bigint;
-	readonly revealWindowSeconds: bigint;
-	readonly proofWindowSeconds: bigint;
-	readonly randomnessDeadlineSeconds: bigint;
-	readonly coherenceKWad: bigint;
-	readonly epsilonSigmaWad: bigint;
-	readonly leakSlashMultiplier: number;
-	readonly ethFeePerSeatWei: bigint;
-	readonly appealAdmissionSeconds: bigint;
-	readonly appealFundingSeconds: bigint;
-	readonly appealContributionMultiplierWad: bigint;
-}
+export const relevanceParamsSchema = objectSchema("RelevanceParams", {
+	seatSize: expectBigInt,
+	roundTargetSize: expectNumber,
+	cadenceSeconds: expectBigInt,
+	commitWindowSeconds: expectBigInt,
+	revealWindowSeconds: expectBigInt,
+	proofWindowSeconds: expectBigInt,
+	randomnessDeadlineSeconds: expectBigInt,
+	coherenceKWad: expectBigInt,
+	epsilonSigmaWad: expectBigInt,
+	leakSlashMultiplier: expectNumber,
+	ethFeePerSeatWei: expectBigInt,
+	appealAdmissionSeconds: expectBigInt,
+	appealFundingSeconds: expectBigInt,
+	appealContributionMultiplierWad: expectBigInt,
+});
+export type RelevanceParams = InferSchema<typeof relevanceParamsSchema>;
 
-export interface ReputationParams {
-	readonly authorReputationDecayBpsPerEpoch: number;
-	readonly authorReputationDecayEpochSeconds: bigint;
-	readonly authorBustSlashBps: number;
-	readonly authorChallengeFailedRepReward: bigint;
-}
+export const reputationParamsSchema = objectSchema("ReputationParams", {
+	authorReputationDecayBpsPerEpoch: expectNumber,
+	authorReputationDecayEpochSeconds: expectBigInt,
+	authorBustSlashBps: expectNumber,
+	authorChallengeFailedRepReward: expectBigInt,
+});
+export type ReputationParams = InferSchema<typeof reputationParamsSchema>;
 
-export type PoolStatus = "Active" | "Deprecated";
+export const POOL_STATUSES = ["Active", "Deprecated"] as const;
+export type PoolStatus = (typeof POOL_STATUSES)[number];
 
-export interface Pool {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly slug: string;
-	readonly name: string;
-	readonly status: PoolStatus;
-	readonly topicDescription: string;
-	readonly packageHash: Hex;
-	readonly claimTemplate: PolicyRef;
-	readonly evidencePolicy: PolicyRef;
-	readonly relevancePolicy: PolicyRef;
-	readonly withdrawalCooldownSeconds: bigint;
-	readonly protocolGracePeriodSeconds: bigint;
-	readonly challengeParams: ChallengeParams;
-	readonly relevanceParams: RelevanceParams;
-	readonly reputationParams: ReputationParams;
-	readonly roundRewardFloorWei: bigint;
-	readonly successorPoolId: bigint | null;
-	readonly createdBy: Address;
-	readonly createdAt: bigint;
-}
+export const poolSchema = objectSchema("Pool", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	slug: expectString,
+	name: expectString,
+	status: expectOneOf(POOL_STATUSES),
+	topicDescription: expectString,
+	packageHash: expectHex,
+	claimTemplate: policyRefSchema,
+	evidencePolicy: policyRefSchema,
+	relevancePolicy: policyRefSchema,
+	withdrawalCooldownSeconds: expectBigInt,
+	protocolGracePeriodSeconds: expectBigInt,
+	challengeParams: challengeParamsSchema,
+	relevanceParams: relevanceParamsSchema,
+	reputationParams: reputationParamsSchema,
+	roundRewardFloorWei: expectBigInt,
+	successorPoolId: expectNullable(expectBigInt),
+	createdBy: expectAddress,
+	createdAt: expectBigInt,
+});
+export type Pool = InferSchema<typeof poolSchema>;
 
-export interface PoolBudget {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly balanceWei: bigint;
-	readonly reservedWei: bigint;
-	readonly unencumberedWei: bigint;
-	readonly utilityTokenBalance: bigint;
-	readonly lastCreditedAt: bigint | null;
-	readonly lastDebitedAt: bigint | null;
-	readonly pausedForInsufficientFunds: boolean;
-}
+export const poolBudgetSchema = objectSchema("PoolBudget", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	balanceWei: expectBigInt,
+	reservedWei: expectBigInt,
+	unencumberedWei: expectBigInt,
+	utilityTokenBalance: expectBigInt,
+	lastCreditedAt: expectNullable(expectBigInt),
+	lastDebitedAt: expectNullable(expectBigInt),
+	pausedForInsufficientFunds: expectBoolean,
+});
+export type PoolBudget = InferSchema<typeof poolBudgetSchema>;
 
-export interface PoolHealth {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly budget: PoolBudget;
-	readonly activeCuratorCount: number;
-	readonly eligibleSeatCount: bigint;
-	readonly roundCadenceSeconds: bigint;
-	readonly activeRoundCount: number;
-	readonly lastRoundFinalizedAt: bigint | null;
-	readonly indexerHeadBlock: bigint;
-	readonly chainHeadBlock: bigint;
-	readonly lagBlocks: bigint;
-}
+export const poolHealthSchema = objectSchema("PoolHealth", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	budget: poolBudgetSchema,
+	activeCuratorCount: expectNumber,
+	eligibleSeatCount: expectBigInt,
+	roundCadenceSeconds: expectBigInt,
+	activeRoundCount: expectNumber,
+	lastRoundFinalizedAt: expectNullable(expectBigInt),
+	indexerHeadBlock: expectBigInt,
+	chainHeadBlock: expectBigInt,
+	lagBlocks: expectBigInt,
+});
+export type PoolHealth = InferSchema<typeof poolHealthSchema>;
 
-export type OperationalState =
-	| "Draft"
-	| "Live"
-	| "PendingEdit"
-	| "WithdrawPending"
-	| "Challenged"
-	| "Closed"
-	| "Withdrawn";
+export const OPERATIONAL_STATES = [
+	"Draft",
+	"Live",
+	"PendingEdit",
+	"WithdrawPending",
+	"Challenged",
+	"Closed",
+	"Withdrawn",
+] as const;
+export type OperationalState = (typeof OPERATIONAL_STATES)[number];
 
-export type AdjudicationOutcome =
-	"Unchallenged" | "ChallengeFailed" | "Debunked";
-export type AdjudicationSource = "None" | "DDR" | "Timeout";
-export type ConfidenceAccrualState = "Accruing" | "Paused" | "Terminated";
-export type ChallengeReasonType =
-	"Debunking" | "NonFalsifiable" | "ScopeViolation" | "TemplateViolation";
-export type ChallengeStatus =
-	"Queued" | "Active" | "Cancelled" | "Refunded" | "Finalized";
-export type DisputePhase =
-	| "Open"
-	| "Evidence"
-	| "Commit"
-	| "Reveal"
-	| "Appeal"
-	| "Executable"
-	| "Finalized";
-export type RelevanceRoundStatus =
-	| "Scheduled"
-	| "CommitOpen"
-	| "RevealOpen"
-	| "Scoring"
-	| "Finalized"
-	| "Cancelled";
-export type CuratorStakeStatus = "Pending" | "Active" | "Exited";
-export type ScoreOrigin = "Jury" | "Forfeiture";
+export const FINAL_DISPUTE_RULINGS = ["ChallengeFailed", "Debunked"] as const;
+export type FinalDisputeRuling = (typeof FINAL_DISPUTE_RULINGS)[number];
 
-export interface ClaimRevision {
-	readonly revision: number;
-	readonly targetId: Hex;
-	readonly articleBodyCid: string;
-	readonly claimManifestCid: string;
-	readonly initialEvidenceCids: readonly string[];
-	readonly revisionHistoryCid: string;
-	readonly claimTemplateVersion: number;
-	readonly evidencePolicyVersion: number;
-	readonly publishedAt: bigint;
-	readonly publishedAtBlock: bigint;
-	readonly adoptedScore: ExactFraction | null;
-	readonly adoptedScoreOrigin: ScoreOrigin | null;
-	readonly adoptedRoundId: bigint | null;
-	readonly finalizedRoundCount: number;
-}
+export const ADJUDICATION_OUTCOMES = [
+	"Unchallenged",
+	...FINAL_DISPUTE_RULINGS,
+] as const;
+export type AdjudicationOutcome = (typeof ADJUDICATION_OUTCOMES)[number];
 
-export interface Claim {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly claimId: bigint;
-	readonly author: Address;
-	readonly claimTemplateVersion: number;
-	readonly evidencePolicyVersion: number;
-	readonly articleBodyCid: string;
-	readonly claimManifestCid: string;
-	readonly initialEvidenceCids: readonly string[];
-	readonly revisionHistoryCid: string;
-	readonly currentRevision: number;
-	readonly revisions: readonly ClaimRevision[];
-	readonly authorBondWei: bigint;
-	readonly pendingBondAdjustmentWei: bigint | null;
-	readonly bondAdjustmentEffectiveAt: bigint | null;
-	readonly withdrawalAvailableAt: bigint | null;
-	readonly operationalState: OperationalState;
-	readonly preChallengeOperationalState: OperationalState | null;
-	readonly adjudicationOutcome: AdjudicationOutcome;
-	readonly adjudicationSource: AdjudicationSource;
-	readonly lastResolvedAdjudicationOutcome: AdjudicationOutcome | null;
-	readonly lastResolvedChallengeId: bigint | null;
-	readonly lastResolvedRevision: number | null;
-	readonly winningChallengeReason: ChallengeReasonType | null;
-	readonly confidenceIntegral: bigint;
-	readonly lastConfidenceAccrualBlock: bigint;
-	readonly confidenceAccrualState: ConfidenceAccrualState;
-	readonly activeChallengeId: bigint | null;
-	readonly queuedChallengeCount: number;
-	readonly relevanceScore: ExactFraction | null;
-	readonly hasFinalizedRoundForCurrentRevision: boolean;
-	readonly nextRelevanceRoundAt: bigint | null;
-	readonly createdAtBlock: bigint;
-	readonly updatedAtBlock: bigint;
-}
+export const ADJUDICATION_SOURCES = ["None", "DDR", "Timeout"] as const;
+export type AdjudicationSource = (typeof ADJUDICATION_SOURCES)[number];
 
-export interface EvidenceItem {
-	readonly deploymentId: string;
-	readonly itemId: bigint;
-	readonly claimId: bigint;
-	readonly challengeId: bigint | null;
-	readonly submittedBy: Address;
-	readonly submittedAt: bigint;
-	readonly label: string | null;
-	readonly sourceClass: string | null;
-	readonly uriOrCid: string;
-	readonly contentHash: Hex;
-	readonly publishedAt: string | null;
-	readonly retrievedAt: string | null;
-	readonly authorStatement: string | null;
-}
+export const CONFIDENCE_ACCRUAL_STATES = [
+	"Accruing",
+	"Paused",
+	"Terminated",
+] as const;
+export type ConfidenceAccrualState = (typeof CONFIDENCE_ACCRUAL_STATES)[number];
 
-export interface Challenge {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly challengeId: bigint;
-	readonly claimId: bigint;
-	readonly challenger: Address;
-	readonly challengedProposition: string;
-	readonly challengedRevision: number;
-	readonly challengedManifestCid: string;
-	readonly bondAtChallengeOpenWei: bigint;
-	readonly reasonType: ChallengeReasonType;
-	readonly counterStakeWei: bigint;
-	readonly challengeTaxWei: bigint;
-	readonly arbitrationFeeWei: bigint;
-	readonly counterEvidenceId: bigint | null;
-	readonly queuePosition: number;
-	readonly status: ChallengeStatus;
-	readonly queuedAt: bigint;
-	readonly activatedAt: bigint | null;
-	readonly cancellationWindowEndsAt: bigint | null;
-	readonly linkedDisputeId: bigint | null;
-	readonly outcome: AdjudicationOutcome;
-	readonly source: AdjudicationSource;
-}
+export const CHALLENGE_REASON_TYPES = [
+	"Debunking",
+	"NonFalsifiable",
+	"ScopeViolation",
+	"TemplateViolation",
+] as const;
+export type ChallengeReasonType = (typeof CHALLENGE_REASON_TYPES)[number];
 
-export interface Dispute {
-	readonly deploymentId: string;
-	readonly disputeId: bigint;
-	readonly claimId: bigint;
-	readonly challengeId: bigint;
-	readonly ddrProviderId: Hex;
-	readonly arbitrator: Address;
-	readonly externalDisputeId: bigint;
-	readonly metaEvidenceId: bigint;
-	readonly phase: DisputePhase;
-	readonly currentRound: number;
-	readonly appealDeadline: bigint | null;
-	readonly finalRuling: "ChallengeFailed" | "Debunked" | null;
-	readonly finalizedAt: bigint | null;
-	readonly adjudicationSource: AdjudicationSource;
-}
+export const CHALLENGE_STATUSES = [
+	"Queued",
+	"Active",
+	"Cancelled",
+	"Refunded",
+	"Finalized",
+] as const;
+export type ChallengeStatus = (typeof CHALLENGE_STATUSES)[number];
 
-export interface CuratorStake {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly curator: Address;
-	readonly depositedTokens: bigint;
-	readonly lockedTokens: bigint;
-	readonly availableTokens: bigint;
-	readonly seatCount: bigint;
-	readonly status: CuratorStakeStatus;
-	readonly joinedAt: bigint;
-	readonly lastSlashedAt: bigint | null;
-	readonly missedRoundsIn30Days: number;
-}
+export const DISPUTE_PHASES = [
+	"Open",
+	"Evidence",
+	"Commit",
+	"Reveal",
+	"Appeal",
+	"Executable",
+	"Finalized",
+] as const;
+export type DisputePhase = (typeof DISPUTE_PHASES)[number];
 
-export interface DraftedSeat {
-	readonly curator: Address;
-	readonly seats: number;
-	readonly weight: bigint;
-}
+export const RELEVANCE_ROUND_STATUSES = [
+	"Scheduled",
+	"CommitOpen",
+	"RevealOpen",
+	"Scoring",
+	"Finalized",
+	"Cancelled",
+] as const;
+export type RelevanceRoundStatus = (typeof RELEVANCE_ROUND_STATUSES)[number];
 
-export interface RevealedScore {
-	readonly curator: Address;
-	readonly reportThousandths: number;
-	readonly seats: number;
-	readonly weight: bigint;
-}
+export const CURATOR_STAKE_STATUSES = ["Pending", "Active", "Exited"] as const;
+export type CuratorStakeStatus = (typeof CURATOR_STAKE_STATUSES)[number];
 
-export interface PreRevealLeakReport {
-	readonly violator: Address;
-	readonly reporter: Address;
-	readonly confiscatedTokens: bigint;
-	readonly redirectedEthFeeWei: bigint;
-}
+export const SCORE_ORIGINS = ["Jury", "Forfeiture"] as const;
+export type ScoreOrigin = (typeof SCORE_ORIGINS)[number];
 
-export interface RoundSlashSummary {
-	readonly totalDistanceSlashedTokens: bigint;
-	readonly totalNonParticipationSlashedTokens: bigint;
-	readonly totalLeakConfiscatedTokens: bigint;
-}
+const expectOperationalState = expectOneOf(OPERATIONAL_STATES);
+const expectAdjudicationOutcome = expectOneOf(ADJUDICATION_OUTCOMES);
+const expectAdjudicationSource = expectOneOf(ADJUDICATION_SOURCES);
+const expectConfidenceAccrualState = expectOneOf(CONFIDENCE_ACCRUAL_STATES);
+const expectChallengeReasonType = expectOneOf(CHALLENGE_REASON_TYPES);
+const expectRelevanceRoundStatus = expectOneOf(RELEVANCE_ROUND_STATUSES);
+const expectScoreOrigin = expectOneOf(SCORE_ORIGINS);
 
-export interface RoundRewardSummary {
-	readonly totalTokenRewardsDistributed: bigint;
-	readonly tokenRemainderToPool: bigint;
-	readonly totalEthServiceFeesWei: bigint;
-	readonly unusedEthReserveReturnedWei: bigint;
-}
+export const claimRevisionSchema = objectSchema("ClaimRevision", {
+	revision: expectNumber,
+	targetId: expectHex,
+	articleBodyCid: expectString,
+	claimManifestCid: expectString,
+	initialEvidenceCids: expectArray(expectString),
+	revisionHistoryCid: expectString,
+	claimTemplateVersion: expectNumber,
+	evidencePolicyVersion: expectNumber,
+	publishedAt: expectBigInt,
+	publishedAtBlock: expectBigInt,
+	adoptedScore: expectNullable(exactFractionSchema),
+	adoptedScoreOrigin: expectNullable(expectScoreOrigin),
+	adoptedRoundId: expectNullable(expectBigInt),
+	finalizedRoundCount: expectNumber,
+});
+export type ClaimRevision = InferSchema<typeof claimRevisionSchema>;
 
-export interface RoundCommitment {
-	readonly curator: Address;
-	readonly commitmentHash: Hex;
-}
+export const claimSchema = objectSchema("Claim", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	claimId: expectBigInt,
+	author: expectAddress,
+	claimTemplateVersion: expectNumber,
+	evidencePolicyVersion: expectNumber,
+	articleBodyCid: expectString,
+	claimManifestCid: expectString,
+	initialEvidenceCids: expectArray(expectString),
+	revisionHistoryCid: expectString,
+	currentRevision: expectNumber,
+	revisions: expectArray(claimRevisionSchema),
+	authorBondWei: expectBigInt,
+	pendingBondAdjustmentWei: expectNullable(expectBigInt),
+	bondAdjustmentEffectiveAt: expectNullable(expectBigInt),
+	withdrawalAvailableAt: expectNullable(expectBigInt),
+	operationalState: expectOperationalState,
+	preChallengeOperationalState: expectNullable(expectOperationalState),
+	adjudicationOutcome: expectAdjudicationOutcome,
+	adjudicationSource: expectAdjudicationSource,
+	lastResolvedAdjudicationOutcome: expectNullable(expectAdjudicationOutcome),
+	lastResolvedChallengeId: expectNullable(expectBigInt),
+	lastResolvedRevision: expectNullable(expectNumber),
+	winningChallengeReason: expectNullable(expectChallengeReasonType),
+	confidenceIntegral: expectBigInt,
+	lastConfidenceAccrualBlock: expectBigInt,
+	confidenceAccrualState: expectConfidenceAccrualState,
+	activeChallengeId: expectNullable(expectBigInt),
+	queuedChallengeCount: expectNumber,
+	relevanceScore: expectNullable(exactFractionSchema),
+	hasFinalizedRoundForCurrentRevision: expectBoolean,
+	nextRelevanceRoundAt: expectNullable(expectBigInt),
+	createdAtBlock: expectBigInt,
+	updatedAtBlock: expectBigInt,
+});
+export type Claim = InferSchema<typeof claimSchema>;
 
-export interface CuratorRoundSettlement {
-	readonly curator: Address;
-	readonly distanceSlashedTokens: bigint;
-	readonly nonParticipationSlashedTokens: bigint;
-	readonly leakConfiscatedTokens: bigint;
-	readonly returnedTokens: bigint;
-	readonly tokenReward: bigint;
-	readonly ethFeeWei: bigint;
-	readonly feeRecipient: Address;
-}
+export const evidenceItemSchema = objectSchema("EvidenceItem", {
+	deploymentId: expectString,
+	itemId: expectBigInt,
+	claimId: expectBigInt,
+	challengeId: expectNullable(expectBigInt),
+	submittedBy: expectAddress,
+	submittedAt: expectBigInt,
+	label: expectNullable(expectString),
+	sourceClass: expectNullable(expectString),
+	uriOrCid: expectString,
+	contentHash: expectHex,
+	publishedAt: expectNullable(expectString),
+	retrievedAt: expectNullable(expectString),
+	authorStatement: expectNullable(expectString),
+});
+export type EvidenceItem = InferSchema<typeof evidenceItemSchema>;
 
-export interface RelevanceRound {
-	readonly deploymentId: string;
-	readonly roundId: bigint;
-	readonly poolId: bigint;
-	readonly claimId: bigint;
-	readonly revision: number;
-	readonly targetId: Hex;
-	readonly isAppeal: boolean;
-	readonly appealChainId: bigint | null;
-	readonly appealLevel: number | null;
-	readonly snapshotBlock: bigint;
-	readonly targetRoundSize: number;
-	readonly actualDraftSize: number;
-	readonly draftedCurators: readonly DraftedSeat[];
-	readonly commitments: readonly RoundCommitment[];
-	readonly commitClosesAt: bigint;
-	readonly revealClosesAt: bigint;
-	readonly proofClosesAt: bigint;
-	readonly finalizedAt: bigint | null;
-	readonly revealedScores: readonly RevealedScore[];
-	readonly settlements: readonly CuratorRoundSettlement[];
-	readonly meanScore: ExactFraction | null;
-	readonly stdDevWad: bigint | null;
-	readonly epsilonSigmaWad: bigint;
-	readonly coherentCurators: readonly Address[];
-	readonly preRevealLeakReports: readonly PreRevealLeakReport[];
-	readonly relevanceScore: ExactFraction | null;
-	readonly slashSummary: RoundSlashSummary;
-	readonly rewardSummary: RoundRewardSummary;
-	readonly reservedRoundRewardWei: bigint;
-	readonly status: RelevanceRoundStatus;
-	readonly cancelReason: string | null;
-}
+export const challengeSchema = objectSchema("Challenge", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	challengeId: expectBigInt,
+	claimId: expectBigInt,
+	challenger: expectAddress,
+	challengedProposition: expectString,
+	challengedRevision: expectNumber,
+	challengedManifestCid: expectString,
+	bondAtChallengeOpenWei: expectBigInt,
+	reasonType: expectChallengeReasonType,
+	counterStakeWei: expectBigInt,
+	challengeTaxWei: expectBigInt,
+	arbitrationFeeWei: expectBigInt,
+	counterEvidenceId: expectNullable(expectBigInt),
+	queuePosition: expectNumber,
+	status: expectOneOf(CHALLENGE_STATUSES),
+	queuedAt: expectBigInt,
+	activatedAt: expectNullable(expectBigInt),
+	cancellationWindowEndsAt: expectNullable(expectBigInt),
+	linkedDisputeId: expectNullable(expectBigInt),
+	outcome: expectAdjudicationOutcome,
+	source: expectAdjudicationSource,
+});
+export type Challenge = InferSchema<typeof challengeSchema>;
 
-export interface AppealContribution {
-	readonly contributionId: bigint;
-	readonly backer: Address;
-	readonly amountWei: bigint;
-	readonly intervalStart: bigint;
-	readonly intervalEnd: bigint;
-	readonly claimed: boolean;
-	readonly entitlementWei: bigint | null;
-}
+export const disputeSchema = objectSchema("Dispute", {
+	deploymentId: expectString,
+	disputeId: expectBigInt,
+	claimId: expectBigInt,
+	challengeId: expectBigInt,
+	ddrProviderId: expectHex,
+	arbitrator: expectAddress,
+	externalDisputeId: expectBigInt,
+	metaEvidenceId: expectBigInt,
+	phase: expectOneOf(DISPUTE_PHASES),
+	currentRound: expectNumber,
+	appealDeadline: expectNullable(expectBigInt),
+	finalRuling: expectNullable(expectOneOf(FINAL_DISPUTE_RULINGS)),
+	finalizedAt: expectNullable(expectBigInt),
+	adjudicationSource: expectAdjudicationSource,
+});
+export type Dispute = InferSchema<typeof disputeSchema>;
 
-export interface AppealPosition {
-	readonly positionId: bigint;
-	readonly proposedScoreHundredths: number;
-	readonly proposedScore: ExactFraction;
-	readonly fundedWei: bigint;
-	readonly targetWei: bigint;
-	readonly fullyFunded: boolean;
-	readonly cancelled: boolean;
-	readonly payoutAllocationWei: bigint | null;
-	readonly contributions: readonly AppealContribution[];
-}
+export const curatorStakeSchema = objectSchema("CuratorStake", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	curator: expectAddress,
+	depositedTokens: expectBigInt,
+	lockedTokens: expectBigInt,
+	availableTokens: expectBigInt,
+	seatCount: expectBigInt,
+	status: expectOneOf(CURATOR_STAKE_STATUSES),
+	joinedAt: expectBigInt,
+	lastSlashedAt: expectNullable(expectBigInt),
+	missedRoundsIn30Days: expectNumber,
+});
+export type CuratorStake = InferSchema<typeof curatorStakeSchema>;
 
-export type AppealLevelStatus =
-	| "Admitting"
-	| "Funding"
-	| "FinalNoProposal"
-	| "FinalUnfunded"
-	| "FinalForfeiture"
-	| "ContestedAwaitingJury"
-	| "JuryActive"
-	| "Adjudicated"
-	| "CancelledByExit";
+export const draftedSeatSchema = objectSchema("DraftedSeat", {
+	curator: expectAddress,
+	seats: expectNumber,
+	weight: expectBigInt,
+});
+export type DraftedSeat = InferSchema<typeof draftedSeatSchema>;
 
-export type AppealLevelOutcome =
-	| "Open"
-	| "Contested"
-	| "ZeroFunded"
-	| "Forfeiture"
-	| "CancelledPreContest"
-	| "Adjudicated";
+export const revealedScoreSchema = objectSchema("RevealedScore", {
+	curator: expectAddress,
+	reportThousandths: expectNumber,
+	seats: expectNumber,
+	weight: expectBigInt,
+});
+export type RevealedScore = InferSchema<typeof revealedScoreSchema>;
 
-export interface AppealLevel {
-	readonly levelId: bigint;
-	readonly level: number;
-	readonly levelStatus: AppealLevelStatus;
-	readonly referencedRoundId: bigint;
-	readonly plannedJurySize: number;
-	readonly maxFeeWei: bigint;
-	readonly positionTargetWei: bigint;
-	readonly admissionClosesAt: bigint;
-	readonly fundingClosesAt: bigint;
-	readonly poolReservedWei: bigint;
-	readonly contestReservedWei: bigint;
-	readonly poolChargedWei: bigint;
-	readonly contestChargedWei: bigint;
-	readonly netPotWei: bigint | null;
-	readonly dustToPoolWei: bigint | null;
-	readonly positions: readonly AppealPosition[];
-	readonly juryRoundIds: readonly bigint[];
-	readonly issuedRoundId: bigint | null;
-	readonly outcome: AppealLevelOutcome;
-}
+export const preRevealLeakReportSchema = objectSchema("PreRevealLeakReport", {
+	violator: expectAddress,
+	reporter: expectAddress,
+	confiscatedTokens: expectBigInt,
+	redirectedEthFeeWei: expectBigInt,
+});
+export type PreRevealLeakReport = InferSchema<typeof preRevealLeakReportSchema>;
 
-export type AppealChainStatus = "Open" | "Finalized" | "CancelledPreContest";
+export const roundSlashSummarySchema = objectSchema("RoundSlashSummary", {
+	totalDistanceSlashedTokens: expectBigInt,
+	totalNonParticipationSlashedTokens: expectBigInt,
+	totalLeakConfiscatedTokens: expectBigInt,
+});
+export type RoundSlashSummary = InferSchema<typeof roundSlashSummarySchema>;
 
-export interface AppealChain {
-	readonly deploymentId: string;
-	readonly chainId: bigint;
-	readonly poolId: bigint;
-	readonly claimId: bigint;
-	readonly revision: number;
-	readonly targetId: Hex;
-	readonly originRoundId: bigint;
-	readonly status: AppealChainStatus;
-	readonly terminalScore: ExactFraction | null;
-	readonly terminalScoreOrigin: ScoreOrigin | null;
-	readonly terminalAdjudicatedRoundId: bigint | null;
-	readonly finalizedAt: bigint | null;
-	readonly levels: readonly AppealLevel[];
-}
+export const roundRewardSummarySchema = objectSchema("RoundRewardSummary", {
+	totalTokenRewardsDistributed: expectBigInt,
+	tokenRemainderToPool: expectBigInt,
+	totalEthServiceFeesWei: expectBigInt,
+	unusedEthReserveReturnedWei: expectBigInt,
+});
+export type RoundRewardSummary = InferSchema<typeof roundRewardSummarySchema>;
 
-export type EntitlementKind =
-	| "EthJuryFee"
-	| "EthAppealPayout"
-	| "EthAppealRefund"
-	| "UtilityTokenReward"
-	| "AccuracyCredit";
+export const roundCommitmentSchema = objectSchema("RoundCommitment", {
+	curator: expectAddress,
+	commitmentHash: expectHex,
+});
+export type RoundCommitment = InferSchema<typeof roundCommitmentSchema>;
 
-export interface Entitlement {
-	readonly deploymentId: string;
-	readonly entitlementId: string;
-	readonly kind: EntitlementKind;
-	readonly asset: "ETH" | "UTILITY_TOKEN";
-	readonly owner: Address;
-	readonly currentReceiver: Address;
-	readonly amount: bigint;
-	readonly claimable: boolean;
-	readonly claimed: boolean;
-	readonly sourceId: string;
-}
+export const curatorRoundSettlementSchema = objectSchema(
+	"CuratorRoundSettlement",
+	{
+		curator: expectAddress,
+		distanceSlashedTokens: expectBigInt,
+		nonParticipationSlashedTokens: expectBigInt,
+		leakConfiscatedTokens: expectBigInt,
+		returnedTokens: expectBigInt,
+		tokenReward: expectBigInt,
+		ethFeeWei: expectBigInt,
+		feeRecipient: expectAddress,
+	},
+);
+export type CuratorRoundSettlement = InferSchema<
+	typeof curatorRoundSettlementSchema
+>;
 
-export interface AuthorReputation {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly author: Address;
-	readonly repWad: bigint;
-	readonly lastDecayEpoch: bigint;
-	readonly lastUpdatedAt: bigint;
-}
+export const relevanceRoundSchema = objectSchema("RelevanceRound", {
+	deploymentId: expectString,
+	roundId: expectBigInt,
+	poolId: expectBigInt,
+	claimId: expectBigInt,
+	revision: expectNumber,
+	targetId: expectHex,
+	isAppeal: expectBoolean,
+	appealChainId: expectNullable(expectBigInt),
+	appealLevel: expectNullable(expectNumber),
+	snapshotBlock: expectBigInt,
+	targetRoundSize: expectNumber,
+	actualDraftSize: expectNumber,
+	draftedCurators: expectArray(draftedSeatSchema),
+	commitments: expectArray(roundCommitmentSchema),
+	commitClosesAt: expectBigInt,
+	revealClosesAt: expectBigInt,
+	proofClosesAt: expectBigInt,
+	finalizedAt: expectNullable(expectBigInt),
+	revealedScores: expectArray(revealedScoreSchema),
+	settlements: expectArray(curatorRoundSettlementSchema),
+	meanScore: expectNullable(exactFractionSchema),
+	stdDevWad: expectNullable(expectBigInt),
+	epsilonSigmaWad: expectBigInt,
+	coherentCurators: expectArray(expectAddress),
+	preRevealLeakReports: expectArray(preRevealLeakReportSchema),
+	relevanceScore: expectNullable(exactFractionSchema),
+	slashSummary: roundSlashSummarySchema,
+	rewardSummary: roundRewardSummarySchema,
+	reservedRoundRewardWei: expectBigInt,
+	status: expectRelevanceRoundStatus,
+	cancelReason: expectNullable(expectString),
+});
+export type RelevanceRound = InferSchema<typeof relevanceRoundSchema>;
 
-export interface ConfidenceScoreView {
-	readonly claimId: bigint;
-	readonly confidenceIntegral: bigint;
-	readonly lastAccrualBlock: bigint;
-	readonly accrualState: ConfidenceAccrualState;
-	readonly displayPercentile: ExactFraction | null;
-}
+export const appealContributionSchema = objectSchema("AppealContribution", {
+	contributionId: expectBigInt,
+	backer: expectAddress,
+	amountWei: expectBigInt,
+	intervalStart: expectBigInt,
+	intervalEnd: expectBigInt,
+	claimed: expectBoolean,
+	entitlementWei: expectNullable(expectBigInt),
+});
+export type AppealContribution = InferSchema<typeof appealContributionSchema>;
 
-export interface ClaimDetail {
-	readonly claim: Claim;
-	readonly pool: Pool;
-	readonly evidence: readonly EvidenceItem[];
-	readonly challenges: readonly Challenge[];
-	readonly disputes: readonly Dispute[];
-	readonly rounds: readonly RelevanceRound[];
-	readonly appealChains: readonly AppealChain[];
-	readonly confidence: ConfidenceScoreView;
-	readonly currentBlock: bigint;
-}
+export const appealPositionSchema = objectSchema("AppealPosition", {
+	positionId: expectBigInt,
+	proposedScoreHundredths: expectNumber,
+	proposedScore: exactFractionSchema,
+	fundedWei: expectBigInt,
+	targetWei: expectBigInt,
+	fullyFunded: expectBoolean,
+	cancelled: expectBoolean,
+	payoutAllocationWei: expectNullable(expectBigInt),
+	contributions: expectArray(appealContributionSchema),
+});
+export type AppealPosition = InferSchema<typeof appealPositionSchema>;
 
-export interface CuratorAssignment {
-	readonly roundId: bigint;
-	readonly claimId: bigint;
-	readonly revision: number;
-	readonly seats: number;
-	readonly status: RelevanceRoundStatus;
-	readonly commitClosesAt: bigint;
-	readonly revealClosesAt: bigint;
-	readonly commitmentHash: Hex | null;
-	readonly hasCommitted: boolean;
-	readonly hasRevealed: boolean;
-}
+export const APPEAL_LEVEL_STATUSES = [
+	"Admitting",
+	"Funding",
+	"FinalNoProposal",
+	"FinalUnfunded",
+	"FinalForfeiture",
+	"ContestedAwaitingJury",
+	"JuryActive",
+	"Adjudicated",
+	"CancelledByExit",
+] as const;
+export type AppealLevelStatus = (typeof APPEAL_LEVEL_STATUSES)[number];
 
-export interface CuratorView {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly curator: Address;
-	readonly stake: CuratorStake | null;
-	readonly activeAssignments: readonly CuratorAssignment[];
-	readonly pastRoundIds: readonly bigint[];
-	readonly entitlements: readonly Entitlement[];
-	readonly receivingAddress: Address;
-}
+export const APPEAL_LEVEL_OUTCOMES = [
+	"Open",
+	"Contested",
+	"ZeroFunded",
+	"Forfeiture",
+	"CancelledPreContest",
+	"Adjudicated",
+] as const;
+export type AppealLevelOutcome = (typeof APPEAL_LEVEL_OUTCOMES)[number];
 
-export interface PendingBondAdjustment {
-	readonly claimId: bigint;
-	readonly pendingBondAdjustmentWei: bigint;
-	readonly effectiveAt: bigint;
-}
+export const appealLevelSchema = objectSchema("AppealLevel", {
+	levelId: expectBigInt,
+	level: expectNumber,
+	levelStatus: expectOneOf(APPEAL_LEVEL_STATUSES),
+	referencedRoundId: expectBigInt,
+	plannedJurySize: expectNumber,
+	maxFeeWei: expectBigInt,
+	positionTargetWei: expectBigInt,
+	admissionClosesAt: expectBigInt,
+	fundingClosesAt: expectBigInt,
+	poolReservedWei: expectBigInt,
+	contestReservedWei: expectBigInt,
+	poolChargedWei: expectBigInt,
+	contestChargedWei: expectBigInt,
+	netPotWei: expectNullable(expectBigInt),
+	dustToPoolWei: expectNullable(expectBigInt),
+	positions: expectArray(appealPositionSchema),
+	juryRoundIds: expectArray(expectBigInt),
+	issuedRoundId: expectNullable(expectBigInt),
+	outcome: expectOneOf(APPEAL_LEVEL_OUTCOMES),
+});
+export type AppealLevel = InferSchema<typeof appealLevelSchema>;
 
-export interface AuthorView {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly author: Address;
-	readonly reputation: AuthorReputation | null;
-	readonly claims: readonly Claim[];
-	readonly totalBondedWei: bigint;
-	readonly pendingAdjustments: readonly PendingBondAdjustment[];
-	readonly entitlements: readonly Entitlement[];
-}
+export const APPEAL_CHAIN_STATUSES = [
+	"Open",
+	"Finalized",
+	"CancelledPreContest",
+] as const;
+export type AppealChainStatus = (typeof APPEAL_CHAIN_STATUSES)[number];
+
+export const appealChainSchema = objectSchema("AppealChain", {
+	deploymentId: expectString,
+	chainId: expectBigInt,
+	poolId: expectBigInt,
+	claimId: expectBigInt,
+	revision: expectNumber,
+	targetId: expectHex,
+	originRoundId: expectBigInt,
+	status: expectOneOf(APPEAL_CHAIN_STATUSES),
+	terminalScore: expectNullable(exactFractionSchema),
+	terminalScoreOrigin: expectNullable(expectScoreOrigin),
+	terminalAdjudicatedRoundId: expectNullable(expectBigInt),
+	finalizedAt: expectNullable(expectBigInt),
+	levels: expectArray(appealLevelSchema),
+});
+export type AppealChain = InferSchema<typeof appealChainSchema>;
+
+export const ENTITLEMENT_KINDS = [
+	"EthJuryFee",
+	"EthAppealPayout",
+	"EthAppealRefund",
+	"UtilityTokenReward",
+	"AccuracyCredit",
+] as const;
+export type EntitlementKind = (typeof ENTITLEMENT_KINDS)[number];
+
+export const ENTITLEMENT_ASSETS = ["ETH", "UTILITY_TOKEN"] as const;
+export type EntitlementAsset = (typeof ENTITLEMENT_ASSETS)[number];
+
+export const entitlementSchema = objectSchema("Entitlement", {
+	deploymentId: expectString,
+	entitlementId: expectString,
+	kind: expectOneOf(ENTITLEMENT_KINDS),
+	asset: expectOneOf(ENTITLEMENT_ASSETS),
+	owner: expectAddress,
+	currentReceiver: expectAddress,
+	amount: expectBigInt,
+	claimable: expectBoolean,
+	claimed: expectBoolean,
+	sourceId: expectString,
+});
+export type Entitlement = InferSchema<typeof entitlementSchema>;
+
+export const authorReputationSchema = objectSchema("AuthorReputation", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	author: expectAddress,
+	repWad: expectBigInt,
+	lastDecayEpoch: expectBigInt,
+	lastUpdatedAt: expectBigInt,
+});
+export type AuthorReputation = InferSchema<typeof authorReputationSchema>;
+
+export const confidenceScoreViewSchema = objectSchema("ConfidenceScoreView", {
+	claimId: expectBigInt,
+	confidenceIntegral: expectBigInt,
+	lastAccrualBlock: expectBigInt,
+	accrualState: expectConfidenceAccrualState,
+	displayPercentile: expectNullable(exactFractionSchema),
+});
+export type ConfidenceScoreView = InferSchema<typeof confidenceScoreViewSchema>;
+
+export const claimDetailSchema = objectSchema("ClaimDetail", {
+	claim: claimSchema,
+	pool: poolSchema,
+	evidence: expectArray(evidenceItemSchema),
+	challenges: expectArray(challengeSchema),
+	disputes: expectArray(disputeSchema),
+	rounds: expectArray(relevanceRoundSchema),
+	appealChains: expectArray(appealChainSchema),
+	confidence: confidenceScoreViewSchema,
+	currentBlock: expectBigInt,
+});
+export type ClaimDetail = InferSchema<typeof claimDetailSchema>;
+
+export const curatorAssignmentSchema = objectSchema("CuratorAssignment", {
+	roundId: expectBigInt,
+	claimId: expectBigInt,
+	revision: expectNumber,
+	seats: expectNumber,
+	status: expectRelevanceRoundStatus,
+	commitClosesAt: expectBigInt,
+	revealClosesAt: expectBigInt,
+	commitmentHash: expectNullable(expectHex),
+	hasCommitted: expectBoolean,
+	hasRevealed: expectBoolean,
+});
+export type CuratorAssignment = InferSchema<typeof curatorAssignmentSchema>;
+
+export const curatorViewSchema = objectSchema("CuratorView", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	curator: expectAddress,
+	stake: expectNullable(curatorStakeSchema),
+	activeAssignments: expectArray(curatorAssignmentSchema),
+	pastRoundIds: expectArray(expectBigInt),
+	entitlements: expectArray(entitlementSchema),
+	receivingAddress: expectAddress,
+});
+export type CuratorView = InferSchema<typeof curatorViewSchema>;
+
+export const pendingBondAdjustmentSchema = objectSchema(
+	"PendingBondAdjustment",
+	{
+		claimId: expectBigInt,
+		pendingBondAdjustmentWei: expectBigInt,
+		effectiveAt: expectBigInt,
+	},
+);
+export type PendingBondAdjustment = InferSchema<
+	typeof pendingBondAdjustmentSchema
+>;
+
+export const authorViewSchema = objectSchema("AuthorView", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	author: expectAddress,
+	reputation: expectNullable(authorReputationSchema),
+	claims: expectArray(claimSchema),
+	totalBondedWei: expectBigInt,
+	pendingAdjustments: expectArray(pendingBondAdjustmentSchema),
+	entitlements: expectArray(entitlementSchema),
+});
+export type AuthorView = InferSchema<typeof authorViewSchema>;
 
 export const FEED_VIEWS = ["main", "dispute", "archive", "pending"] as const;
 export type FeedView = (typeof FEED_VIEWS)[number];
@@ -566,57 +687,71 @@ export const FEED_ORDERS = Object.keys(
 	FEED_ORDER_LABELS,
 ) as readonly FeedOrder[];
 
-export interface FeedItem {
-	readonly claim: Claim;
-	readonly rawConfidence: bigint;
-	readonly confidencePercentile: ExactFraction | null;
-	readonly relevanceScore: ExactFraction | null;
-	readonly feedScore: ExactFraction | null;
-	readonly winningChallengeReason: ChallengeReasonType | null;
-}
+export const feedItemSchema = objectSchema("FeedItem", {
+	claim: claimSchema,
+	rawConfidence: expectBigInt,
+	confidencePercentile: expectNullable(exactFractionSchema),
+	relevanceScore: expectNullable(exactFractionSchema),
+	feedScore: expectNullable(exactFractionSchema),
+	winningChallengeReason: expectNullable(expectChallengeReasonType),
+});
+export type FeedItem = InferSchema<typeof feedItemSchema>;
 
-export interface FeedResponse {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly view: FeedView;
-	readonly order: FeedOrder;
-	readonly orderLabel: string;
-	readonly asOfBlock: bigint;
-	readonly eligibleCount: number;
-	readonly items: readonly FeedItem[];
-}
+export const feedResponseSchema = objectSchema("FeedResponse", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	view: expectOneOf(FEED_VIEWS),
+	order: expectOneOf(FEED_ORDERS),
+	orderLabel: expectString,
+	asOfBlock: expectBigInt,
+	eligibleCount: expectNumber,
+	items: expectArray(feedItemSchema),
+});
+export type FeedResponse = InferSchema<typeof feedResponseSchema>;
 
-export interface SearchResult {
-	readonly deploymentId: string;
-	readonly poolId: bigint;
-	readonly claimId: bigint;
-	readonly claim: Claim;
-	readonly headline: string | null;
-	readonly summary: string | null;
-	readonly matchedFields: readonly string[];
-}
+export const searchResultSchema = objectSchema("SearchResult", {
+	deploymentId: expectString,
+	poolId: expectBigInt,
+	claimId: expectBigInt,
+	claim: claimSchema,
+	headline: expectNullable(expectString),
+	summary: expectNullable(expectString),
+	matchedFields: expectArray(expectString),
+});
+export type SearchResult = InferSchema<typeof searchResultSchema>;
 
-export interface FaultConfig {
-	readonly stopFollowing: boolean;
-	readonly serveStaleBlocks: number;
-	readonly failRequests: boolean;
-}
+export const searchClaimsResponseSchema = objectSchema("searchClaims", {
+	query: expectString,
+	results: expectArray(searchResultSchema),
+});
+export type SearchClaimsResponse = InferSchema<
+	typeof searchClaimsResponseSchema
+>;
 
-export interface IndexerHealth {
-	readonly indexerId: string;
-	readonly apiVersion: string;
-	readonly healthy: boolean;
-	readonly headBlock: bigint;
-	readonly chainHeadBlock: bigint;
-	readonly lagBlocks: bigint;
-	readonly lastError: string | null;
-	readonly lastSyncedAt: string | null;
-	readonly deployments: readonly DeploymentSummary[];
-	readonly faults: FaultConfig;
-}
+export const faultConfigSchema = objectSchema("FaultConfig", {
+	stopFollowing: expectBoolean,
+	serveStaleBlocks: expectNumber,
+	failRequests: expectBoolean,
+});
+export type FaultConfig = InferSchema<typeof faultConfigSchema>;
 
-export interface PoolRecord {
-	readonly pool: Pool;
-	readonly budget: PoolBudget;
-	readonly health: PoolHealth;
-}
+export const indexerHealthSchema = objectSchema("IndexerHealth", {
+	indexerId: expectString,
+	apiVersion: expectString,
+	healthy: expectBoolean,
+	headBlock: expectBigInt,
+	chainHeadBlock: expectBigInt,
+	lagBlocks: expectBigInt,
+	lastError: expectNullable(expectString),
+	lastSyncedAt: expectNullable(expectString),
+	deployments: expectArray(deploymentSummarySchema),
+	faults: faultConfigSchema,
+});
+export type IndexerHealth = InferSchema<typeof indexerHealthSchema>;
+
+export const poolRecordSchema = objectSchema("PoolRecord", {
+	pool: poolSchema,
+	budget: poolBudgetSchema,
+	health: poolHealthSchema,
+});
+export type PoolRecord = InferSchema<typeof poolRecordSchema>;

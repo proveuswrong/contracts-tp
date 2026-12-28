@@ -168,8 +168,12 @@ configured gateway and verified against its identifier before use.
 
 `packages/sdk` (`@truth-post/sdk`, browser-safe root export plus `@truth-post/sdk/node` for file
 loading) owns the shared deployment-keyed read-model types, `DeploymentConfig` validation, protocol
-constants, exact-fraction arithmetic with truncating display formatting, and the single feed
-eligibility, confidence percentile and ranking implementation.
+constants, exact-fraction arithmetic with truncating display formatting, the single feed
+eligibility, confidence percentile and ranking implementation, the versioned indexer HTTP API
+contract (`INDEXER_ROUTES`) with a bigint-preserving tagged JSON wire codec, typed HTTP and
+in-memory `ReadSource` implementations, and multi-source failover with provenance (fresh indexers
+first, then direct-chain fallback unless the read is indexer-only, then stale indexers labelled
+stale).
 
 ## Local stack
 
