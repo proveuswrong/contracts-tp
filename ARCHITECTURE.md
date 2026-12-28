@@ -187,7 +187,8 @@ loading) owns the shared deployment-keyed read-model types, `DeploymentConfig` v
 constants, exact-fraction arithmetic with truncating display formatting, the single feed
 eligibility, confidence percentile and ranking implementation, the versioned indexer HTTP API
 contract (`INDEXER_ROUTES`) with a bigint-preserving tagged JSON wire codec, typed HTTP and
-in-memory `ReadSource` implementations, and multi-source failover with provenance (fresh indexers
+in-memory `ReadSource` implementations (including a reference fixture dataset for tests and
+offline development), and multi-source failover with provenance (fresh indexers
 first, then direct-chain fallback unless the read is indexer-only, then stale indexers labelled
 stale).
 
