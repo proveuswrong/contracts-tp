@@ -1,6 +1,7 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { contractsDirectory, contractsVariable } from "./contracts.ts";
 
 type RawParameterEntry =
 	| {
@@ -44,17 +45,61 @@ function parseUnsignedPolicyValue(value: unknown, key: string): string {
 	throw new Error(`Missing numeric policy-refs.json relevancePolicy.${key}`);
 }
 
+export const fixturesVariable = "TRUTH_POST_FIXTURES_DIR";
+
 function ensureTrailingSlash(url: URL): URL {
 	return url.href.endsWith("/") ? url : new URL(`${url.href}/`);
 }
 
-export function resolveFixturesDir(argv: readonly string[]): URL {
-	const [, , cliFixturesDir] = argv;
-	const explicit = cliFixturesDir ?? process.env.TRUTH_POST_FIXTURES_DIR;
-	if (explicit !== undefined && explicit.length > 0) {
-		return ensureTrailingSlash(pathToFileURL(resolve(explicit)));
+function isDirectory(target: string | URL): boolean {
+	try {
+		return statSync(target).isDirectory();
+	} catch {
+		return false;
 	}
-	return new URL("../../../fixtures/", import.meta.url);
+}
+
+function resolveExplicitDir(value: string, label: string): URL {
+	const resolved = resolve(value);
+	if (!value.trim() || !isDirectory(resolved)) {
+		throw new Error(`Invalid ${label}: ${value}`);
+	}
+	return pathToFileURL(resolved + sep);
+}
+
+export function resolveFixturesDir(argv: readonly string[]): URL | undefined {
+	const [, , cliFixturesDir] = argv;
+	if (cliFixturesDir !== undefined) {
+		return resolveExplicitDir(cliFixturesDir, "fixtures directory");
+	}
+	const fixturesOverride = process.env[fixturesVariable];
+	if (fixturesOverride !== undefined) {
+		return resolveExplicitDir(fixturesOverride, fixturesVariable);
+	}
+	const contractsRoot = contractsDirectory();
+	if (contractsRoot === undefined) {
+		return undefined;
+	}
+	const fixturesUrl = new URL("../fixtures/", contractsRoot);
+	if (!isDirectory(fixturesUrl)) {
+		if (process.env[contractsVariable] !== undefined) {
+			throw new Error(
+				`Invalid ${contractsVariable}: missing sibling fixtures directory at ${fixturesUrl.pathname}`,
+			);
+		}
+		return undefined;
+	}
+	return fixturesUrl;
+}
+
+export function requireFixturesDir(argv: readonly string[]): URL {
+	const dir = resolveFixturesDir(argv);
+	if (dir === undefined) {
+		throw new Error(
+			`Set ${contractsVariable} to a contracts checkout (or ${fixturesVariable} to a fixtures directory).`,
+		);
+	}
+	return dir;
 }
 
 export function buildNewsProfilesJson(fixturesDir: URL): string {
@@ -99,6 +144,6 @@ if (
 	entryScript !== undefined &&
 	import.meta.url === pathToFileURL(resolve(entryScript)).href
 ) {
-	const json = buildNewsProfilesJson(resolveFixturesDir(process.argv));
+	const json = buildNewsProfilesJson(requireFixturesDir(process.argv));
 	writeFileSync(NEWS_PROFILES_SNAPSHOT_URL, json, "utf8");
 }

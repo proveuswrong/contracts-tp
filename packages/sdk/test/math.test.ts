@@ -1,18 +1,20 @@
 import assert from "node:assert/strict";
 import {
-	existsSync,
+	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, it } from "node:test";
 import { pathToFileURL } from "node:url";
 import { etherUnits } from "viem";
+import { contractsVariable } from "../scripts/contracts.ts";
 import {
 	buildNewsProfilesJson,
+	fixturesVariable,
 	NEWS_PROFILES_SNAPSHOT_URL,
 	resolveFixturesDir,
 } from "../scripts/sync-news-profiles.ts";
@@ -284,12 +286,78 @@ describe("protocol math and grid validation", () => {
 		}
 	});
 
-	it("keeps the committed news profiles snapshot in sync with shared fixtures when present", (t) => {
-		const fixturesDir = resolveFixturesDir([]);
-		if (!existsSync(new URL("news-profiles.json", fixturesDir))) {
-			t.skip("shared fixtures directory not present in this checkout");
-			return;
+	it("resolves fixtures beside TRUTH_POST_CONTRACTS_DIR and rejects invalid explicit overrides", () => {
+		const savedContracts = process.env[contractsVariable];
+		const savedFixtures = process.env[fixturesVariable];
+		const workDir = mkdtempSync(join(tmpdir(), "truth-post-contracts-dir-"));
+		try {
+			delete process.env[fixturesVariable];
+			const fakeContracts = join(workDir, "contracts");
+			const fakeFixtures = join(workDir, "fixtures");
+			mkdirSync(fakeContracts);
+			mkdirSync(fakeFixtures);
+			process.env[contractsVariable] = fakeContracts;
+			assert.equal(
+				resolveFixturesDir([])?.href,
+				pathToFileURL(fakeFixtures + sep).href,
+			);
+
+			rmSync(fakeFixtures, { recursive: true, force: true });
+			assert.throws(
+				() => resolveFixturesDir([]),
+				new RegExp(contractsVariable),
+			);
+
+			process.env[contractsVariable] = join(workDir, "missing");
+			assert.throws(
+				() => resolveFixturesDir([]),
+				new RegExp(contractsVariable),
+			);
+
+			process.env[fixturesVariable] = join(workDir, "missing-fixtures");
+			assert.throws(() => resolveFixturesDir([]), new RegExp(fixturesVariable));
+
+			const regularFile = join(workDir, "not-a-directory");
+			writeFileSync(regularFile, "");
+			process.env[fixturesVariable] = regularFile;
+			assert.throws(() => resolveFixturesDir([]), new RegExp(fixturesVariable));
+		} finally {
+			if (savedContracts === undefined) {
+				delete process.env[contractsVariable];
+			} else {
+				process.env[contractsVariable] = savedContracts;
+			}
+			if (savedFixtures === undefined) {
+				delete process.env[fixturesVariable];
+			} else {
+				process.env[fixturesVariable] = savedFixtures;
+			}
+			rmSync(workDir, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("shared news profiles fixture sync", () => {
+	let fixturesDir: URL | undefined;
+	let fixturesError: unknown;
+	try {
+		fixturesDir = resolveFixturesDir([]);
+	} catch (error) {
+		fixturesError = error;
+	}
+	const fixturesUnavailable = `no contracts fixtures checkout; set ${contractsVariable} to check news pool profiles`;
+	const shouldRunSyncCheck =
+		fixturesDir !== undefined || fixturesError !== undefined;
+	const syncTestName = shouldRunSyncCheck
+		? "keeps the committed news profiles snapshot in sync with shared fixtures when present"
+		: fixturesUnavailable;
+	it(syncTestName, {
+		skip: shouldRunSyncCheck ? false : fixturesUnavailable,
+	}, () => {
+		if (fixturesError !== undefined) {
+			throw fixturesError;
+		}
+		assert.ok(fixturesDir);
 		const generated = readFileSync(NEWS_PROFILES_SNAPSHOT_URL, "utf8");
 		assert.equal(generated, buildNewsProfilesJson(fixturesDir));
 	});
