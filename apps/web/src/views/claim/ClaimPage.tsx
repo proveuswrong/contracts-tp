@@ -9,10 +9,11 @@ import { DataSources, GatewayNote } from "../../shell/DataSources.tsx";
 import { useShell } from "../../shell/ShellContext.tsx";
 import { type ContentState, useContent } from "../../shell/useContent.ts";
 import { useRead } from "../../shell/useRead.ts";
-import { Article, Notice, Section, StatusBadge } from "../../ui/index.ts";
+import { Article, Hash, Notice, Section, StatusBadge } from "../../ui/index.ts";
 import { fallbackHeadline, useClaimManifest } from "../ClaimHeadline.tsx";
 import { DeprecatedPoolNotice } from "../PoolHeader.tsx";
 import { Loading, NotFound, ReadFailure } from "../ReadFailure.tsx";
+import { ChallengesSection } from "./ChallengesSection.tsx";
 import { BondSection, ScoresSection } from "./ScoresSection.tsx";
 
 function ContentUnavailable({
@@ -125,12 +126,30 @@ function ClaimArticle({ detail }: { detail: ClaimDetail }) {
 						attempts={manifest.attempts}
 						gatewayLabel={gatewayLabel}
 					/>
+					{manifest.value.articleBodyCid === claim.articleBodyCid ? null : (
+						<Notice tone="caution" title="The claim text names another body">
+							<p>
+								The claim text points to article body{" "}
+								<Hash
+									value={manifest.value.articleBodyCid}
+									label="Article body named by the claim text"
+								/>
+								, but the chain record for this revision points to{" "}
+								<Hash
+									value={claim.articleBodyCid}
+									label="Article body on the chain record"
+								/>
+								. The article below is the one on the chain record.
+							</p>
+						</Notice>
+					)}
 					<Propositions manifest={manifest.value} />
-					<ArticleSection cid={manifest.value.articleBodyCid} />
 				</>
 			) : null}
+			<ArticleSection cid={claim.articleBodyCid} />
 			<ScoresSection detail={detail} />
 			<BondSection detail={detail} />
+			<ChallengesSection detail={detail} />
 			<Slot name="claim.actions" props={{ detail }} />
 		</article>
 	);
