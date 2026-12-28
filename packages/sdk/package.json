@@ -1,15 +1,15 @@
 {
-  "name": "@truth-post/sdk",
-  "private": true,
-  "type": "module",
-  "exports": {
-    ".": "./src/index.ts"
-  },
-  "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node --test"
-  },
-  "dependencies": {
-    "viem": "catalog:"
-  }
+	"name": "@truth-post/sdk",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "node --test"
+	},
+	"dependencies": {
+		"viem": "catalog:"
+	}
 }

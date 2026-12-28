@@ -1,0 +1,15 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"files": {
+		"includes": [
+			"**",
+			"!contracts/lib",
+			"!contracts/out",
+			"!contracts/cache",
+			"!**/generated",
+			"!pnpm-lock.yaml",
+			"!**/*.md"
+		]
+	}
+}

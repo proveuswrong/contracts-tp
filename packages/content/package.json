@@ -1,7 +1,13 @@
 {
-  "name": "@truth-post/content",
-  "private": true,
-  "type": "module",
-  "exports": { ".": "./src/index.ts", "./gateway": "./src/gateway.ts" },
-  "scripts": { "typecheck": "tsc --noEmit", "test": "node --test" }
+	"name": "@truth-post/content",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./gateway": "./src/gateway.ts"
+	},
+	"scripts": {
+		"typecheck": "tsc --noEmit",
+		"test": "node --test"
+	}
 }
