@@ -1,4 +1,5 @@
 export * from "./api-contract.ts";
+export * from "./chain/index.ts";
 export * from "./constants.ts";
 export * from "./deployment.ts";
 export * from "./failover.ts";

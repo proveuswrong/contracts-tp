@@ -27,3 +27,13 @@ implementation, the versioned indexer HTTP API contract (`INDEXER_ROUTES`) with 
 wire codec, typed HTTP and in-memory `ReadSource` implementations (including a reference fixture
 dataset), and multi-source failover with provenance (fresh indexers first, direct-chain fallback
 unless indexer-only, then stale indexers labelled stale).
+
+The direct-chain fallback lives in `packages/sdk/src/chain`: given a `DeploymentConfig` and a viem
+public client, it rebuilds pools and claims from contract views and event queries, with no indexer.
+Every call reads at one block height (head by default, fetched uncached), so the fields of a result
+agree with each other unless a reorganization replaces that block during the call. Paged reads take an id range of at most `MAX_CHAIN_PAGE` ids, and event queries run from
+the deployment block in windows of `LOG_WINDOW_BLOCKS`. Derived fields follow the contracts: the
+confidence integral is evaluated at the read block, and a queued relevance round time is reported
+only for a live claim, because the scheduler parks items that fall due outside `Live`. Its tests
+deploy the protocol onto a fresh anvil from the contracts directory, configurable through
+`TRUTH_POST_CONTRACTS_DIR`.
