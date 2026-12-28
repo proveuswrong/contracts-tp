@@ -69,6 +69,11 @@ Window closures, funding outcomes and chain finality are functions of recorded s
 injected wallets or, only on a verified loopback development chain, the node's unlocked synthetic
 accounts; no private keys enter the application.
 
+`apps/web/src/actions` prepares exact amounts and keeps curator openings in encrypted IndexedDB
+records scoped to deployment, round, signer and commitment. The browser key lives alongside the
+ciphertext and is usable by same-origin code; recovery after storage loss needs a separate
+[passphrase-protected backup](docs/decisions/actions.md).
+
 ## Off-chain read path
 
 The interface reads from an indexer when one is healthy and falls back to direct chain reads plus
