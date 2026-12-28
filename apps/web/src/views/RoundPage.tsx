@@ -44,9 +44,12 @@ import {
 } from "../ui/index.ts";
 import { Loading, NotFound, ReadFailure } from "./ReadFailure.tsx";
 
+const DEADLINE_NOT_SET_BEFORE_DRAFT = 0n;
+
 function phaseDeadlines(
 	round: RelevanceRound,
 ): readonly (readonly [RoundStep, bigint])[] {
+	if (round.commitClosesAt === DEADLINE_NOT_SET_BEFORE_DRAFT) return [];
 	return [
 		["CommitOpen", round.commitClosesAt],
 		["RevealOpen", round.revealClosesAt],
@@ -89,6 +92,14 @@ function roundSteps(round: RelevanceRound): TimelineStep[] {
 }
 
 function CancelledLifecycle({ round }: { round: RelevanceRound }) {
+	if (phaseDeadlines(round).length === 0) {
+		return (
+			<p>
+				The round was cancelled before curators were drafted, so it never had
+				commit, reveal or proof deadlines.
+			</p>
+		);
+	}
 	return (
 		<>
 			<p>The round's scheduled deadlines were:</p>
@@ -154,7 +165,10 @@ function RoundBreakdown({ round }: { round: RelevanceRound }) {
 					term: "Seats",
 					detail: `${revealedSeats} of ${draftedSeats} drafted seats revealed (target ${round.targetRoundSize}). Quorum: valid reveals for at least ${RELEVANCE_QUORUM_NUMERATOR} in ${RELEVANCE_QUORUM_DENOMINATOR} drafted seats.`,
 				},
-				{ term: "Curators drafted", detail: `${round.actualDraftSize}` },
+				{
+					term: "Curators drafted",
+					detail: `${round.draftedCurators.length}`,
+				},
 				{ term: "Commitments", detail: `${round.commitments.length}` },
 				{
 					term: "Coherent curators",
@@ -169,9 +183,16 @@ function RoundBreakdown({ round }: { round: RelevanceRound }) {
 					detail: <EthAmount wei={round.reservedRoundRewardWei} />,
 				},
 				{
-					term: "Fees paid to curators",
+					term: "Service fees assigned",
 					detail: (
-						<EthAmount wei={round.rewardSummary.totalEthServiceFeesWei} />
+						<>
+							<EthAmount wei={round.rewardSummary.totalEthServiceFeesWei} />
+							<span className="meta">
+								{" "}
+								Each timely valid revealer's fee, or its leak reporter's where a
+								pre-reveal leak was proved.
+							</span>
+						</>
 					),
 				},
 				{ term: "Snapshot block", detail: round.snapshotBlock.toString() },
