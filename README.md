@@ -78,3 +78,7 @@ public network.
 - [docs/limitations.md](docs/limitations.md): what the implementation does not do.
 - [docs/decisions.md](docs/decisions.md): implementation decisions where the specification leaves
   a choice.
+
+## Licence
+
+[MIT](LICENSE).
