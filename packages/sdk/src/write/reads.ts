@@ -1,7 +1,9 @@
 import { contracts, entitlementKindNames } from "@truth-post/sdk/abis";
 import {
 	type Address,
+	decodeFunctionData,
 	getContract,
+	type Hash,
 	isAddressEqual,
 	type PublicClient,
 	parseEventLogs,
@@ -111,18 +113,132 @@ function events<K extends keyof typeof contracts>(
 	return parseEventLogs({ abi: contracts[key], logs });
 }
 
+const collectionStatus = {
+	EntitlementCollected: "paid",
+	CollectionRejected: "rejected",
+	CollectionFailed: "rejected",
+} as const;
+function isPayment<T extends { eventName: string }>(
+	event: T,
+): event is Extract<T, { eventName: keyof typeof collectionStatus }> {
+	return Object.hasOwn(collectionStatus, event.eventName);
+}
+function feeEvents(deployment: DeploymentConfig, receipt: Receipt) {
+	return events(deployment, receipt, "poolBudgetLedger").filter(isPayment);
+}
+
 export function feeCollectionResult(
 	deployment: DeploymentConfig,
 	receipt: Receipt,
 	owner: Address,
 ) {
-	return events(deployment, receipt, "poolBudgetLedger")
-		.filter(
-			(log) =>
-				log.eventName === "CollectionRejected" ||
-				log.eventName === "EntitlementCollected",
-		)
-		.find((log) => isAddressEqual(log.args.owner, owner));
+	return feeEvents(deployment, receipt).find((log) =>
+		isAddressEqual(log.args.owner, owner),
+	);
+}
+
+type Member = { owner: Address } | { contributionId: bigint };
+type Transfer = {
+	status: (typeof collectionStatus)[keyof typeof collectionStatus];
+	receiver: Address;
+	amountWei: bigint;
+};
+export type CollectionMember = Member &
+	(Transfer | { status: "unpaid" | "reverted" });
+
+function matchTransfers(
+	members: readonly Member[],
+	transfers: readonly (Member & Transfer)[],
+	status: TransactionReceipt["status"],
+): CollectionMember[] {
+	let cursor = 0;
+	const results = members.map((member): CollectionMember => {
+		if (status === "reverted") return { ...member, status: "reverted" };
+		const next = transfers[cursor];
+		if (
+			next &&
+			("owner" in member
+				? "owner" in next && isAddressEqual(member.owner, next.owner)
+				: "contributionId" in next &&
+					member.contributionId === next.contributionId)
+		) {
+			cursor++;
+			return next;
+		}
+		return { ...member, status: "unpaid" };
+	});
+	if (cursor !== transfers.length)
+		throw new Error("Inconsistent collection events.");
+	return results;
+}
+
+/** Direct ledger calls in input order, including repeated members and silent skips. */
+export async function readCollectionReceipt({
+	publicClient,
+	deployment,
+	hash,
+}: {
+	publicClient: PublicClient;
+	deployment: DeploymentConfig;
+	hash: Hash;
+}): Promise<CollectionMember[]> {
+	const [chainId, tx, receipt] = await Promise.all([
+		publicClient.getChainId(),
+		publicClient.getTransaction({ hash }),
+		publicClient.getTransactionReceipt({ hash }),
+	]);
+	if (
+		chainId !== deployment.chainId ||
+		!tx.to ||
+		!receipt.to ||
+		!isAddressEqual(tx.to, receipt.to) ||
+		tx.blockHash !== receipt.blockHash ||
+		receipt.blockNumber < BigInt(deployment.deploymentBlock) ||
+		tx.hash !== receipt.transactionHash ||
+		tx.hash.toLowerCase() !== hash.toLowerCase()
+	)
+		throw new Error(
+			"Cannot verify this collection on the configured deployment.",
+		);
+	const data = tx.input;
+	if (isAddressEqual(tx.to, deployment.addresses.poolBudgetLedger)) {
+		const call = decodeFunctionData({ abi: contracts.poolBudgetLedger, data });
+		if (call.functionName === "collect")
+			return matchTransfers(
+				call.args[0].map((owner) => ({ owner })),
+				feeEvents(deployment, receipt).map(({ eventName, args }) => ({
+					owner: args.owner,
+					receiver: args.receiver,
+					amountWei: args.amount,
+					status: collectionStatus[eventName],
+				})),
+				receipt.status,
+			);
+	}
+	if (isAddressEqual(tx.to, deployment.addresses.appealChains)) {
+		const call = decodeFunctionData({ abi: contracts.appealChains, data });
+		if (
+			call.functionName === "collect" ||
+			call.functionName === "collectMany"
+		) {
+			const ids =
+				call.functionName === "collect" ? [call.args[0]] : call.args[0];
+			const transfers = events(deployment, receipt, "appealChains").filter(
+				isPayment,
+			);
+			return matchTransfers(
+				ids.map((contributionId) => ({ contributionId })),
+				transfers.map(({ eventName, args }) => ({
+					contributionId: args.contributionId,
+					receiver: args.receiver,
+					amountWei: args.amountWei,
+					status: collectionStatus[eventName],
+				})),
+				receipt.status,
+			);
+		}
+	}
+	throw new Error("Not a direct fee or appeal collection for this deployment.");
 }
 export function filedChallengeResult(
 	deployment: DeploymentConfig,

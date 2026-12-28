@@ -391,6 +391,11 @@ export const prepareCollectContribution = ({
 	contributionId,
 }: Target & { contributionId: bigint }) =>
 	call(deployment, "appealChains", "collect", [contributionId]);
+export const prepareCollectContributions = ({
+	deployment,
+	contributionIds,
+}: Target & { contributionIds: readonly bigint[] }) =>
+	call(deployment, "appealChains", "collectMany", [contributionIds]);
 export const prepareSetAppealReceivingAddress = ({
 	deployment,
 	receiver,

@@ -9,9 +9,12 @@ import {
 	fundingResult,
 	parseDeploymentConfig,
 	prepareApprove,
+	prepareCollectContribution,
+	prepareCollectContributions,
 	prepareFileChallenge,
 	prepareGiveRuling,
 	prepareMint,
+	readCollectionReceipt,
 } from "@truth-post/sdk";
 import {
 	adjudicationOutcomeNames,
@@ -260,6 +263,76 @@ test("successful receipt does not imply fee payment: only the configured ledger'
 		undefined,
 	);
 	assert.equal(feeCollectionResult(deployment, { logs: [] }, owner), undefined);
+});
+
+test("appeal collections pair receipt events with the matching ordered occurrences and reject other deployments", async () => {
+	const contributionId = 55n;
+	const unknown = 99n;
+	const receiver = deployment.addresses.arbitrator;
+	const amountWei = 10n;
+	const single = prepareCollectContribution({ deployment, contributionId });
+	const batch = prepareCollectContributions({
+		deployment,
+		contributionIds: [unknown, contributionId, unknown],
+	});
+	const rejected = {
+		address: batch.address,
+		topics: encodeEventTopics({
+			abi: appealChainsAbi,
+			eventName: "CollectionFailed",
+			args: { contributionId },
+		}),
+		data: logData(
+			getAbiItem({ abi: appealChainsAbi, name: "CollectionFailed" }),
+			{
+				receiver,
+				amountWei,
+			},
+		),
+	};
+	const tx = {
+		to: batch.address,
+		input: batch.data,
+		blockHash: zeroHash,
+		hash: zeroHash,
+	};
+	const receipt = {
+		status: "0x1",
+		blockNumber: "0x2",
+		blockHash: zeroHash,
+		transactionHash: zeroHash,
+		to: tx.to,
+		logs: [{ ...rejected, address: zeroAddress }, rejected],
+	};
+	const publicClient = createPublicClient({
+		transport: custom({
+			async request({ method }) {
+				switch (method) {
+					case "eth_chainId":
+						return numberToHex(deployment.chainId);
+					case "eth_getTransactionByHash":
+						return tx;
+					case "eth_getTransactionReceipt":
+						return receipt;
+					default:
+						throw new Error(method);
+				}
+			},
+		}),
+	});
+	const read = () =>
+		readCollectionReceipt({ publicClient, deployment, hash: zeroHash });
+	assert.deepEqual(await read(), [
+		{ contributionId: unknown, status: "unpaid" },
+		{ contributionId, status: "rejected", receiver, amountWei },
+		{ contributionId: unknown, status: "unpaid" },
+	]);
+	tx.input = single.data;
+	receipt.status = "0x0";
+	receipt.logs = [];
+	assert.deepEqual(await read(), [{ contributionId, status: "reverted" }]);
+	tx.to = receipt.to = zeroAddress;
+	await assert.rejects(read(), /collection/i);
 });
 
 test("filing and funding receipts identify the actual position for the reviewed party, never a different chain event", () => {

@@ -37,7 +37,10 @@ explicitly skips the comparison; a bad override or stale output fails the check.
 
 The browser-safe `@truth-post/sdk` entry point exposes `packages/sdk/src/write` for live
 contract quotes, typed call preparation and receipt decoding. Decoders accept events only from
-the configured emitter: a mined transaction can still report a rejected payment. Mock arbitrator
+the configured emitter: a mined transaction can still report a rejected payment. For direct
+ledger collections the library matches ordered call arguments to receipt events, preserving
+repeated entries and distinguishing silent skips from rejections and whole-call reversions.
+Mock arbitrator
 calls and test-token minting require a development profile, the local chain identifier and
 the corresponding adapter. Ordinary token approval does not require a faucet.
 
