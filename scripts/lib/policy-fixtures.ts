@@ -3,18 +3,21 @@ import path from "node:path";
 import { type Cid, cidFromJson, type Hex32 } from "@truth-post/content";
 import { writeJsonAtomic } from "./json-file.ts";
 
+export const DEFAULT_NEWS_POOL_SLUG = "truth-post-news" as const;
+export const CIVIC_POOL_SLUG = "civic-infrastructure" as const;
+export const LEGACY_POOL_SLUG = "legacy-wire" as const;
 export const POOL_METADATA = {
-	"truth-post-news": {
+	[DEFAULT_NEWS_POOL_SLUG]: {
 		name: "Truth Post News (Synthetic Local)",
 		topicDescription:
 			"Synthetic local-development news pool featuring invented outlets (Meridian Dispatch, Harborline Chronicle) and fictional municipal and science reports.",
 	},
-	"civic-infrastructure": {
+	[CIVIC_POOL_SLUG]: {
 		name: "Civic Infrastructure Monitor (Synthetic Local)",
 		topicDescription:
 			"Alternative synthetic pool with distinct staking, cadence, and relevance rubric parameters focused on fictional regional transit and utility projects.",
 	},
-	"legacy-wire": {
+	[LEGACY_POOL_SLUG]: {
 		name: "Legacy Wire Archive (Synthetic Deprecated Pool)",
 		topicDescription:
 			"Deprecated synthetic news pool superseded by Truth Post News to exercise successor-pool discovery and archival reading.",
@@ -24,7 +27,6 @@ export const POOL_METADATA = {
 export type PoolSlug = keyof typeof POOL_METADATA;
 
 export const POOL_SLUGS = Object.keys(POOL_METADATA) as readonly PoolSlug[];
-export const DEFAULT_NEWS_POOL_SLUG: PoolSlug = "truth-post-news";
 export const POLICY_REFS_RELATIVE_PATH = "fixtures/policy-refs.json";
 
 const POOLS_RELATIVE_DIR = "fixtures/pools";
