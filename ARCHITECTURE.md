@@ -113,6 +113,13 @@ every stored blob is keyed strictly by the CID of its bytes, publish redundancy 
 sharing any resolved endpoint, `storeId`, or `gatewayId` into one independent pin, and semantic lint
 warnings never block publication.
 
+## Indexer
+
+`packages/indexer/src/server` defines the `ReadModel` query seam (extending `@truth-post/sdk`'s
+`ReadSource` with optional follow-pause, historical snapshot and claim-listing hooks) and verified
+claim-manifest search, which fetches `ClaimManifest` blobs through `@truth-post/content`'s
+verify-before-use client and caches immutable verified manifests in per-resolver memory.
+
 ## Interface
 
 `apps/web` is a Vite single-page application. Its development and preview servers serve

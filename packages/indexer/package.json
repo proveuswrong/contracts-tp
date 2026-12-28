@@ -3,13 +3,15 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./server": "./src/server/index.ts"
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit",
-		"test": "node --test"
+		"test": "node --test 'test/**/*.test.ts'"
 	},
 	"dependencies": {
+		"@truth-post/content": "workspace:*",
 		"@truth-post/sdk": "workspace:*",
 		"viem": "catalog:"
 	}

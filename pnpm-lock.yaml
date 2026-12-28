@@ -78,6 +78,9 @@ importers:
 
   packages/indexer:
     dependencies:
+      '@truth-post/content':
+        specifier: workspace:*
+        version: link:../content
       '@truth-post/sdk':
         specifier: workspace:*
         version: link:../sdk
