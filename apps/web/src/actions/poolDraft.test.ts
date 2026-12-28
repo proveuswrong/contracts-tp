@@ -1,22 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-	cidToContentHash,
-	DEFAULT_NEWS_CLAIM_TEMPLATE,
-	DEFAULT_NEWS_EVIDENCE_POLICY,
-	DEFAULT_NEWS_RELEVANCE_POLICY,
-	verifyBytesAgainstCid,
-} from "@truth-post/content";
+import { cidToContentHash, verifyBytesAgainstCid } from "@truth-post/content";
 import { REFERENCE_NEWS_POOL_DEFAULTS as defaults } from "@truth-post/sdk";
-import { stagePool } from "./poolDraft.ts";
+import { policyDrafts, stagePool } from "./poolDraft.ts";
 
 function data() {
 	const entries = new FormData();
 	for (const [key, value] of Object.entries(defaults))
 		entries.set(key, String(value));
-	entries.set("claimTemplate", JSON.stringify(DEFAULT_NEWS_CLAIM_TEMPLATE));
-	entries.set("evidencePolicy", JSON.stringify(DEFAULT_NEWS_EVIDENCE_POLICY));
-	entries.set("relevancePolicy", JSON.stringify(DEFAULT_NEWS_RELEVANCE_POLICY));
+	for (const [key, { document }] of Object.entries(policyDrafts))
+		entries.set(key, JSON.stringify(document));
 	entries.set("slug", "city-news");
 	entries.set("name", "City news");
 	entries.set("topicDescription", "City and council reporting.");
@@ -27,6 +20,7 @@ function data() {
 }
 test("an edited pool binds all three policies and preserves integer amounts while flagging a policy clock mismatch", async () => {
 	const input = data();
+	assert.deepEqual((await stagePool(input)).warnings, []);
 	const price = 9007199254740993n;
 	input.set("ethFeePerSeatWei", String(price));
 	input.set("commitWindowSeconds", "1");

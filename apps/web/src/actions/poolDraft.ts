@@ -1,6 +1,9 @@
 import {
 	buildPoolPackageBundle,
 	ClaimTemplateSchema,
+	DEFAULT_NEWS_CLAIM_TEMPLATE,
+	DEFAULT_NEWS_EVIDENCE_POLICY,
+	DEFAULT_NEWS_RELEVANCE_POLICY,
 	EvidencePolicySchema,
 	lintPolicyAgainstChain,
 	PoolPackageSchema,
@@ -37,6 +40,25 @@ export const poolFields = fieldNames(
 	"evidencePolicy",
 	"relevancePolicy",
 );
+
+export const policyDrafts = {
+	[poolFields.claimTemplate]: {
+		label: "Claim template",
+		document: DEFAULT_NEWS_CLAIM_TEMPLATE,
+	},
+	[poolFields.evidencePolicy]: {
+		label: "Evidence policy",
+		document: DEFAULT_NEWS_EVIDENCE_POLICY,
+	},
+	[poolFields.relevancePolicy]: {
+		label: "Relevance policy",
+		document: {
+			...DEFAULT_NEWS_RELEVANCE_POLICY,
+			commitWindowSeconds: Number(defaults.commitWindowSeconds),
+			revealWindowSeconds: Number(defaults.revealWindowSeconds),
+		},
+	},
+};
 
 type Settings = Omit<typeof defaults, "illustrativeOnly">;
 type FieldNames<T> = Record<keyof T, string>;

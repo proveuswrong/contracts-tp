@@ -1,9 +1,4 @@
 import {
-	DEFAULT_NEWS_CLAIM_TEMPLATE,
-	DEFAULT_NEWS_EVIDENCE_POLICY,
-	DEFAULT_NEWS_RELEVANCE_POLICY,
-} from "@truth-post/content";
-import {
 	createdPoolId,
 	REFERENCE_NEWS_POOL_DEFAULTS as defaults,
 	type Pool,
@@ -30,6 +25,7 @@ import { hashBytes, positive, value } from "./input.ts";
 import {
 	challenge,
 	keys,
+	policyDrafts,
 	poolFields,
 	relevance,
 	reputation,
@@ -42,20 +38,6 @@ export const createPoolTitle = "Create a pool";
 const successorField = "successor";
 const budgetField = "amount";
 const removeHint = 0n;
-const policyDrafts = {
-	[poolFields.claimTemplate]: {
-		label: "Claim template",
-		document: DEFAULT_NEWS_CLAIM_TEMPLATE,
-	},
-	[poolFields.evidencePolicy]: {
-		label: "Evidence policy",
-		document: DEFAULT_NEWS_EVIDENCE_POLICY,
-	},
-	[poolFields.relevancePolicy]: {
-		label: "Relevance policy",
-		document: DEFAULT_NEWS_RELEVANCE_POLICY,
-	},
-};
 function group<K extends keyof Omit<typeof defaults, "illustrativeOnly">>(
 	title: string,
 	labels: Record<K, string>,
@@ -234,8 +216,9 @@ export function CreatePoolPage() {
 					/>
 				</Section>
 				<p>
-					After registration, optionally seed the pool from its page. No rounds
-					can start without a sufficient service budget.
+					After registration, optionally seed the pool from its page. Ordinary
+					rounds need a sufficient service budget. A contested appeal can use
+					its own pot to cover a shortfall.
 				</p>
 			</Action>
 		</div>
