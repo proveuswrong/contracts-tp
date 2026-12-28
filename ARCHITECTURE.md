@@ -37,6 +37,9 @@ cannot be forwarded, so each receiver's gas use is bounded and a caller cannot f
 
 ### Deployment
 
+`contracts/script/Deploy.s.sol` predicts and checks local creation addresses so immutable
+modules can refer to one another without a privileged setup step. It emits a deployment record
+for `packages/sdk/src/deployment.ts` identifying the instance and its development adapters.
 `contracts/script/NewsPool.sol` builds the local news pool from `fixtures/policy-refs.json`.
 The reference profile uses illustrative parameters, not validated economics. Development shortens
 selected windows without changing the policy package, stake, penalties or fees.
