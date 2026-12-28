@@ -13,8 +13,9 @@ across sources or sections are separate checks, not distinct features or tests.
 - `classification`: specified, conflicting, underspecified or open. This describes the source,
   not whether code works. Notes reference source lines (`BP:323`, `FP:541`), implementation
   [decisions](decisions.md) (`D-`), [accuracy choices](decisions/accuracy.md) (`AC-`),
-  [appeal choices](decisions/appeals.md) (`AP-`) and [open questions](open-questions.md) (`O-`).
-  External adjudication and production independence
+  [appeal choices](decisions/appeals.md) (`AP-`), [relevance choices](decisions/relevance.md)
+  (`RL-`) and [open questions](open-questions.md) (`O-`). External adjudication, verifiable
+  randomness and production independence
   are outside this local mock deployment; beneficiary funding is outside the news profile.
 - `status`: planned means no implementation verified yet. Implemented means code inspected;
   tested additionally requires an independently run passing case sensitive to this obligation.
@@ -30,9 +31,9 @@ Run `node docs/traceability.mjs` after edits to validate identifiers and refresh
 
 | Status | specified | conflicting | underspecified | open | Total |
 | --- | --- | --- | --- | --- | --- |
-| planned | 97 | 0 | 0 | 0 | 97 |
-| implemented | 925 | 1 | 10 | 0 | 936 |
-| tested | 824 | 4 | 1 | 0 | 829 |
+| planned | 88 | 0 | 0 | 0 | 88 |
+| implemented | 814 | 1 | 10 | 0 | 825 |
+| tested | 944 | 4 | 1 | 0 | 949 |
 | blocked | 0 | 2 | 10 | 21 | 33 |
 | not-applicable | 46 | 0 | 0 | 0 | 46 |
 | Total | 1892 | 7 | 21 | 21 | 1941 |
