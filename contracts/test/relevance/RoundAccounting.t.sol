@@ -202,6 +202,7 @@ contract RoundAccountingTest is RelevanceFixture {
         emit IRelevanceEngine.CommitteeGraded(roundId, outlier, roundId, OUTLIER_PENALTY, false);
         engine.settleCommittee(roundId, ALL_STEPS);
         assertEq(stakes.stakeOf(POOL, outlier).deposited, 0);
+        assertEq(stakes.rewardBalance(POOL, alice), survivingLock / COHERENT_CURATORS);
     }
 
     function test_AnExhaustedDraftReturnsEveryLockUnslashed() public {
