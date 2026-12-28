@@ -17,7 +17,8 @@ across sources or sections are separate checks, not distinct features or tests.
   are outside this local mock deployment; beneficiary funding is outside the news profile.
 - `status`: planned means no implementation verified yet. Implemented means code inspected;
   tested additionally requires an independently run passing case sensitive to this obligation.
-  Blocked means a decision prevents conformance; not-applicable records a scope exclusion.
+  Blocked means a decision prevents conformance; any test listed there covers only
+  a provisional behavior. Not-applicable records a scope exclusion.
   A module name is a target until replaced with an implementation path. Test references give
   the file and case name; a mock-provider case checks only the local adapter boundary.
 
@@ -27,9 +28,9 @@ Run `node docs/traceability.mjs` after edits to validate identifiers and refresh
 
 | Status | specified | conflicting | underspecified | open | Total |
 | --- | --- | --- | --- | --- | --- |
-| planned | 1752 | 5 | 7 | 0 | 1764 |
-| implemented | 22 | 0 | 0 | 0 | 22 |
+| planned | 1747 | 5 | 7 | 0 | 1759 |
+| implemented | 27 | 0 | 0 | 0 | 27 |
 | tested | 81 | 0 | 0 | 0 | 81 |
-| blocked | 0 | 2 | 10 | 18 | 30 |
+| blocked | 0 | 2 | 10 | 19 | 31 |
 | not-applicable | 41 | 0 | 0 | 0 | 41 |
-| Total | 1896 | 7 | 17 | 18 | 1938 |
+| Total | 1896 | 7 | 17 | 19 | 1939 |
