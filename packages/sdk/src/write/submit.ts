@@ -7,6 +7,7 @@ import type {
 	Transport,
 	WalletClient,
 } from "viem";
+import { foundry } from "viem/chains";
 
 export type PreparedCall = Readonly<{
 	chainId: number;
@@ -39,7 +40,23 @@ export async function submitPreparedCall({
 		throw new Error("No contract is deployed at the reviewed destination.");
 	const request = { account, to: address, data, value };
 	await publicClient.call(request);
-	const hash = await walletClient.sendTransaction({ ...request, chain });
+	const httpRpcAccountOnFoundryChain =
+		chain.id === foundry.id &&
+		account.type === "json-rpc" &&
+		walletClient.transport.type === "http";
+	const gasLimit = httpRpcAccountOnFoundryChain
+		? {
+				gas: await publicClient.estimateGas({
+					...request,
+					blockTag: "pending",
+				}),
+			}
+		: {};
+	const hash = await walletClient.sendTransaction({
+		...request,
+		...gasLimit,
+		chain,
+	});
 	return {
 		hash,
 		async waitForReceipt() {
