@@ -40,3 +40,11 @@ before atomic publication and on repeat runs.
 `e2e/protocol` runs a private chain and gateways without a browser. It checks the development
 profile against the deployed pool and compares direct reads with registry views at the same
 block, including the separate blocks of a publication and its withdrawal request.
+
+`e2e/playwright.config.ts`, `e2e/global-setup.ts`, and `e2e/fixtures.ts` provide the single-worker
+Playwright browser harness. Global setup boots one seeded local stack on an offset port range
+(`E2E_PORT_OFFSET`), writes its runtime endpoints, validated deployment config, and seed manifest
+for worker fixtures, and tears down every supervised process group on exit. Shared fixtures expose
+synthetic wallet connection, gateway and indexer fault injection with automatic reset on teardown,
+chain time travel with indexer catch-up and snapshot/revert, and `startIsolatedStack` for specs
+that need a fresh chain.
