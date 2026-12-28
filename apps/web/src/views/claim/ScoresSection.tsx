@@ -1,6 +1,8 @@
 import { type ClaimDetail, isMainFeedEligible } from "@truth-post/sdk";
 import { SCORE_ORIGIN_LABEL } from "../../copy/round.ts";
 import { CONFIDENCE_DISCLAIMER, CONFIDENCE_SCORE } from "../../copy/score.ts";
+import { Link } from "../../router/Router.tsx";
+import { roundPath } from "../../routes.ts";
 import {
 	ConfidenceValue,
 	DefinitionList,
@@ -38,7 +40,20 @@ export function ScoresSection({ detail }: { detail: ClaimDetail }) {
 						<p className="figure-caption">
 							{SCORE_ORIGIN_LABEL[current.adoptedScoreOrigin]}
 							{current.adoptedRoundId !== null ? (
-								<> (round {current.adoptedRoundId.toString()}).</>
+								<>
+									{" "}
+									(
+									<Link
+										to={roundPath(
+											claim.poolId,
+											claim.claimId,
+											current.adoptedRoundId,
+										)}
+									>
+										round {current.adoptedRoundId.toString()}
+									</Link>
+									).
+								</>
 							) : (
 								"."
 							)}

@@ -20,7 +20,7 @@ export const SCORE_ORIGIN_LABEL: Readonly<Record<ScoreOrigin, string>> = {
 	Forfeiture: `Adopted by procedural forfeiture: ${FORFEITURE_RULE}`,
 };
 
-type RoundStep = Exclude<RelevanceRoundStatus, "Cancelled">;
+export type RoundStep = Exclude<RelevanceRoundStatus, "Cancelled">;
 
 /** Short labels for the steps a round passes through, in order; cancellation can end it at any step. */
 export const ROUND_STEP_LABEL = {

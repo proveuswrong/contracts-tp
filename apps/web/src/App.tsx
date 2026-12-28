@@ -20,6 +20,7 @@ import { Notice, ToastProvider } from "./ui/index.ts";
 import { ClaimPage } from "./views/claim/ClaimPage.tsx";
 import { DirectoryPage } from "./views/DirectoryPage.tsx";
 import { FeedPage } from "./views/FeedPage.tsx";
+import { RoundPage } from "./views/RoundPage.tsx";
 
 function readingRoute(
 	id: ReadingPage,
@@ -40,6 +41,7 @@ const READING_ROUTES: readonly RouteDefinition[] = [
 	readingRoute("directory", DirectoryPage),
 	...FEED_VIEWS.filter((view) => view !== MAIN_FEED).map(feedRoute),
 	readingRoute("claim", ClaimPage),
+	readingRoute("round", RoundPage),
 ];
 const FEED_ROUTE = feedRoute(MAIN_FEED);
 
