@@ -3,6 +3,7 @@ pragma solidity ^0.8.30;
 
 import {StatefulProtocol} from "./StatefulProtocol.sol";
 import {ProtocolFixture} from "../integration/ProtocolFixture.sol";
+import {MockArbitrator} from "../../src/dev/MockArbitrator.sol";
 import {WAD} from "../../src/core/PoolTypes.sol";
 import {AdjudicationOutcome} from "../../src/core/challenge/IChallengeSubject.sol";
 import {
@@ -11,7 +12,8 @@ import {
     ChallengeStatus,
     filingCost,
     EvidenceRef,
-    ReasonType
+    ReasonType,
+    IChallengeManager
 } from "../../src/core/challenge/ChallengeManagerApi.sol";
 import {Claim, OperationalState, Revision, ConfidenceAccrualState} from "../../src/truthpost/ClaimRegistryApi.sol";
 
@@ -31,9 +33,12 @@ contract PublicationInvariant is ProtocolFixture, StatefulProtocol {
         Debunk,
         Cancel,
         Withdraw,
-        Collect
+        Collect,
+        Reprice
     }
 
+    uint256 private constant FEE_LEVELS = 3;
+    uint256 private baseFee;
     uint256 private item;
     uint256 private otherPool;
     uint256 private independent;
@@ -47,6 +52,7 @@ contract PublicationInvariant is ProtocolFixture, StatefulProtocol {
     function setUp() public override {
         super.setUp();
         targetSteps();
+        baseFee = courtFee();
         vm.prank(backer);
         otherPool = pools.createPool(config);
         independent = post(otherPool);
@@ -66,7 +72,10 @@ contract PublicationInvariant is ProtocolFixture, StatefulProtocol {
         Action action = Action(operation % (uint8(type(Action).max) + 1));
         advanceTime(magnitude);
         Claim memory c = current(item);
-        if (action == Action.Collect) {
+        if (action == Action.Reprice) {
+            uint256 fee = baseFee * (1 + magnitude % FEE_LEVELS);
+            vm.etch(address(court), address(new MockArbitrator(fee)).code);
+        } else if (action == Action.Collect) {
             collect(magnitude % BINARY_CHOICES == 0 ? author : challenger);
         } else if (c.operationalState == OperationalState.Challenged) {
             disputeAction(action);
@@ -129,7 +138,30 @@ contract PublicationInvariant is ProtocolFixture, StatefulProtocol {
     function activated(uint256 id) private {
         Challenge memory active = challenges.challenge(id);
         totalServiceInflow += active.quote.challengeTaxWei;
-        totalCourtFees += active.quote.arbitrationFeeWei;
+        totalCourtFees += courtFee();
+    }
+
+    function courtFee() private view returns (uint256) {
+        return court.arbitrationCost(config.challenge.arbitratorExtraData);
+    }
+
+    function settleHead(uint256 id, Action action) private {
+        uint256 required = challenges.requiredTopUpWei(id);
+        if (required != 0) {
+            vm.expectRevert(IChallengeManager.ArbitrationFeeShortfall.selector);
+            challenges.activateChallenge(id);
+            if (action == Action.Cancel) {
+                challenges.cancelChallenge(id);
+                return;
+            }
+            vm.prank(author);
+            challenges.topUpArbitrationFee{value: required + 1}(id);
+        }
+        vm.prank(challenges.challenge(id).challenger);
+        vm.expectRevert(IChallengeManager.WrongWindow.selector);
+        challenges.cancelChallenge(id);
+        challenges.activateChallenge(id);
+        activated(id);
     }
 
     function disputeAction(Action action) private {
@@ -142,8 +174,11 @@ contract PublicationInvariant is ProtocolFixture, StatefulProtocol {
         if (q.activeChallengeId == 0) {
             Challenge memory head = challenges.challenge(q.firstQueuedChallengeId);
             if (vm.getBlockTimestamp() >= head.cancellationWindowEndsAt) {
-                challenges.activateChallenge(q.firstQueuedChallengeId);
-                activated(q.firstQueuedChallengeId);
+                settleHead(q.firstQueuedChallengeId, action);
+            } else if (action == Action.Queue && challenges.requiredTopUpWei(q.firstQueuedChallengeId) != 0) {
+                uint256 required = challenges.requiredTopUpWei(q.firstQueuedChallengeId);
+                vm.prank(author);
+                challenges.topUpArbitrationFee{value: required}(q.firstQueuedChallengeId);
             } else if (action == Action.Cancel) {
                 vm.prank(head.challenger);
                 challenges.cancelChallenge(q.firstQueuedChallengeId);
@@ -198,6 +233,7 @@ contract PublicationInvariant is ProtocolFixture, StatefulProtocol {
                 assertEq(c.claimId, item);
                 escrow += filingCost(c.quote);
             }
+            escrow += challenges.feeTopUp(id).amountWei;
         }
         assertEq(active, queue.activeChallengeId == 0 ? 0 : 1);
         assertEq(queued, queue.queuedChallengeCount);

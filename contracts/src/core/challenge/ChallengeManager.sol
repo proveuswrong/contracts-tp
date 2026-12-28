@@ -12,6 +12,7 @@ import {
     EvidenceItem,
     AccuracyDispute,
     filingCost,
+    FeeTopUp,
     CANCELLATION_WINDOW
 } from "./ChallengeManagerApi.sol";
 import {IArbitrator, IDisputeAdapter, DisputePhase} from "./IArbitrator.sol";
@@ -45,6 +46,7 @@ contract ChallengeManager is IChallengeManager {
     mapping(uint256 => uint256[]) private queueHistory;
     mapping(uint256 => bool) private mooted;
     mapping(uint256 => bool) private refused;
+    mapping(uint256 => FeeTopUp) private topUps;
     bool private transient entered;
 
     constructor(address poolRegistry, address claimRegistry, address poolBudget) {
@@ -102,7 +104,11 @@ contract ChallengeManager is IChallengeManager {
         uint256 proportional = target.bondWei / STAKE_DIVISOR;
         q.counterStakeWei = proportional > params.minChallengeStakeWei ? proportional : params.minChallengeStakeWei;
         q.challengeTaxWei = target.bondWei * params.challengeTaxBps / BPS;
-        q.arbitrationFeeWei = IArbitrator(params.arbitrator).arbitrationCost(params.arbitratorExtraData);
+        q.arbitrationFeeWei = _arbitrationFee(params);
+    }
+
+    function _arbitrationFee(ChallengeParams memory params) private view returns (uint256) {
+        return IArbitrator(params.arbitrator).arbitrationCost(params.arbitratorExtraData);
     }
 
     function _hasText(string calldata proposition) private pure returns (bool) {
@@ -168,9 +174,11 @@ contract ChallengeManager is IChallengeManager {
     function _createDispute(uint256 id, Challenge storage c, string memory evidencePolicyCid) private {
         ChallengeParams memory params = pools.challengeParams(c.poolId);
         IDisputeAdapter court = IDisputeAdapter(params.arbitrator);
-        uint256 fee = court.arbitrationCost(params.arbitratorExtraData);
-        if (fee > c.quote.arbitrationFeeWei) revert ArbitrationFeeShortfall();
-        _credit(c.challenger, c.quote.arbitrationFeeWei - fee);
+        uint256 fee = _arbitrationFee(params);
+        (uint256 fromTopUp, bool funded) = _topUpNeed(id, fee);
+        if (!funded) revert ArbitrationFeeShortfall();
+        _credit(c.challenger, c.quote.arbitrationFeeWei + fromTopUp - fee);
+        _releaseTopUp(id, fromTopUp);
         if (!metaEmitted[c.poolId]) {
             metaEmitted[c.poolId] = true;
             emit MetaEvidence(c.poolId, evidencePolicyCid);
@@ -260,8 +268,12 @@ contract ChallengeManager is IChallengeManager {
         return disputes[id];
     }
 
-    function challenge(uint256 id) public view returns (Challenge memory c) {
+    function _requireFiled(uint256 id) private view {
         if (id == 0 || id > challengeCount) revert InvalidChallenge();
+    }
+
+    function challenge(uint256 id) public view returns (Challenge memory c) {
+        _requireFiled(id);
         c = challenges[id];
         if (refundAvailable(id)) {
             c.status = ChallengeStatus.Refunded;
@@ -327,14 +339,23 @@ contract ChallengeManager is IChallengeManager {
         emit ChallengeUpdated(id, c.claimId, challenge(id));
     }
 
+    function _windowEnded(Challenge storage c) private view returns (bool) {
+        return block.timestamp >= c.cancellationWindowEndsAt;
+    }
+
     function _headIndex(uint256 claimId) private view returns (uint256) {
         return queueHistory[claimId].length - queues[claimId].queuedChallengeCount;
+    }
+
+    function _requireHead(uint256 id) private view {
+        ChallengeQueue storage line = queues[challenges[id].claimId];
+        if (id == 0 || line.firstQueuedChallengeId != id || line.activeChallengeId != 0) revert WrongWindow();
     }
 
     function _pop(uint256 id) private returns (ChallengeQueue storage line) {
         Challenge storage c = challenges[id];
         line = queues[c.claimId];
-        if (id == 0 || line.firstQueuedChallengeId != id || line.activeChallengeId != 0) revert WrongWindow();
+        _requireHead(id);
         --line.queuedChallengeCount;
         c.queuePosition = 0;
         line.firstQueuedChallengeId =
@@ -343,18 +364,57 @@ contract ChallengeManager is IChallengeManager {
 
     function cancelChallenge(uint256 id) external protected {
         Challenge storage c = challenges[id];
-        if (c.challenger != msg.sender) revert NotParty();
-        if (block.timestamp >= c.cancellationWindowEndsAt) revert WrongWindow();
+        if (!_windowEnded(c)) {
+            if (c.challenger != msg.sender) revert NotParty();
+        } else if (requiredTopUpWei(id) == 0) {
+            revert WrongWindow();
+        }
         ChallengeQueue storage line = _pop(id);
+        _releaseTopUp(id, 0);
         _refund(id, c, ChallengeStatus.Cancelled);
         if (line.queuedChallengeCount == 0) subject.onQueueEmptied(c.claimId);
         else _openWindow(line.firstQueuedChallengeId);
         emit QueueUpdated(c.claimId, line);
     }
 
+    function topUpArbitrationFee(uint256 id) external payable protected {
+        _requireHead(id);
+        uint256 required = requiredTopUpWei(id);
+        if (required == 0 || msg.value < required) revert InvalidPayment();
+        _releaseTopUp(id, 0);
+        topUps[id] = FeeTopUp(msg.sender, msg.value);
+        emit ArbitrationFeeToppedUp(id, msg.sender, msg.value);
+    }
+
+    function requiredTopUpWei(uint256 id) public view returns (uint256) {
+        Challenge memory c = challenge(id);
+        if (c.status != ChallengeStatus.Queued) return 0;
+        ChallengeParams memory params = pools.challengeParams(c.poolId);
+        uint256 fee = _arbitrationFee(params);
+        (uint256 beyondEscrow, bool funded) = _topUpNeed(id, fee);
+        return funded ? 0 : beyondEscrow;
+    }
+
+    function feeTopUp(uint256 id) external view returns (FeeTopUp memory) {
+        _requireFiled(id);
+        return topUps[id];
+    }
+
+    function _topUpNeed(uint256 id, uint256 fee) private view returns (uint256 beyondEscrow, bool funded) {
+        uint256 escrowed = challenges[id].quote.arbitrationFeeWei;
+        beyondEscrow = fee > escrowed ? fee - escrowed : 0;
+        funded = beyondEscrow <= topUps[id].amountWei;
+    }
+
+    function _releaseTopUp(uint256 id, uint256 spent) private {
+        FeeTopUp memory topUp = topUps[id];
+        delete topUps[id];
+        _credit(topUp.payer, topUp.amountWei - spent);
+    }
+
     function activateChallenge(uint256 id) external protected {
         Challenge storage c = challenges[id];
-        if (block.timestamp < c.cancellationWindowEndsAt) revert WrongWindow();
+        if (!_windowEnded(c)) revert WrongWindow();
         _pop(id);
         _activate(id, c, subject.challengeTarget(c.claimId));
     }

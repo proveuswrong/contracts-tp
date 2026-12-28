@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {AccuracyFixture} from "./AccuracyFixture.sol";
+import {MockArbitrator} from "../../src/dev/MockArbitrator.sol";
 import {IClaimRegistry, OperationalState} from "../../src/truthpost/ClaimRegistryApi.sol";
 import {IArbitrable} from "../../src/core/challenge/IArbitrator.sol";
 import {
@@ -14,6 +15,8 @@ import {
 contract ChallengeQueueTest is AccuracyFixture {
     address private constant SECOND = address(0xc2);
     address private constant THIRD = address(0xc3);
+    address private constant SPONSOR = address(0xc4);
+    address private constant LATER_SPONSOR = address(0xc5);
 
     function testFifoOneWindowPerHeadAndOnlyActiveTaxCredits() public {
         uint256 id = publish();
@@ -126,25 +129,101 @@ contract ChallengeQueueTest is AccuracyFixture {
         assertEq(manager.queue(id).queuedChallengeCount, 0);
     }
 
-    function testCostIncreaseBlocksActivationWithoutSpendingAnotherEscrow() public {
-        uint256 id = publish();
-        uint256 first = file(id, CHALLENGER, ReasonType.Debunking);
-        uint256 next = file(id, SECOND, ReasonType.ScopeViolation);
-        uint256 behind = file(id, THIRD, ReasonType.NonFalsifiable);
-        ruleOn(first, FAILED);
+    function testAnyoneCoversARisenFeeAndUnusedTopUpsReturnToTheirPayers() public {
+        (, uint256 next,) = queueTwoBehindAFailedChallenge();
+        fund(SPONSOR);
+        vm.prank(SPONSOR);
+        vm.expectRevert(IChallengeManager.InvalidPayment.selector);
+        manager.topUpArbitrationFee{value: 1}(next);
+        reprice(ARBITRATION_FEE + 1);
         vm.warp(manager.challenge(next).cancellationWindowEndsAt);
-        uint256 escrowBefore = address(manager).balance;
-        uint256 creditedBefore = inflows[poolId][Inflow.ChallengeTax];
-        vm.mockCall(address(court), abi.encodePacked(court.arbitrationCost.selector), abi.encode(ARBITRATION_FEE + 1));
         vm.expectRevert(IChallengeManager.ArbitrationFeeShortfall.selector);
         manager.activateChallenge(next);
-        assertEq(manager.queue(id).firstQueuedChallengeId, next);
-        assertEq(manager.challenge(behind).queuePosition, 2);
-        assertEq(address(manager).balance, escrowBefore);
-        assertEq(inflows[poolId][Inflow.ChallengeTax], creditedBefore);
-        vm.clearMockedCalls();
+        vm.prank(SPONSOR);
+        manager.topUpArbitrationFee{value: 1}(next);
+        assertEq(manager.requiredTopUpWei(next), 0);
+        vm.expectRevert(IChallengeManager.WrongWindow.selector);
+        manager.cancelChallenge(next);
+
+        reprice(ARBITRATION_FEE + 3);
+        assertEq(manager.requiredTopUpWei(next), 3);
+        fund(LATER_SPONSOR);
+        vm.prank(LATER_SPONSOR);
+        vm.expectRevert(IChallengeManager.InvalidPayment.selector);
+        manager.topUpArbitrationFee{value: 2}(next);
+        vm.prank(LATER_SPONSOR);
+        manager.topUpArbitrationFee{value: 5}(next);
+        assertEq(manager.creditOf(SPONSOR), 1);
+
+        uint256 courtBefore = address(court).balance;
         manager.activateChallenge(next);
-        assertEq(manager.queue(id).activeChallengeId, next);
+        assertEq(address(court).balance - courtBefore, ARBITRATION_FEE + 3);
+        assertEq(manager.creditOf(LATER_SPONSOR), 2);
+        assertEq(manager.creditOf(SECOND), 0);
+        assertEq(manager.feeTopUp(next).amountWei, 0);
+    }
+
+    function testAnyoneCancelsAnUnderfundedHeadOnlyOnceItsWindowEnds() public {
+        (uint256 id, uint256 next, uint256 behind) = queueTwoBehindAFailedChallenge();
+        uint256 escrow = price(id);
+        uint256 taxBefore = inflows[poolId][Inflow.ChallengeTax];
+        reprice(ARBITRATION_FEE + 1);
+        uint256 end = manager.challenge(next).cancellationWindowEndsAt;
+        vm.warp(end - 1);
+        vm.expectRevert(IChallengeManager.NotParty.selector);
+        manager.cancelChallenge(next);
+        vm.warp(end);
+        vm.expectRevert(IChallengeManager.WrongWindow.selector);
+        manager.cancelChallenge(behind);
+        manager.cancelChallenge(next);
+        assertEq(uint256(manager.challenge(next).status), uint256(ChallengeStatus.Cancelled));
+        assertEq(manager.creditOf(SECOND), escrow);
+        assertEq(inflows[poolId][Inflow.ChallengeTax], taxBefore);
+        assertEq(manager.queue(id).firstQueuedChallengeId, behind);
+        assertEq(manager.challenge(behind).cancellationWindowEndsAt, end + 1 days);
+        vm.warp(manager.challenge(behind).cancellationWindowEndsAt);
+        manager.cancelChallenge(behind);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
+    }
+
+    function testChallengerCannotCollectAnotherPayersTopUpByCancelling() public {
+        (uint256 id, uint256 next, uint256 behind) = queueTwoBehindAFailedChallenge();
+        uint256 escrow = price(id);
+        reprice(ARBITRATION_FEE + 4);
+        fund(SPONSOR);
+        vm.prank(SPONSOR);
+        vm.expectRevert(IChallengeManager.WrongWindow.selector);
+        manager.topUpArbitrationFee{value: 4}(behind);
+        vm.prank(SPONSOR);
+        manager.topUpArbitrationFee{value: 4}(next);
+        vm.prank(SECOND);
+        manager.cancelChallenge(next);
+        assertEq(manager.creditOf(SECOND), escrow);
+        assertEq(manager.creditOf(SPONSOR), 4);
+    }
+
+    function testFeeReadsRejectAMissingChallenge() public {
+        uint256 missing = manager.challengeCount() + 1;
+        vm.expectRevert(IChallengeManager.InvalidChallenge.selector);
+        manager.requiredTopUpWei(missing);
+        vm.expectRevert(IChallengeManager.InvalidChallenge.selector);
+        manager.feeTopUp(missing);
+    }
+
+    function queueTwoBehindAFailedChallenge() private returns (uint256 id, uint256 next, uint256 behind) {
+        id = publish();
+        uint256 first = file(id, CHALLENGER, ReasonType.Debunking);
+        next = file(id, SECOND, ReasonType.ScopeViolation);
+        behind = file(id, THIRD, ReasonType.NonFalsifiable);
+        ruleOn(first, FAILED);
+    }
+
+    function reprice(uint256 fee) private {
+        vm.etch(address(court), address(new MockArbitrator(fee)).code);
+    }
+
+    function fund(address payer) private {
+        vm.deal(payer, 1 ether);
     }
 
     function testDebunkCreatesAllRefundsWithoutDoublePaying() public {

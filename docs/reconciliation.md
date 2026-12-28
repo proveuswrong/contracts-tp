@@ -22,6 +22,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 
 - RS: resolved by a newer shared mechanism decision (FP text or a closed shared issue)
 - RB: resolved by the blueprint itself once read in full; listed because a builder raised it
+- AUTHOR: decided by the specification's author for this implementation; the pinned text does not say it
 - PG: resolved only for the public-goods application, so not importable
 - OPEN: genuinely open; see `open-questions.md`
 - CONFLICT: FP and BP disagree; the lead's ruling is recorded here and the conflict is flagged for the author
@@ -41,7 +42,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Evidence window end | OPEN (O-8) | BP L419 |
 | `Evidence` keyed by dispute (BP L1336) | RB | ERC-1497 keys `Evidence` by evidence group, and `Dispute` links the group (BP L1337); implemented as AC-12 |
 | Pre-challenge author evidence in a later dispute | OPEN (O-17) | BP L404 allows it but gives it no group |
-| Arbitration cost drift for queued challenges | OPEN (O-13) | BP L923, L927. Lead ruling: no remedy, because each one adds a rule and contradicts the blueprint's "MUST activate"; implemented as AC-11 |
+| Arbitration cost drift for queued challenges | AUTHOR | BP L923 and L927 assign no shortfall. The author chose an open top-up with cancellation as the fallback, an exception to the "MUST activate" of BP L927; implemented as AC-11 |
 | One MetaEvidence per pool | RB | BP L1338 |
 | Queue cancellation window | RB | BP L927, L929-930 |
 | Zero author bond | RB | A claim is "bonded" (BP L11, L164; FP L156, L223) and BP L77 sets no minimum; lead ruling implemented as AC-5 |

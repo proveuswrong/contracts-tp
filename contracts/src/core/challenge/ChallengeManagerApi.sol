@@ -79,6 +79,11 @@ struct AccuracyDispute {
     uint256 finalizedAt;
 }
 
+struct FeeTopUp {
+    address payer;
+    uint256 amountWei;
+}
+
 struct ChallengeQueue {
     uint256 activeChallengeId;
     uint256 queuedChallengeCount;
@@ -111,6 +116,7 @@ interface IChallengeManager is IArbitrable, IAccuracyCredits {
 
     event ChallengeUpdated(uint256 indexed challengeId, uint256 indexed claimId, Challenge data);
     event QueueUpdated(uint256 indexed claimId, ChallengeQueue queue);
+    event ArbitrationFeeToppedUp(uint256 indexed challengeId, address indexed payer, uint256 amountWei);
     event QueueRefunded(uint256 indexed claimId);
     event DisputeUpdated(uint256 indexed disputeId, uint256 indexed challengeId, AccuracyDispute data);
     event EvidenceAdded(uint256 indexed itemId, uint256 indexed challengeId, EvidenceItem data);
@@ -128,7 +134,16 @@ interface IChallengeManager is IArbitrable, IAccuracyCredits {
         external
         returns (uint256 itemId);
     function submitEvidence(uint256 challengeId, EvidenceRef calldata evidence) external returns (uint256 itemId);
+    /// @notice Cancels the queue head while no challenge is active. Its challenger may during the window; anyone may
+    /// once the window has ended with the arbitration fee short. Escrow returns to the challenger, a top-up to its payer.
     function cancelChallenge(uint256 challengeId) external;
+    /// @notice Anyone may cover the queue head's fee shortfall, paying at least `requiredTopUpWei`.
+    /// The payment replaces an earlier top-up, which returns to its payer, as does any part the court does not charge.
+    function topUpArbitrationFee(uint256 challengeId) external payable;
+    /// @notice Smallest top-up that covers a queued challenge's fee at the court's current price; zero when none is
+    /// missing or the challenge is not queued. Payable only once the challenge heads the queue.
+    function requiredTopUpWei(uint256 challengeId) external view returns (uint256);
+    function feeTopUp(uint256 challengeId) external view returns (FeeTopUp memory);
     function activateChallenge(uint256 challengeId) external;
     function collectRefund(uint256 challengeId) external;
     function refundAvailable(uint256 challengeId) external view returns (bool);

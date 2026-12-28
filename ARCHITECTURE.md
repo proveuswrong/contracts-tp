@@ -47,6 +47,10 @@ hold.
 - The two assets never share a ledger. Ether funds author bonds, challenges, the pool
   jury-service budget, appeal positions and service fees. The utility token backs curator seats
   and is the only asset slashed or redistributed for coherence, non-participation and leaks.
+- A risen court fee cannot lock a claim behind its queue. Anyone may top up the fee of the queue
+  head, and anyone may cancel a head whose fee is short after its window. Escrow returns to the
+  challenger and a top-up to its payer. Progress without a payer is why this departs from the
+  blueprint's mandatory activation (AC-11 in `docs/decisions/accuracy.md`).
 - A relevance score belongs to one revision and is never inherited by the next.
 
 ## Decisions and limits

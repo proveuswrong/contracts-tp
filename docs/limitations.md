@@ -54,6 +54,5 @@ cost grows with the length of the chain.
 These are recorded once in `open-questions.md`:
 
 - lifetime curator capacity per pool and the single-transaction draft (O-15)
-- liveness of a queued challenge when the arbitration fee rises before activation (O-13)
 - finality-time credits that materialize only at the first settlement or collection (O-19)
 - the mempool front-running hazard on leak reports (O-5)
