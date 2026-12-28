@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.30;
+
+import {AssessmentTarget} from "../interfaces/ICurationSubject.sol";
+
+enum RoundKind {
+    Ordinary,
+    Appeal
+}
+
+/// @notice Blueprint Relevance Round State Model. `CommitOpen`, `RevealOpen` and `Scoring` follow from the
+/// frozen timetable of a drafted round; `Scoring` includes the fixed proof-opening window.
+enum RoundStatus {
+    None,
+    Scheduled,
+    CommitOpen,
+    RevealOpen,
+    Scoring,
+    Finalized,
+    Cancelled
+}
+
+enum CancelReason {
+    None,
+    NoBackedSeat,
+    DraftCapExhausted,
+    RandomnessMissed,
+    QuorumFailed,
+    ItemExitedBeforeDraw
+}
+
+/// @notice Per-curator outcome of a completed round, before committee settlement at chain finality.
+enum SeatOutcome {
+    Unsettled,
+    NonParticipant,
+    ReturnedAfterFailedRound,
+    AwaitingChainFinality,
+    CommitteeSettled
+}
+
+/// @notice Exact aggregate of a round's valid reveals in seat units; seat size cancels out of every ratio.
+/// The score is `weightedReportSum / (1000 * validSeats)`.
+struct RevealAggregate {
+    uint64 validSeats;
+    uint256 weightedReportSum;
+    uint256 weightedSquareSum;
+}
+
+struct Timetable {
+    uint64 createdAt;
+    uint64 snapshotBlock;
+    uint64 randomnessDeadline;
+    uint64 draftedAt;
+    uint64 commitDeadline;
+    uint64 revealDeadline;
+    uint64 proofCutoff;
+    uint64 completedAt;
+}
+
+struct RoundView {
+    uint256 poolId;
+    uint256 itemId;
+    uint256 juryId;
+    RoundKind kind;
+    uint256 levelId;
+    AssessmentTarget target;
+    RoundStatus status;
+    CancelReason cancelReason;
+    Timetable timetable;
+    uint64 plannedSeats;
+    uint64 drawnSeats;
+    uint256 seatSize;
+    uint256 feePerSeatWei;
+    RevealAggregate aggregate;
+}
+
+struct SeatView {
+    uint64 seats;
+    bytes32 commitment;
+    bool revealed;
+    uint16 reportThousandths;
+    SeatOutcome outcome;
+    address leakReporter;
+    uint256 leakRegistrationSeq;
+}

@@ -42,6 +42,18 @@ the binary arbitrator callback. Anyone can drive phases and verdicts in the deve
 it simulates payment flags, not a real court. Only the claim registry records reputation outcomes.
 The ledger applies calendar decay on read and at each update, without a background job.
 
+### Relevance
+
+`contracts/src/core/relevance` knows items only through `ICurationSubject` and pools through
+`IPoolParams`. `CuratorStakeLedger` holds utility-token deposits, per-round seat locks, the pool's
+accrue-only token balance and coherence rewards; it checkpoints seat tickets per block so a draft
+reads the snapshot set. `PoolBudgetLedger` holds only ETH: each pool's jury-service budget, fee
+reservations per jury, earned fees and the recipients' entitlements, paid to each recipient's
+current receiving address by anyone. `RelevanceEngine` runs every jury, ordinary or appeal, from
+draft to issuance and committee settlement, and calls the appeal module at each issuance.
+`OrdinaryRoundScheduler` is the item registry's lifecycle listener and owns ordinary-round
+exclusivity, the due order and the appeal-hold resumption it reads from the appeal module.
+
 ## Interface
 
 `apps/web/src/wallet` checks the signing account and network independently of reading. It uses
