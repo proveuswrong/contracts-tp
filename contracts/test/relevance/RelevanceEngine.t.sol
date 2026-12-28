@@ -370,7 +370,7 @@ contract RelevanceEngineTest is RelevanceFixture {
         engine.settleSeats(roundId, one(alice));
     }
 
-    function test_MultiSeatCuratorEarnsItsCombinedFee() public {
+    function test_MultiSeatCuratorVotesAndEarnsWithEveryDrawnSeat() public {
         stake(alice, 3 * L);
         fund(1 ether);
         uint256 roundId = openAndDraft();
@@ -380,6 +380,8 @@ contract RelevanceEngineTest is RelevanceFixture {
         revealAs(roundId, alice, MID);
         toProofCutoff(roundId);
         engine.complete(roundId);
+        assertEq(engine.round(roundId).aggregate.validSeats, TARGET);
+        assertEq(engine.round(roundId).aggregate.weightedReportSum, uint256(TARGET) * MID);
         engine.settleSeats(roundId, one(alice));
         assertEq(budget.entitlement(alice), TARGET * FEE);
     }
