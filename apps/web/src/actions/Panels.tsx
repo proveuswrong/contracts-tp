@@ -1,9 +1,11 @@
-import { PATTERN } from "../routes.ts";
-import type { ActionExtension } from "../shell/index.ts";
+import { PARAM, PATTERN } from "../routes.ts";
+import { type ActionExtension, Link } from "../shell/index.ts";
 import { WalletMenu } from "../wallet/Wallet.tsx";
 import { ClaimActions } from "./Accuracy.tsx";
 import { AuthorPage } from "./Author.tsx";
 import { ChallengeActions } from "./Challenges.tsx";
+import { CuratePage, curatePath } from "./Curator.tsx";
+import { RoundActions, Schedule } from "./Rounds.tsx";
 import { ActionsProvider } from "./Transaction.tsx";
 
 export const actionExtension: ActionExtension = {
@@ -16,10 +18,29 @@ export const actionExtension: ActionExtension = {
 			nav: { label: "Post a claim" },
 			Component: AuthorPage,
 		},
+		{
+			id: "curate",
+			pattern: curatePath,
+			title: "Curate",
+			nav: { label: "Curate" },
+			Component: CuratePage,
+		},
 	],
 	panels: {
 		"header.wallet": WalletMenu,
-		"claim.actions": ClaimActions,
+		"pool.curator": ({ pool }) => (
+			<Link to={`${curatePath}?${PARAM.pool}=${pool.poolId}`}>
+				Manage stake and assignments in {pool.name}
+			</Link>
+		),
+		"pool.actions": ({ pool }) => <Schedule pool={pool} />,
+		"claim.actions": ({ detail }) => (
+			<>
+				<ClaimActions detail={detail} />
+				<Schedule pool={detail.pool} claimId={detail.claim.claimId} />
+			</>
+		),
 		"challenge.actions": ChallengeActions,
+		"round.actions": RoundActions,
 	},
 };

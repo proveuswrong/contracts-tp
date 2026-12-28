@@ -1,7 +1,22 @@
 import { type Schema, validate } from "@truth-post/content";
-import { getAddress, isAddress, size, zeroAddress, zeroHash } from "viem";
+import {
+	getAddress,
+	type Hex,
+	isAddress,
+	isHex,
+	size,
+	zeroAddress,
+	zeroHash,
+} from "viem";
 
 export const hashBytes = size(zeroHash);
+const hexDigitsPerByte = 2;
+export function wholeHex(input: unknown): input is Hex {
+	return isHex(input) && (input.length - "0x".length) % hexDigitsPerByte === 0;
+}
+export function isHashInput(input: unknown): input is Hex {
+	return wholeHex(input) && size(input) === hashBytes;
+}
 
 export function checked<T>(schema: Schema<T>, value: unknown): T {
 	const result = validate(schema, value);

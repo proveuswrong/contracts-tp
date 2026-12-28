@@ -14,9 +14,17 @@ import {
 	type RelevanceParams,
 	type ReputationParams,
 } from "@truth-post/sdk";
-import { isHex, zeroHash } from "viem";
+import { zeroHash } from "viem";
 import { integer } from "./amounts.ts";
-import { address, checked, fieldNames, hashBytes, value } from "./input.ts";
+import {
+	address,
+	checked,
+	fieldNames,
+	hashBytes,
+	isHashInput,
+	value,
+	wholeHex,
+} from "./input.ts";
 
 export const poolFields = fieldNames(
 	"name",
@@ -108,20 +116,12 @@ function policy<T>(data: FormData, key: string, schema: Schema<T>) {
 	}
 }
 
-const hexDigitsPerByte = 2;
 export async function stagePool(data: FormData) {
 	const ddrProviderId = value(data, poolFields.ddrProviderId);
 	const arbitratorExtraData = value(data, poolFields.arbitratorExtraData);
-	if (
-		!isHex(ddrProviderId) ||
-		ddrProviderId.length !== zeroHash.length ||
-		ddrProviderId === zeroHash
-	)
+	if (!isHashInput(ddrProviderId) || ddrProviderId === zeroHash)
 		throw new Error(`Enter a nonzero ${hashBytes}-byte provider identifier.`);
-	if (
-		!isHex(arbitratorExtraData) ||
-		(arbitratorExtraData.length - "0x".length) % hexDigitsPerByte !== 0
-	)
+	if (!wholeHex(arbitratorExtraData))
 		throw new Error("Enter whole hexadecimal bytes for arbitrator data.");
 	const bundle = await buildPoolPackageBundle({
 		slug: value(data, poolFields.slug),

@@ -5,10 +5,9 @@ import {
 	type Hex,
 	hexToBytes,
 	isHex,
-	size,
-	zeroHash,
 } from "viem";
 import { report, reportDigits } from "./amounts.ts";
+import { hashBytes, isHashInput } from "./input.ts";
 
 export type OpeningRef = {
 	deploymentId: string;
@@ -28,12 +27,11 @@ export function openingId(ref: OpeningRef) {
 const random = (length: number) =>
 	crypto.getRandomValues(new Uint8Array(length));
 function opening(input: string, salt: unknown) {
-	if (!isHex(salt) || salt.length !== zeroHash.length)
-		throw new Error("Invalid curator salt.");
+	if (!isHashInput(salt)) throw new Error("Invalid curator salt.");
 	return { score: report(input), salt };
 }
 export function createOpening(input: string) {
-	return opening(input, bytesToHex(random(size(zeroHash))));
+	return opening(input, bytesToHex(random(hashBytes)));
 }
 export type Opening = ReturnType<typeof createOpening>;
 

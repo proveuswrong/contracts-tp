@@ -139,12 +139,10 @@ if it cannot, the reader sees why the record is unusable and how the stack provi
 Feeds are indexer-only reads: when no indexer answers, the page says so rather than assembling a
 partial view from the chain.
 
-`apps/web/src/actions/index.ts` connects the wallet and transaction provider through the
-`ActionExtension` in `apps/web/src/shell/extension.ts`. It registers the authoring route and
-claim and challenge panels. Panels receive the page’s read model; contract reads refresh
-prices and targets before signing. Reading never requires a wallet. A shared review dialog shows the signer, network,
-costs and consequences before publishing documents or asking the wallet to sign. It tracks
-submission and receipts independently of page navigation.
+`apps/web/src/actions/index.ts` registers wallet and transaction providers, author and curator
+routes, and claim, challenge and round panels via `ActionExtension`. Panels receive page data
+and check targets on chain. Reading requires no wallet. A shared dialog shows signer, network,
+costs and consequences before upload or signature and tracks receipts across navigation.
 Reading pages and actions both build on `apps/web/src/ui`, the shared accessible primitives; its
 `ToastProvider` owns the transient notifications and their expiry.
 Article bodies fetched from gateways are untrusted: `apps/web/src/format/markdown.ts` parses a
@@ -173,8 +171,8 @@ accounts; no private keys enter the application.
 chain time. It checks filing quotes against client-library pricing before review; the contracts
 remain authoritative at inclusion. Publication stages a manifest, body, evidence and revision
 history locally, verifies the reviewed bytes before upload, and requires at least one matching
-gateway receipt per document before signing. It keeps curator openings in encrypted IndexedDB
-records scoped to deployment, round, signer and commitment. The browser key lives alongside the
+gateway receipt per document before signing. Before requesting a commitment signature, it stores
+the encrypted opening in IndexedDB by deployment, round, signer and commitment. The browser key lives alongside the
 ciphertext and is usable by same-origin code; recovery after storage loss needs a separate
 [passphrase-protected backup](docs/decisions/actions.md).
 
