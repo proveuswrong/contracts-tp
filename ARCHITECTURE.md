@@ -73,6 +73,14 @@ and its origin, of the ordinary-round hold, and of each committee's coherence re
 backer ETH, separate from the pool budget, and pays it to each backer's current receiving address.
 Window closures, funding outcomes and chain finality are functions of recorded state and time.
 
+## Content
+
+`packages/content` owns deterministic RFC 8785 canonical JSON, Web Crypto SHA-256 hashing, and
+IPFS CIDv1 (raw codec, sha2-256 multihash, lowercase base32) mapped 1-to-1 with on-chain `bytes32`
+content hashes (`@truth-post/content`). The root export is browser-safe and consumed by `apps/web`,
+`packages/indexer`, `packages/sdk` and `scripts`. At its boundary, every content identifier maps
+losslessly to its 32-byte SHA-256 digest and callers verify bytes against their CID before use.
+
 ## Interface
 
 `packages/sdk/src/write` computes commitment and leak hashes locally using the encoding generated
