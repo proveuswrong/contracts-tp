@@ -4,7 +4,9 @@ Part of the [architecture map](../../ARCHITECTURE.md).
 
 `scripts/stack-config.ts` (exported as `@truth-post/stack/config`) is the single definition of
 local loopback service ports, environment-overridable checkout paths (`TRUTH_POST_CONTRACTS_DIR`,
-`TRUTH_POST_INDEXER_DIR`) so the stack can run against split repositories, and the ignored runtime
+`TRUTH_POST_INDEXER_DIR`) and the contracts-adjacent fixtures resolver (`resolveContractsFixtures`,
+resolving `fixtures/pools`, `fixtures/policy-refs.json`, and `fixtures/news-profiles.json` beside
+the resolved contracts checkout so the stack runs identically across split repositories), and the ignored runtime
 directory's paths (including the explicit reset allowlist), and re-exports deterministic Anvil test
 accounts derived in `scripts/synthetic-accounts.ts`. Only `scripts` and `e2e` import this module;
 gateways and indexers receive endpoints via CLI flags, and `apps/web` reads the generated runtime
@@ -27,7 +29,8 @@ the same web root), and allowlist-bounded runtime state resets. `scripts/lib/fau
 gateway and indexer fault-injection switches through `@truth-post/content` and `@truth-post/sdk`'s
 versioned `INDEXER_ROUTES` contract. `scripts/lib/stack-runner.ts`
 (exported as `@truth-post/stack/runner`) and `scripts/dev.ts` orchestrate the stack in dependency
-order (port preflight, chain, contract deployment, gateways, scenario seeding or policy fixture
+order (checkout directory validation naming `TRUTH_POST_CONTRACTS_DIR` / `TRUTH_POST_INDEXER_DIR`,
+port preflight, chain, contract deployment, gateways, scenario seeding or policy fixture
 publishing, indexers, runtime configuration, and interface), attempting teardown of all started
 process groups on startup failure and surfacing any teardown error alongside the startup failure.
 `fixtures/pools/` holds the synthetic pool policy documents (`truth-post-news`,

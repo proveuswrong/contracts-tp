@@ -39,6 +39,7 @@ import type { DeploymentRecord } from "../lib/runtime-config.ts";
 import {
 	DEV_PATHS,
 	getSyntheticAccount,
+	resolveCheckoutDir,
 	STACK_CHAIN_ID,
 	STACK_HOST,
 	type StackUrls,
@@ -58,6 +59,7 @@ type Setup = {
 	repoRoot: string;
 	deployment: DeploymentRecord;
 	urls: StackUrls;
+	contractsDir?: string;
 };
 type Reads = ReturnType<typeof sdk.createContractReads>;
 type State = keyof typeof stories;
@@ -183,6 +185,7 @@ export async function seedScenario({
 	repoRoot,
 	urls,
 	deployment: record,
+	contractsDir,
 }: Setup): Promise<SeedManifest> {
 	const deployment = sdk.parseDeploymentConfig(record);
 	assert.equal(deployment.profile, "development");
@@ -243,7 +246,10 @@ export async function seedScenario({
 	}
 	const newsPoolId = BigInt(deployment.newsPoolId);
 	const { config } = await read.pool(newsPoolId);
-	const newsroom = await openNewsroom(repoRoot, urls);
+	const newsroom = await openNewsroom(
+		resolveCheckoutDir(repoRoot, "contractsDir", contractsDir),
+		urls,
+	);
 	function bundle(slug: PoolSlug) {
 		const pool = newsroom.bundles.find((b) => b.slug === slug);
 		assert(pool, slug);

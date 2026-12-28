@@ -143,7 +143,51 @@ describe("stack-runner and dev CLI", () => {
 						startWeb: false,
 						readyTimeoutMs: READY_TIMEOUT_MS,
 					}),
-				/ENOENT/i,
+				/TRUTH_POST_CONTRACTS_DIR/,
+			);
+			assert.equal((await listRecordedProcesses(stateDir)).length, 0);
+
+			await assert.rejects(
+				() =>
+					startLocalStack({
+						repoRoot: REPO_ROOT,
+						ports,
+						stateDir,
+						logsDir,
+						deploymentPath,
+						runtimeConfigPath,
+						indexerDir: path.join(tmpDir, "missing-indexer"),
+						gatewayStores,
+						indexerDataDirs,
+						seed: false,
+						startIndexers: true,
+						startWeb: false,
+						readyTimeoutMs: READY_TIMEOUT_MS,
+					}),
+				/TRUTH_POST_INDEXER_DIR/,
+			);
+			assert.equal((await listRecordedProcesses(stateDir)).length, 0);
+
+			const emptyContractsDir = path.join(tmpDir, "empty-contracts");
+			await fs.mkdir(emptyContractsDir, { recursive: true });
+			await assert.rejects(
+				() =>
+					startLocalStack({
+						repoRoot: REPO_ROOT,
+						ports,
+						stateDir,
+						logsDir,
+						deploymentPath,
+						runtimeConfigPath,
+						contractsDir: emptyContractsDir,
+						gatewayStores,
+						indexerDataDirs,
+						seed: false,
+						startIndexers: false,
+						startWeb: false,
+						readyTimeoutMs: READY_TIMEOUT_MS,
+					}),
+				/forge/i,
 			);
 			assert.equal((await listRecordedProcesses(stateDir)).length, 0);
 

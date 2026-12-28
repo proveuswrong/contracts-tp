@@ -46,14 +46,14 @@ function pinned(result: PublishResult) {
 	return result;
 }
 
-export async function openNewsroom(repoRoot: string, urls: StackUrls) {
+export async function openNewsroom(contractsDir: string, urls: StackUrls) {
 	const client = createContentClient({
 		gateways: [
 			{ id: SERVICE_IDS.gatewayPrimary, baseUrl: urls.gateways[0] },
 			{ id: SERVICE_IDS.gatewaySecondary, baseUrl: urls.gateways[1] },
 		],
 	});
-	const bundles = await verifyPolicyFixtures(repoRoot);
+	const bundles = await verifyPolicyFixtures(contractsDir);
 	for (const { documents } of bundles)
 		for (const doc of documents) {
 			const result = pinned(await client.publishBytes(doc.bytes));

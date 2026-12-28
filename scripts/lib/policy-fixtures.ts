@@ -1,6 +1,7 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { type Cid, cidFromJson, type Hex32 } from "@truth-post/content";
+import { resolveContractsFixtures } from "../stack-config.ts";
 import { writeJsonAtomic } from "./json-file.ts";
 
 export const DEFAULT_NEWS_POOL_SLUG = "truth-post-news" as const;
@@ -27,9 +28,6 @@ export const POOL_METADATA = {
 export type PoolSlug = keyof typeof POOL_METADATA;
 
 export const POOL_SLUGS = Object.keys(POOL_METADATA) as readonly PoolSlug[];
-export const POLICY_REFS_RELATIVE_PATH = "fixtures/policy-refs.json";
-
-const POOLS_RELATIVE_DIR = "fixtures/pools";
 const POOL_PACKAGE_SCHEMA = "truth-post/pool-package/v1" as const;
 const SCORE_BAND_DECIMALS = 3;
 
@@ -116,16 +114,16 @@ export interface PoolPolicyBundle {
 	}[];
 }
 
-export function poolDirectory(repoRoot: string, slug: PoolSlug): string {
-	return path.join(repoRoot, POOLS_RELATIVE_DIR, slug);
+export function poolDirectory(contractsDir: string, slug: PoolSlug): string {
+	return path.join(resolveContractsFixtures(contractsDir).poolsDir, slug);
 }
 
 export function poolPolicyFilePath(
-	repoRoot: string,
+	contractsDir: string,
 	slug: PoolSlug,
 	file: keyof typeof POLICY_FILENAMES,
 ): string {
-	return path.join(poolDirectory(repoRoot, slug), POLICY_FILENAMES[file]);
+	return path.join(poolDirectory(contractsDir, slug), POLICY_FILENAMES[file]);
 }
 
 function formatScoreBand(minScore: number, maxScore: number): string {
@@ -162,17 +160,17 @@ async function readJson<T>(filePath: string): Promise<T> {
 }
 
 async function computePoolBundleFromSources(
-	repoRoot: string,
+	contractsDir: string,
 	slug: PoolSlug,
 ): Promise<PoolPolicyBundle> {
 	const claimTemplate = await readJson<ClaimTemplateDoc>(
-		poolPolicyFilePath(repoRoot, slug, "claimTemplate"),
+		poolPolicyFilePath(contractsDir, slug, "claimTemplate"),
 	);
 	const evidencePolicy = await readJson<EvidencePolicyDoc>(
-		poolPolicyFilePath(repoRoot, slug, "evidencePolicy"),
+		poolPolicyFilePath(contractsDir, slug, "evidencePolicy"),
 	);
 	const relevancePolicy = await readJson<RelevancePolicyDoc>(
-		poolPolicyFilePath(repoRoot, slug, "relevancePolicy"),
+		poolPolicyFilePath(contractsDir, slug, "relevancePolicy"),
 	);
 	assertRelevancePolicyConsistent(slug, relevancePolicy);
 
@@ -293,12 +291,12 @@ function assertPolicyRefMatches(
 }
 
 export async function loadPoolPolicyBundle(
-	repoRoot: string,
+	contractsDir: string,
 	slug: PoolSlug,
 ): Promise<PoolPolicyBundle> {
-	const computed = await computePoolBundleFromSources(repoRoot, slug);
+	const computed = await computePoolBundleFromSources(contractsDir, slug);
 	const onDiskPackage = await readJson<PoolPackageDocument>(
-		poolPolicyFilePath(repoRoot, slug, "poolPackage"),
+		poolPolicyFilePath(contractsDir, slug, "poolPackage"),
 	);
 	assertPolicyRefMatches(
 		`${slug}.claimTemplate`,
@@ -325,44 +323,43 @@ export async function loadPoolPolicyBundle(
 }
 
 export async function verifyPolicyFixtures(
-	repoRoot: string,
+	contractsDir: string,
 ): Promise<readonly PoolPolicyBundle[]> {
 	const bundles: PoolPolicyBundle[] = [];
 	for (const slug of POOL_SLUGS) {
-		bundles.push(await loadPoolPolicyBundle(repoRoot, slug));
+		bundles.push(await loadPoolPolicyBundle(contractsDir, slug));
 	}
 	const defaultBundle = findDefaultNewsBundle(bundles);
 	const expectedRefs = buildPolicyRefsFromBundle(defaultBundle);
-	const onDiskRefs = await readJson<PolicyRefsDocument>(
-		path.join(repoRoot, POLICY_REFS_RELATIVE_PATH),
-	);
+	const { policyRefs } = resolveContractsFixtures(contractsDir);
+	const onDiskRefs = await readJson<PolicyRefsDocument>(policyRefs);
 	const [expectedDigest, actualDigest] = await Promise.all([
 		cidFromJson(expectedRefs),
 		cidFromJson(onDiskRefs),
 	]);
 	if (expectedDigest.contentHash !== actualDigest.contentHash) {
 		throw new Error(
-			`Policy refs digest mismatch in ${POLICY_REFS_RELATIVE_PATH}: run syncPolicyFixtures to regenerate`,
+			`Policy refs digest mismatch in ${policyRefs}: run syncPolicyFixtures to regenerate`,
 		);
 	}
 	return bundles;
 }
 
 export async function syncPolicyFixtures(
-	repoRoot: string,
+	contractsDir: string,
 ): Promise<readonly PoolPolicyBundle[]> {
 	const bundles: PoolPolicyBundle[] = [];
 	for (const slug of POOL_SLUGS) {
-		const bundle = await computePoolBundleFromSources(repoRoot, slug);
+		const bundle = await computePoolBundleFromSources(contractsDir, slug);
 		await writeJsonAtomic(
-			poolPolicyFilePath(repoRoot, slug, "poolPackage"),
+			poolPolicyFilePath(contractsDir, slug, "poolPackage"),
 			bundle.poolPackage,
 		);
 		bundles.push(bundle);
 	}
 	const defaultBundle = findDefaultNewsBundle(bundles);
 	await writeJsonAtomic(
-		path.join(repoRoot, POLICY_REFS_RELATIVE_PATH),
+		resolveContractsFixtures(contractsDir).policyRefs,
 		buildPolicyRefsFromBundle(defaultBundle),
 	);
 	return bundles;

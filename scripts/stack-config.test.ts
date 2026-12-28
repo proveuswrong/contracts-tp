@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
 	DEV_PATHS,
 	DEV_RESET_TARGETS,
 	getSyntheticAccount,
+	resolveContractsFixtures,
 	resolveStackPorts,
 	resolveStackUrls,
 	STACK_CHAIN_ID,
@@ -98,5 +101,40 @@ describe("stack-config", () => {
 			() => getSyntheticAccount("missingAccount" as SyntheticAccountId),
 			/Unknown synthetic account/,
 		);
+	});
+
+	it("resolves contracts fixtures beside the contracts checkout directory and follows symlinks", async () => {
+		const fixtures = resolveContractsFixtures(
+			"/external/contracts-repo/contracts",
+		);
+		assert.equal(fixtures.rootDir, "/external/contracts-repo/fixtures");
+		assert.equal(fixtures.poolsDir, "/external/contracts-repo/fixtures/pools");
+		assert.equal(
+			fixtures.policyRefs,
+			"/external/contracts-repo/fixtures/policy-refs.json",
+		);
+		assert.equal(
+			fixtures.newsProfiles,
+			"/external/contracts-repo/fixtures/news-profiles.json",
+		);
+
+		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tp-cfg-sym-"));
+		try {
+			const realContracts = path.join(tmpDir, "split", "contracts");
+			const linkContracts = path.join(tmpDir, "link", "contracts");
+			await fs.mkdir(realContracts, { recursive: true });
+			await fs.mkdir(path.dirname(linkContracts), { recursive: true });
+			await fs.symlink(realContracts, linkContracts, "dir");
+
+			const realSplitRoot = await fs.realpath(path.join(tmpDir, "split"));
+			const resolved = resolveContractsFixtures(linkContracts);
+			assert.equal(resolved.rootDir, path.join(realSplitRoot, "fixtures"));
+			assert.equal(
+				resolved.policyRefs,
+				path.join(realSplitRoot, "fixtures", "policy-refs.json"),
+			);
+		} finally {
+			await fs.rm(tmpDir, { recursive: true, force: true });
+		}
 	});
 });

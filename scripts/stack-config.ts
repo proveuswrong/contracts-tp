@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 
 export {
@@ -92,8 +93,46 @@ export const FIXTURE_PATHS = {
 	root: FIXTURES_ROOT,
 	policyRefs: `${FIXTURES_ROOT}/policy-refs.json`,
 	poolsDir: `${FIXTURES_ROOT}/pools`,
-	claimsDir: `${FIXTURES_ROOT}/claims`,
+	newsProfiles: `${FIXTURES_ROOT}/news-profiles.json`,
 } as const;
+
+export interface ContractsFixturePaths {
+	readonly rootDir: string;
+	readonly poolsDir: string;
+	readonly policyRefs: string;
+	readonly newsProfiles: string;
+}
+
+export function isMissingPathError(error: unknown): boolean {
+	const code = (error as NodeJS.ErrnoException).code;
+	return code === "ENOENT" || code === "ENOTDIR";
+}
+
+function canonicalizePathIfExists(targetPath: string): string {
+	const resolved = path.resolve(targetPath);
+	try {
+		return fs.realpathSync(resolved);
+	} catch (error) {
+		if (isMissingPathError(error)) {
+			return resolved;
+		}
+		throw error;
+	}
+}
+
+export function resolveContractsFixtures(
+	contractsDir: string,
+): ContractsFixturePaths {
+	const contractsRepoRoot = path.dirname(
+		canonicalizePathIfExists(contractsDir),
+	);
+	return {
+		rootDir: path.join(contractsRepoRoot, FIXTURE_PATHS.root),
+		poolsDir: path.join(contractsRepoRoot, FIXTURE_PATHS.poolsDir),
+		policyRefs: path.join(contractsRepoRoot, FIXTURE_PATHS.policyRefs),
+		newsProfiles: path.join(contractsRepoRoot, FIXTURE_PATHS.newsProfiles),
+	};
+}
 
 function parseStrictInteger(raw: string, label: string): number {
 	if (!/^-?\d+$/.test(raw.trim())) {
@@ -208,4 +247,13 @@ export function resolveCheckoutDirs(
 				? path.resolve(rawIndexer)
 				: path.join(repoRoot, DEFAULT_CHECKOUT_SUBDIRS.indexerDir),
 	};
+}
+
+export function resolveCheckoutDir(
+	repoRoot: string,
+	key: keyof StackCheckoutDirs,
+	overrideDir?: string,
+	env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+	return overrideDir ?? resolveCheckoutDirs(repoRoot, env)[key];
 }

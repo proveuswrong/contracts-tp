@@ -22,6 +22,7 @@ import {
 import {
 	deployProtocol,
 	publishPolicyFixturesToGateways,
+	resolveExistingCheckoutDir,
 	resolveRepoRoot,
 	SERVICE_NAMES,
 	startAnvilChain,
@@ -102,6 +103,19 @@ export async function startLocalStack(
 	const shouldStartWeb =
 		options.startWeb ?? DEFAULT_LOCAL_STACK_OPTIONS.startWeb;
 
+	const contractsDir = await resolveExistingCheckoutDir(
+		repoRoot,
+		"contractsDir",
+		options.contractsDir,
+	);
+	const indexerDir = shouldStartIndexers
+		? await resolveExistingCheckoutDir(
+				repoRoot,
+				"indexerDir",
+				options.indexerDir,
+			)
+		: undefined;
+
 	const requiredPorts: Array<{ readonly name: string; readonly port: number }> =
 		[
 			{ name: SERVICE_NAMES.chain, port: ports.chain },
@@ -140,9 +154,7 @@ export async function startLocalStack(
 		const { deployment, deploymentPath } = await deployProtocol({
 			repoRoot,
 			rpcUrl: urls.rpc,
-			...(options.contractsDir !== undefined
-				? { contractsDir: options.contractsDir }
-				: {}),
+			contractsDir,
 			...(options.profile !== undefined ? { profile: options.profile } : {}),
 			...(options.deploymentFile !== undefined
 				? { deploymentFile: options.deploymentFile }
@@ -166,12 +178,17 @@ export async function startLocalStack(
 
 		let seedManifest: SeedManifest | null = null;
 		if (shouldSeed) {
-			seedManifest = await seedScenario({ repoRoot, deployment, urls });
+			seedManifest = await seedScenario({
+				repoRoot,
+				deployment,
+				urls,
+				contractsDir,
+			});
 		} else {
-			await publishPolicyFixturesToGateways(repoRoot, urls);
+			await publishPolicyFixturesToGateways(repoRoot, urls, contractsDir);
 		}
 
-		if (shouldStartIndexers) {
+		if (shouldStartIndexers && indexerDir !== undefined) {
 			await startIndexers({
 				supervisor,
 				repoRoot,
@@ -179,9 +196,7 @@ export async function startLocalStack(
 				rpcUrl: urls.rpc,
 				deploymentPath,
 				gatewayUrls: urls.gateways,
-				...(options.indexerDir !== undefined
-					? { indexerDir: options.indexerDir }
-					: {}),
+				indexerDir,
 				host,
 				corsOrigin: urls.web,
 				enableFaultSwitches: true,

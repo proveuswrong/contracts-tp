@@ -9,10 +9,13 @@ import {
 	DEV_PATHS,
 	DEV_RESET_TARGETS,
 	getSyntheticAccount,
-	resolveCheckoutDirs,
+	isMissingPathError,
+	resolveCheckoutDir,
 	SERVICE_IDS,
 	STACK_CHAIN_ID,
+	STACK_CHECKOUT_ENV_VARS,
 	STACK_HOST,
+	type StackCheckoutDirs,
 	type StackPorts,
 	type StackUrls,
 	SYNTHETIC_ACCOUNTS,
@@ -69,6 +72,37 @@ export const SERVICE_NAMES = {
 
 export function resolveRepoRoot(): string {
 	return path.resolve(import.meta.dirname, "../..");
+}
+
+const CHECKOUT_LABELS: Readonly<Record<keyof StackCheckoutDirs, string>> = {
+	contractsDir: "Contracts",
+	indexerDir: "Indexer",
+};
+
+export async function resolveExistingCheckoutDir(
+	repoRoot: string,
+	key: keyof StackCheckoutDirs,
+	overrideDir?: string,
+): Promise<string> {
+	const dirPath = resolveCheckoutDir(repoRoot, key, overrideDir);
+	const envVar = STACK_CHECKOUT_ENV_VARS[key];
+	const label = CHECKOUT_LABELS[key];
+	try {
+		const stat = await fsp.stat(dirPath);
+		if (!stat.isDirectory()) {
+			throw new Error(
+				`${label} checkout path is not a directory: ${dirPath}; set ${envVar} to a valid directory`,
+			);
+		}
+		return await fsp.realpath(dirPath);
+	} catch (error) {
+		if (isMissingPathError(error)) {
+			throw new Error(
+				`${label} checkout directory not found at ${dirPath}; set ${envVar} to a valid directory`,
+			);
+		}
+		throw error;
+	}
 }
 
 export function runCliMain(
@@ -412,17 +446,18 @@ export async function deployProtocol(options: {
 	);
 	const profile = options.profile ?? DEFAULT_DEPLOY_PROFILE;
 	const sender = options.sender ?? getSyntheticAccount("deployer").address;
-	const contractsDir = await fsp.realpath(
-		options.contractsDir ?? resolveCheckoutDirs(options.repoRoot).contractsDir,
+	const contractsDir = await resolveExistingCheckoutDir(
+		options.repoRoot,
+		"contractsDir",
+		options.contractsDir,
 	);
-	const devDir = path.join(options.repoRoot, DEV_PATHS.root);
 	const forgeRootDir = path.dirname(contractsDir);
 	const forgeDevDir = path.join(forgeRootDir, DEV_PATHS.root);
-	await fsp.mkdir(devDir, { recursive: true });
-	await fsp.mkdir(forgeDevDir, { recursive: true });
-
 	const deploymentPath =
-		options.deploymentPath ?? path.join(devDir, deploymentFile);
+		options.deploymentPath ??
+		path.join(options.repoRoot, DEV_PATHS.root, deploymentFile);
+	await fsp.mkdir(path.dirname(deploymentPath), { recursive: true });
+	await fsp.mkdir(forgeDevDir, { recursive: true });
 	const lockPath = path.join(forgeRootDir, DEV_PATHS.deployLock);
 	const tempForgeFile = `.deploy-${process.pid}-${crypto.randomUUID()}.json`;
 	const tempForgeOutputPath = path.join(forgeDevDir, tempForgeFile);
@@ -588,8 +623,11 @@ export async function startGateways(options: {
 export async function publishPolicyFixturesToGateways(
 	repoRoot: string,
 	urls: Pick<StackUrls, "gateways">,
+	contractsDir?: string,
 ): Promise<readonly PoolPolicyBundle[]> {
-	const bundles = await verifyPolicyFixtures(repoRoot);
+	const bundles = await verifyPolicyFixtures(
+		resolveCheckoutDir(repoRoot, "contractsDir", contractsDir),
+	);
 	const client = createContentClient({
 		gateways: [
 			{ id: SERVICE_IDS.gatewayPrimary, baseUrl: urls.gateways[0] },
@@ -633,10 +671,15 @@ export async function startIndexer(options: {
 	readonly readyTimeoutMs?: number;
 }): Promise<ManagedChild> {
 	const host = options.host ?? STACK_HOST;
-	const indexerDir =
-		options.indexerDir ?? resolveCheckoutDirs(options.repoRoot).indexerDir;
+	const indexerDir = await resolveExistingCheckoutDir(
+		options.repoRoot,
+		"indexerDir",
+		options.indexerDir,
+	);
+	const deploymentPathAbs = path.resolve(options.deploymentPath);
+	const dataDirAbs = path.resolve(options.dataDir);
 	await assertPortsFree([{ name: options.name, port: options.port }], host);
-	await fsp.mkdir(options.dataDir, { recursive: true });
+	await fsp.mkdir(dataDirAbs, { recursive: true });
 
 	const args = [
 		path.join(indexerDir, INDEXER_CLI_SUBPATH),
@@ -647,11 +690,11 @@ export async function startIndexer(options: {
 		"--rpc-url",
 		options.rpcUrl,
 		"--deployment",
-		options.deploymentPath,
+		deploymentPathAbs,
 		"--id",
 		options.indexerId,
 		"--data-dir",
-		options.dataDir,
+		dataDirAbs,
 	];
 	for (const gatewayUrl of options.gatewayUrls) {
 		args.push("--gateway-url", gatewayUrl);
@@ -670,7 +713,7 @@ export async function startIndexer(options: {
 			name: options.name,
 			command: process.execPath,
 			args,
-			cwd: options.repoRoot,
+			cwd: indexerDir,
 		},
 		() =>
 			waitForHttpHealth(healthUrl, {

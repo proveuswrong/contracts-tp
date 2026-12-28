@@ -4,12 +4,15 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { cidFromJson } from "@truth-post/content";
+import {
+	resolveCheckoutDirs,
+	resolveContractsFixtures,
+} from "../stack-config.ts";
 import { writeJsonAtomic } from "./json-file.ts";
 import {
 	buildPolicyRefsFromBundle,
 	DEFAULT_NEWS_POOL_SLUG,
 	loadPoolPolicyBundle,
-	POLICY_REFS_RELATIVE_PATH,
 	POOL_SLUGS,
 	poolDirectory,
 	poolPolicyFilePath,
@@ -17,11 +20,13 @@ import {
 } from "./policy-fixtures.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
+const CONTRACTS_DIR = resolveCheckoutDirs(REPO_ROOT).contractsDir;
+const CONTRACTS_FIXTURES = resolveContractsFixtures(CONTRACTS_DIR);
 const HEX32_HEX_DIGITS = 64;
 
 describe("policy-fixtures", () => {
 	it("loads all synthetic pool policy bundles and verifies fixtures/policy-refs.json matches default news pool", async () => {
-		const bundles = await verifyPolicyFixtures(REPO_ROOT);
+		const bundles = await verifyPolicyFixtures(CONTRACTS_DIR);
 		assert.deepEqual(
 			bundles.map((bundle) => bundle.slug),
 			[...POOL_SLUGS],
@@ -51,29 +56,27 @@ describe("policy-fixtures", () => {
 		);
 
 		const onDiskRefs = JSON.parse(
-			await fs.readFile(
-				path.join(REPO_ROOT, POLICY_REFS_RELATIVE_PATH),
-				"utf8",
-			),
+			await fs.readFile(CONTRACTS_FIXTURES.policyRefs, "utf8"),
 		);
 		assert.deepEqual(onDiskRefs, buildPolicyRefsFromBundle(newsBundle));
 	});
 
 	it("rejects missing pool directory, tampered package digest, and drifted policy-refs.json", async () => {
 		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tp-fixtures-err-"));
+		const tmpContractsDir = path.join(tmpDir, "contracts");
 		try {
 			await assert.rejects(
-				() => loadPoolPolicyBundle(tmpDir, DEFAULT_NEWS_POOL_SLUG),
+				() => loadPoolPolicyBundle(tmpContractsDir, DEFAULT_NEWS_POOL_SLUG),
 				/ENOENT/,
 			);
 
 			await fs.cp(
-				poolDirectory(REPO_ROOT, DEFAULT_NEWS_POOL_SLUG),
-				poolDirectory(tmpDir, DEFAULT_NEWS_POOL_SLUG),
+				poolDirectory(CONTRACTS_DIR, DEFAULT_NEWS_POOL_SLUG),
+				poolDirectory(tmpContractsDir, DEFAULT_NEWS_POOL_SLUG),
 				{ recursive: true },
 			);
 			const pkgPath = poolPolicyFilePath(
-				tmpDir,
+				tmpContractsDir,
 				DEFAULT_NEWS_POOL_SLUG,
 				"poolPackage",
 			);
@@ -82,29 +85,26 @@ describe("policy-fixtures", () => {
 			await writeJsonAtomic(pkgPath, badPackage);
 
 			await assert.rejects(
-				() => loadPoolPolicyBundle(tmpDir, DEFAULT_NEWS_POOL_SLUG),
+				() => loadPoolPolicyBundle(tmpContractsDir, DEFAULT_NEWS_POOL_SLUG),
 				/digest mismatch/i,
 			);
 
 			for (const slug of POOL_SLUGS) {
 				await fs.cp(
-					poolDirectory(REPO_ROOT, slug),
-					poolDirectory(tmpDir, slug),
+					poolDirectory(CONTRACTS_DIR, slug),
+					poolDirectory(tmpContractsDir, slug),
 					{ recursive: true },
 				);
 			}
-			const refsPath = path.join(tmpDir, POLICY_REFS_RELATIVE_PATH);
+			const refsPath = resolveContractsFixtures(tmpContractsDir).policyRefs;
 			const driftedRefs = JSON.parse(
-				await fs.readFile(
-					path.join(REPO_ROOT, POLICY_REFS_RELATIVE_PATH),
-					"utf8",
-				),
+				await fs.readFile(CONTRACTS_FIXTURES.policyRefs, "utf8"),
 			);
 			driftedRefs.packageHash = `0x${"f".repeat(HEX32_HEX_DIGITS)}`;
 			await writeJsonAtomic(refsPath, driftedRefs);
 
 			await assert.rejects(
-				() => verifyPolicyFixtures(tmpDir),
+				() => verifyPolicyFixtures(tmpContractsDir),
 				/digest mismatch/i,
 			);
 		} finally {
