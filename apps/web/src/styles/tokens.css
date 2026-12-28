@@ -37,6 +37,7 @@
 	--rule-width: 1px;
 	--rule-heavy: 3px;
 	--focus-width: 3px;
+	--control-height-compact: 2.25rem;
 	--duration: 160ms;
 	--overlay-gutter: var(--space-4);
 	--overlay-max-width: calc(100vw - 2 * var(--overlay-gutter));

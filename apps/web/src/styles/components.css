@@ -183,7 +183,7 @@
 	border: var(--rule-width) solid var(--rule);
 	border-radius: var(--radius);
 	cursor: pointer;
-	min-height: 2.25rem;
+	min-height: var(--control-height-compact);
 }
 
 .segmented label:has(input:checked) {
