@@ -107,7 +107,13 @@ async function verify(
 	assert((await read.budget(pausedPoolId(poolIds))).pausedForInsufficientFunds);
 	const claim = async (key: State) => read.claim(BigInt(claimIds[key]));
 	for (const key of Object.keys(stories) as State[]) {
-		assert.equal((await claim(key))[0].poolId, BigInt(poolIds[poolFor(key)]));
+		const [current] = await claim(key);
+		assert.equal(current.poolId, BigInt(poolIds[poolFor(key)]));
+		const { content } = await read.revision(
+			BigInt(claimIds[key]),
+			current.currentRevision,
+		);
+		assert(content.revisionHistoryCid, key);
 	}
 	assert.equal(
 		(await claim("withdrawn"))[0].operationalState,

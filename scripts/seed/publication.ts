@@ -7,6 +7,7 @@ import {
 	DOCUMENT_SCHEMAS,
 	EvidenceItemSchema,
 	type PublishResult,
+	RevisionHistorySchema,
 	type Schema,
 	validate,
 } from "@truth-post/content";
@@ -88,6 +89,7 @@ export async function openNewsroom(repoRoot: string, urls: StackUrls) {
 			claimTemplateVersion: pool.claimTemplate.templateVersion,
 			evidencePolicyVersion: pool.evidencePolicy.policyVersion,
 		};
+		const revisionNumber = 1;
 		const manifest = await publish(ClaimManifestSchema, {
 			schema: DOCUMENT_SCHEMAS.claimManifest,
 			poolSlug: pool.slug,
@@ -110,14 +112,28 @@ export async function openNewsroom(repoRoot: string, urls: StackUrls) {
 				},
 			],
 			timeframe,
-			revision: 1,
+			revision: revisionNumber,
 			previousManifestCid: null,
 			publishedAt,
+		});
+		const history = await publish(RevisionHistorySchema, {
+			schema: DOCUMENT_SCHEMAS.revisionHistory,
+			entries: [
+				{
+					revision: revisionNumber,
+					manifestCid: manifest.cid,
+					articleBodyCid: content.articleBodyCid,
+					evidenceCids: content.initialEvidenceCids,
+					createdAt: publishedAt,
+					summary,
+					priorAdjudicationOutcome: null,
+				},
+			],
 		});
 		return {
 			...content,
 			claimManifestCid: manifest.cid,
-			revisionHistoryCid: "",
+			revisionHistoryCid: history.cid,
 		};
 	}
 	async function counterEvidence(
