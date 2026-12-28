@@ -40,6 +40,10 @@ contract AppealExitAndScoresTest is AppealTestBase {
         AdoptedScore memory score = appeals.adoptedScore(POOL, ITEM, REVISION);
         assertEq(uint8(score.origin), uint8(ScoreOrigin.JuryRuling));
         assertEq(score.numerator, ORDINARY_SCORE * ORDINARY_PLANNED_SEATS);
+        uint256 ruling = appeals.level(levelId).referencedRoundId;
+        (bool chainFinal, uint256 referenceRoundId) = appeals.committeeReference(ruling);
+        assertTrue(chainFinal);
+        assertEq(referenceRoundId, ruling);
         vm.expectRevert(abi.encodeWithSelector(IAppealChainsErrors.FundingClosed.selector, levelId));
         appeals.fund{value: 1}(levelId, 70);
         assertEq(_collectAs(address(this), full), DEFAULT_TARGET);
