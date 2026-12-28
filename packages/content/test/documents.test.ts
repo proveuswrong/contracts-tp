@@ -2,18 +2,57 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	ArticleBodySchema,
+	buildDefaultNewsPoolPackage,
 	CHALLENGE_REASON_TYPES,
 	ChallengeStatementSchema,
 	ClaimManifestSchema,
+	ClaimTemplateSchema,
 	cidFromJson,
+	DEFAULT_NEWS_CLAIM_TEMPLATE,
+	DEFAULT_NEWS_EVIDENCE_POLICY,
+	DEFAULT_NEWS_RELEVANCE_POLICY,
 	EvidenceItemSchema,
+	EvidencePolicySchema,
 	PolicyDocumentRefSchema,
+	PoolPackageSchema,
+	RelevancePolicySchema,
 	RelevanceRubricBandSchema,
 	RevisionHistorySchema,
 	validate,
 } from "../src/index.ts";
 
 describe("Policy stack and claim document schemas", () => {
+	it("validates the default Truth Post news pool policy documents and package", async () => {
+		assert.equal(
+			validate(ClaimTemplateSchema, DEFAULT_NEWS_CLAIM_TEMPLATE).ok,
+			true,
+		);
+		assert.equal(
+			validate(EvidencePolicySchema, DEFAULT_NEWS_EVIDENCE_POLICY).ok,
+			true,
+		);
+		assert.equal(
+			validate(RelevancePolicySchema, DEFAULT_NEWS_RELEVANCE_POLICY).ok,
+			true,
+		);
+
+		const bundle = await buildDefaultNewsPoolPackage();
+		const pkgResult = validate(PoolPackageSchema, bundle.poolPackage);
+		assert.equal(pkgResult.ok, true);
+		assert.equal(
+			bundle.poolPackage.claimTemplate.cid,
+			bundle.claimTemplate.cid,
+		);
+		assert.equal(
+			bundle.poolPackage.evidencePolicy.contentHash,
+			bundle.evidencePolicy.contentHash,
+		);
+		assert.equal(
+			bundle.poolPackage.relevancePolicy.version,
+			DEFAULT_NEWS_RELEVANCE_POLICY.policyVersion,
+		);
+	});
+
 	it("validates ClaimManifest, ArticleBody, EvidenceItem, RevisionHistory, and ChallengeStatement", async () => {
 		const article = {
 			schema: "truth-post/article-body/v1" as const,

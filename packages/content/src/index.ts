@@ -19,6 +19,19 @@ export {
 	verifyBytesAgainstCid,
 } from "./cid.ts";
 export {
+	type AddressedDocument,
+	buildDefaultNewsPoolPackage,
+	buildPoolPackageBundle,
+	DEFAULT_NEWS_CLAIM_TEMPLATE,
+	DEFAULT_NEWS_EVIDENCE_POLICY,
+	DEFAULT_NEWS_POOL_NAME,
+	DEFAULT_NEWS_POOL_SLUG,
+	DEFAULT_NEWS_POOL_TOPIC,
+	DEFAULT_NEWS_RELEVANCE_POLICY,
+	DEFAULT_NEWS_SOURCE_CLASSES,
+	type PoolPackageBundle,
+} from "./defaultNewsPool.ts";
+export {
 	ADJUDICATION_OUTCOMES,
 	type AdjudicationOutcome,
 	ARTICLE_BODY_FORMATS,
@@ -60,6 +73,15 @@ export {
 	RevisionHistoryEntrySchema,
 	RevisionHistorySchema,
 } from "./documents.ts";
+export {
+	type ChainRelevanceWindows,
+	type ClaimLintReport,
+	type ClaimSubmissionInput,
+	type LintFinding,
+	type LintSeverity,
+	lintClaimSubmission,
+	lintPolicyAgainstChain,
+} from "./lint.ts";
 export {
 	type Infer,
 	type OptionalSchema,

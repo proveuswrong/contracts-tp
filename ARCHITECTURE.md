@@ -83,10 +83,12 @@ Window closures, funding outcomes and chain finality are functions of recorded s
 
 `packages/content` owns deterministic RFC 8785 canonical JSON, Web Crypto SHA-256 hashing,
 IPFS CIDv1 (raw codec, sha2-256 multihash, lowercase base32) mapped 1-to-1 with on-chain `bytes32`
-content hashes, and single-source schemas and validators for the policy stack and claim documents
-(`@truth-post/content`). The root export is browser-safe and consumed by `apps/web`,
-`packages/indexer`, `packages/sdk` and `scripts`. At its boundary, every content identifier maps
-losslessly to its 32-byte SHA-256 digest and callers verify bytes against their CID before use.
+content hashes, single-source schemas and validators for the policy stack and claim documents, the
+default news pool policy bundle, and non-blocking semantic linting (`@truth-post/content`). The
+root export is browser-safe and consumed by `apps/web`, `packages/indexer`, `packages/sdk` and
+`scripts`. At its boundary, every content identifier maps losslessly to its 32-byte SHA-256 digest,
+callers verify bytes against their CID before use, and semantic lint warnings never block
+publication.
 
 ## Interface
 
