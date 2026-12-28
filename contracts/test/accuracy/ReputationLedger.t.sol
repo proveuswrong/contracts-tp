@@ -27,9 +27,11 @@ contract ReputationLedgerTest is PoolFixture {
         assertEq(ledger.reputation(poolId, AUTHOR).repWad, 2 * WAD);
         vm.warp(epoch);
         assertEq(ledger.reputation(poolId, AUTHOR).repWad, 1.8e18);
-        vm.warp(epoch * 3);
+        uint256 debunkedAt = epoch * 3;
+        vm.warp(debunkedAt);
         ledger.recordOutcome(poolId, AUTHOR, 2, AdjudicationOutcome.Debunked, AdjudicationSource.DDR);
         assertEq(ledger.reputation(poolId, AUTHOR).repWad, 1.0935e18);
+        assertEq(ledger.reputation(poolId, AUTHOR).lastUpdatedAt, debunkedAt);
         ledger.recordOutcome(poolId, AUTHOR, 3, AdjudicationOutcome.ChallengeFailed, AdjudicationSource.DDR);
         assertEq(ledger.reputation(poolId, AUTHOR).repWad, 3.0935e18);
         vm.warp(epoch * 1_000_000);

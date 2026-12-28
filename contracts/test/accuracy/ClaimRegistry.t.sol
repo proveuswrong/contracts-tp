@@ -5,10 +5,12 @@ import {AccuracyFixture} from "./AccuracyFixture.sol";
 import {
     IClaimRegistry,
     OperationalState,
+    Revision,
     RevisionInput,
     ConfidenceAccrualState
 } from "../../src/truthpost/ClaimRegistryApi.sol";
-import {IAccuracyCredits} from "../../src/core/challenge/ChallengeManagerApi.sol";
+import {PoolConfig} from "../../src/truthpost/PoolRegistryApi.sol";
+import {IAccuracyCredits, ReasonType} from "../../src/core/challenge/ChallengeManagerApi.sol";
 
 contract ClaimRegistryTest is AccuracyFixture {
     function testStructuralChecksAndOneWeiBoundary() public {
@@ -178,5 +180,114 @@ contract ClaimRegistryTest is AccuracyFixture {
         assertEq(CHALLENGER.balance, BOND);
         vm.expectRevert(IAccuracyCredits.NothingToWithdraw.selector);
         manager.withdrawCredit(payable(CHALLENGER));
+    }
+
+    function testTargetIdentifiesPoolClaimContentAndPolicyVersions() public {
+        PoolConfig memory p = config(address(court));
+        RevisionInput memory r = content();
+        bytes32 base = _targetInFreshPool(p, r);
+        assertEq(_targetInFreshPool(p, r), base);
+        r.claimManifestCid = "other manifest";
+        assertNotEq(_targetInFreshPool(p, r), base);
+        r = content();
+        r.articleBodyCid = "other body";
+        assertNotEq(_targetInFreshPool(p, r), base);
+        r = content();
+        r.initialEvidenceCids[0] = "other source";
+        assertNotEq(_targetInFreshPool(p, r), base);
+        r = content();
+        ++p.relevancePolicy.version;
+        assertNotEq(_targetInFreshPool(p, r), base);
+        p = config(address(court));
+        r.claimTemplateVersion = ++p.claimTemplate.version;
+        assertNotEq(_targetInFreshPool(p, r), base);
+        p = config(address(court));
+        r = content();
+        r.evidencePolicyVersion = ++p.evidencePolicy.version;
+        assertNotEq(_targetInFreshPool(p, r), base);
+        p = config(address(court));
+        r = content();
+        uint256 beforeAnotherPool = vm.snapshotState();
+        pools.createPool(p);
+        assertNotEq(_targetInFreshPool(p, r), base);
+        vm.revertToState(beforeAnotherPool);
+        publish();
+        assertNotEq(_targetInFreshPool(p, r), base);
+    }
+
+    function _targetInFreshPool(PoolConfig memory p, RevisionInput memory r) private returns (bytes32 target) {
+        uint256 snapshot = vm.snapshotState();
+        uint256 id = claims.createClaim{value: BOND}(pools.createPool(p), r);
+        target = claims.revision(id, 1).targetId;
+        vm.revertToState(snapshot);
+    }
+
+    function testRevisionsKeepTheirContentTimesAndTargetAcrossAmendmentAndEvidence() public {
+        uint256 publishedAt = 1000;
+        uint256 publishedAtBlock = 100;
+        vm.warp(publishedAt);
+        vm.roll(publishedAtBlock);
+        uint256 id = publish();
+        Revision memory first = claims.revision(id, 1);
+        assertEq(first.publishedAt, publishedAt);
+        assertEq(first.publishedAtBlock, publishedAtBlock);
+        uint256 amendedAtBlock = 2 * publishedAtBlock;
+        vm.warp(2 * publishedAt);
+        vm.roll(amendedAtBlock);
+        manager.submitPreChallengeEvidence(id, evidenceRef());
+        assertEq(readClaim(id).currentRevision, 1);
+        assertEq(readClaim(id).updatedAtBlock, amendedAtBlock);
+        assertEq(abi.encode(claims.revision(id, 1)), abi.encode(first));
+        claims.initiateAmendment(id);
+        RevisionInput memory amended = content();
+        amended.claimManifestCid = "amended";
+        claims.finalizeAmendment(id, amended);
+        assertEq(abi.encode(claims.revision(id, 1)), abi.encode(first));
+        assertEq(claims.revision(id, 2).publishedAtBlock, amendedAtBlock);
+        assertEq(readClaim(id).createdAtBlock, publishedAtBlock);
+    }
+
+    function testOnlyTheAuthorStartsABondChangeAndOnlyWhileLive() public {
+        uint256 id = publish();
+        vm.prank(CHALLENGER);
+        vm.expectRevert(IClaimRegistry.NotAuthor.selector);
+        claims.initiateBondAdjustment(id, BOND - 1);
+        uint256 withdrawn = publish();
+        claims.initiateWithdrawal(withdrawn);
+        _bondIsFrozen(withdrawn);
+        vm.warp(readClaim(withdrawn).withdrawalAvailableAt);
+        claims.completeWithdrawal(withdrawn);
+        _bondIsFrozen(withdrawn);
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
+        _bondIsFrozen(id);
+        ruleOn(challengeId, DEBUNKED);
+        _bondIsFrozen(id);
+    }
+
+    function _bondIsFrozen(uint256 id) private {
+        vm.expectRevert(IClaimRegistry.WrongState.selector);
+        claims.initiateBondAdjustment(id, BOND - 1);
+        vm.expectRevert(IClaimRegistry.WrongState.selector);
+        claims.applyBondAdjustment(id);
+    }
+
+    function testABondedClaimNeverExpiresAndStaysChallengeable() public {
+        uint256 blocks = 1e9;
+        uint256 farFuture = vm.getBlockTimestamp() + 1000 * 365 days;
+        uint256 id = publish();
+        vm.roll(vm.getBlockNumber() + blocks);
+        vm.warp(farFuture);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
+        assertEq(integral(id), BOND * blocks);
+        file(id, CHALLENGER, ReasonType.Debunking);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Challenged));
+    }
+
+    function testEarnedReputationNeverReplacesTheBond() public {
+        ruleOn(file(publish(), CHALLENGER, ReasonType.Debunking), FAILED);
+        assertGt(ledger.reputation(poolId, address(this)).repWad, 0);
+        RevisionInput memory r = content();
+        vm.expectRevert(IClaimRegistry.InvalidAdjustment.selector);
+        claims.createClaim(poolId, r);
     }
 }

@@ -110,4 +110,19 @@ contract PoolRegistryTest is PoolFixture {
         vm.expectRevert(IPoolRegistry.InvalidPoolConfig.selector);
         pools.createPool(p);
     }
+
+    function testRejectZeroCoherenceDispersionAndAppealDurations() public {
+        PoolConfig memory p = config(address(this));
+        p.relevance.epsilonSigmaWad = 0;
+        _invalid(p);
+        p = config(address(this));
+        p.relevance.coherenceKWad = 0;
+        _invalid(p);
+        p = config(address(this));
+        p.relevance.appealAdmissionSeconds = 0;
+        _invalid(p);
+        p = config(address(this));
+        p.relevance.appealFundingSeconds = 0;
+        _invalid(p);
+    }
 }
