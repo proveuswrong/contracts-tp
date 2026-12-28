@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {IItemLifecycleListener} from "../interfaces/ICurationSubject.sol";
+import {IAppealChains} from "../appeals/IAppealChains.sol";
 
 /// @notice Where an item stands in its pool's ordinary-round schedule. `Dormant` items are not currently
 /// eligible and keep their due time until woken; `AwaitingHold` items wait for their appeal hold to clear.
@@ -25,6 +26,7 @@ interface IOrdinaryRoundScheduler is IItemLifecycleListener {
     function wake(uint256 poolId, uint256 itemId) external returns (bool queued);
     function onOrdinaryRoundCompleted(uint256 poolId, uint256 itemId, uint256 roundId, bool issued) external;
 
+    function appeals() external view returns (IAppealChains);
     function nextRelevanceRoundAt(uint256 poolId, uint256 itemId)
         external
         view

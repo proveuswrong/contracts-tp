@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.30;
+
+import {RelevanceParams} from "../PoolTypes.sol";
+
+/// @notice Fixed rules shared by the round engine, the scheduler and the appeal module.
+library RelevanceRules {
+    uint256 internal constant QUORUM_NUMERATOR = 4;
+    uint256 internal constant QUORUM_DENOMINATOR = 5;
+    uint256 internal constant DRAFT_VISIT_MULTIPLE = 3;
+    /// @notice Representation bounds keeping all coherence arithmetic exact.
+    uint256 internal constant MAX_POOL_STAKE = type(uint96).max;
+    uint256 internal constant MAX_ROUND_SEATS = type(uint32).max;
+
+    /// @notice FP Relevance layer step 6: `W_draw > 0` and `5 W >= 4 W_draw`, in seats since every seat weighs `L`.
+    function meetsQuorum(uint256 validSeats, uint256 drawnSeats) internal pure returns (bool) {
+        return drawnSeats > 0 && QUORUM_DENOMINATOR * validSeats >= QUORUM_NUMERATOR * drawnSeats;
+    }
+
+    function ordinaryReservationWei(RelevanceParams memory params) internal pure returns (uint256) {
+        return uint256(params.roundTargetSize) * params.ethFeePerSeatWei;
+    }
+
+    /// @notice Next ordinary eligibility after a hold ends; provisionally also the retry after a failure, a rule
+    /// the specification leaves open (docs/open-questions.md, O-3).
+    function oneCadenceAfter(uint64 anchor, uint64 cadenceSeconds) internal pure returns (uint64) {
+        return anchor + cadenceSeconds;
+    }
+}
