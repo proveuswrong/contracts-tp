@@ -13,11 +13,11 @@ document under `docs/architecture`.
 |---|---|---|---|
 | Contracts | `contracts/src` | Canonical accounting and state for pools, claims, challenges, curator stake, relevance rounds, appeals, budgets and reputation | [contracts](docs/architecture/contracts.md) |
 | Content | `packages/content` | Canonical JSON, content identifiers, the policy and manifest schemas, linting, local gateways | [shared library](docs/architecture/shared-library.md) |
-| Client library | `packages/sdk` | Contract bindings, chain reads, transaction preparation, and the single definition of feed eligibility and ranking | [shared library](docs/architecture/shared-library.md) |
-| Indexer | `packages/indexer` | A replaceable read model rebuilt from chain events, served over HTTP | [indexer](docs/architecture/indexer.md) |
+| Client library | `packages/sdk` | Contract bindings, chain reads, transaction preparation, the projection of chain events into the read model, and the single definition of feed eligibility and ranking | [shared library](docs/architecture/shared-library.md) |
+| Indexer | `packages/indexer` | A replaceable process that follows the chain, stores the projected read model and serves it over HTTP | [indexer](docs/architecture/indexer.md) |
 | Interface | `apps/web` | The reader, author, challenger and curator product; readable without a wallet | [interface](docs/architecture/interface.md) |
 | Local stack | `scripts`, `fixtures` | Orchestration of the chain, deployment, gateways, indexers and interface; the one definition of local ports and paths; synthetic fixtures and the seeded scenario | [stack](docs/architecture/stack.md) |
-| Browser tests | `e2e` | End-to-end journeys against the local stack | [stack](docs/architecture/stack.md) |
+| End-to-end tests | `e2e` | Browser journeys and the comparison of indexer answers with direct chain reads, against the local stack | [stack](docs/architecture/stack.md) |
 
 ## What talks to what
 
@@ -61,8 +61,8 @@ Guarantees:
 `packages/content` maps each document to an identifier that corresponds one to one with the hash
 stored on chain. Every fetched document is verified against its identifier before use, from any
 gateway. `packages/sdk` holds the deployment-keyed read model, exact-fraction arithmetic, the
-versioned indexer API contract, direct chain reads, transaction preparation, and failover across
-read sources that labels which source answered and whether it was stale.
+versioned indexer API contract, the event projection, direct chain reads, transaction preparation,
+and failover across read sources that labels which source answered and whether it was stale.
 
 Feed eligibility and ranking are computed by one function in the client library. Every source
 that builds a feed calls it, so sources given the same chain state return the same feed; a stale
@@ -71,8 +71,8 @@ when no indexer is healthy; feed listings are indexer-only.
 
 ## Indexer
 
-`packages/indexer` projects chain events into a read model and serves it over the API contract
-defined in the client library. It holds no authority: any instance can be replaced or rebuilt, and
+`packages/indexer` follows the chain, applies the client library's event projection, and serves
+the result over the API contract defined in the client library. It runs as its own process. It holds no authority: any instance can be replaced or rebuilt, and
 the interface treats a stale or failing one as a degraded source.
 
 ## Interface
