@@ -1,9 +1,7 @@
 import {
-	type AppealContribution,
 	type AppealLevel,
 	type AppealPosition,
 	fundingResult,
-	prepareCollectContribution,
 	prepareCommitAppealJury,
 	prepareFund,
 	prepareRecordOutcome,
@@ -11,11 +9,12 @@ import {
 } from "@truth-post/sdk";
 import { formatUnits } from "viem";
 import type { SlotProps } from "../shell/index.ts";
-import { DefinitionList, EthAmount, Hash, Notice, Time } from "../ui/index.ts";
+import { DefinitionList, EthAmount, Notice, Time } from "../ui/index.ts";
 import { contribution, ether, proposal, proposalDigits } from "./amounts.ts";
 import { Input } from "./Fields.tsx";
 import { fieldNames, positive, value } from "./input.ts";
-import { Action, useActions, useContract } from "./Transaction.tsx";
+import { Payment } from "./Payments.tsx";
+import { Action, useActions } from "./Transaction.tsx";
 import { appealStep } from "./windows.ts";
 
 const formNames = fieldNames("score", "amount");
@@ -266,53 +265,6 @@ export function AppealActions({ chain, level }: SlotProps["appeal.actions"]) {
 	);
 }
 
-function Collection({
-	contribution: item,
-}: {
-	contribution: AppealContribution;
-}) {
-	const { backer, contributionId } = item;
-	const state = useContract(String(contributionId), async (reads) => {
-		const [claim, receiver] = await Promise.all([
-			reads.contributionEntitlement(contributionId),
-			reads.appealReceivingAddress(backer),
-		]);
-		return { claim, receiver };
-	});
-	if (state?.error)
-		return (
-			<p role="alert">
-				Could not verify contribution #{String(contributionId)}. {state.error}
-			</p>
-		);
-	if (!state?.data) return null;
-	const { claim, receiver } = state.data;
-	if (claim.collected || claim.kind === "Locked") return null;
-	const refund = claim.kind === "Refund";
-	return (
-		<Action
-			label={refund ? "Claim refund" : "Claim payout"}
-			build={({ deployment }) => ({
-				call: prepareCollectContribution({ deployment, contributionId }),
-				review: (
-					<p>
-						Anyone may send <EthAmount wei={claim.amountWei} /> for contribution
-						#{String(contributionId)} to the backer’s standing receiver,
-						currently <Hash full value={receiver} />. The caller cannot redirect
-						it.
-					</p>
-				),
-				result: "Contribution settled to the backer’s receiving address.",
-			})}
-		>
-			<p>
-				#{String(contributionId)} · <EthAmount wei={claim.amountWei} /> for{" "}
-				<Hash value={backer} />
-			</p>
-		</Action>
-	);
-}
-
 export function PositionActions({
 	position,
 	level,
@@ -329,7 +281,10 @@ export function PositionActions({
 			{position.contributions
 				.filter((item) => !item.claimed)
 				.map((item) => (
-					<Collection key={String(item.contributionId)} contribution={item} />
+					<Payment
+						key={String(item.contributionId)}
+						member={{ contributionId: item.contributionId }}
+					/>
 				))}
 		</div>
 	);

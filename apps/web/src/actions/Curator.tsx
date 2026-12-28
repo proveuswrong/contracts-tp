@@ -1,9 +1,7 @@
 import {
-	feeCollectionResult,
 	type Pool,
 	prepareApprove,
 	prepareClaimRewards,
-	prepareCollectFees,
 	prepareDeposit,
 	prepareExit,
 	prepareMint,
@@ -18,7 +16,6 @@ import { Link, useRead, useShell } from "../shell/index.ts";
 import {
 	Button,
 	DefinitionList,
-	EthAmount,
 	Hash,
 	Notice,
 	Section,
@@ -29,6 +26,7 @@ import { AccuracyCredit } from "./Accuracy.tsx";
 import { integer } from "./amounts.ts";
 import { Input, PoolPicker } from "./Fields.tsx";
 import { address, fieldNames, positive, problem, value } from "./input.ts";
+import { Payment, PaymentLookup } from "./Payments.tsx";
 import { Action, useContract } from "./Transaction.tsx";
 
 const formNames = fieldNames("receiver");
@@ -55,7 +53,7 @@ export function CuratePage({ query }: { query: URLSearchParams }) {
 							standing addresses across pools. Each defaults to your own wallet.
 							Changing one does not change the other.
 						</p>
-						<FeeCollection owner={account} />
+						<Payment member={{ owner: account }} />
 						<Receiver owner={account} kind="fee" />
 						<Receiver owner={account} kind="appeal" />
 						<AccuracyCredit />
@@ -66,6 +64,7 @@ export function CuratePage({ query }: { query: URLSearchParams }) {
 					Connect wallet to see assignments and manage stake
 				</Button>
 			)}
+			<PaymentLookup />
 		</div>
 	);
 }
@@ -361,61 +360,6 @@ function PastAssignment({
 				Round #{String(roundId)} · {state.data.status} · View settlement
 			</Link>
 		</p>
-	);
-}
-
-export function FeeCollection({ owner }: { owner: Address }) {
-	const state = useContract(owner, async (reads) => {
-		const [amount, receiver] = await Promise.all([
-			reads.feeEntitlement(owner),
-			reads.feeReceivingAddress(owner),
-		]);
-		return { amount, receiver };
-	});
-	if (state?.error) return <p role="alert">{state.error}</p>;
-	if (!state?.data) return null;
-	const { amount, receiver } = state.data;
-	return (
-		<Action
-			label="Collect fee"
-			disabled={!amount}
-			build={({ deployment }) => ({
-				call: prepareCollectFees({ deployment, owners: [owner] }),
-				review: (
-					<p>
-						Send all outstanding jury fees across pools for{" "}
-						<Hash value={owner} full />, currently <EthAmount wei={amount} />,
-						to the standing receiver <Hash value={receiver} full />. Anyone can
-						trigger collection; the caller cannot redirect it.
-					</p>
-				),
-				result: (receipt) => {
-					const event = feeCollectionResult(deployment, receipt, owner);
-					if (!event)
-						return (
-							<p>
-								The ledger recorded no payment for this owner. Check whether the
-								balance was already collected.
-							</p>
-						);
-					return event.eventName === "CollectionRejected" ? (
-						<p role="alert">
-							The receiver rejected <EthAmount wei={event.args.amount} />. The
-							fee remains available. Update the receiver before retrying.
-						</p>
-					) : (
-						<p>
-							Sent <EthAmount wei={event.args.amount} /> to{" "}
-							<Hash value={event.args.receiver} full />.
-						</p>
-					);
-				},
-			})}
-		>
-			<p>
-				Outstanding service fees: <EthAmount wei={amount} />
-			</p>
-		</Action>
 	);
 }
 

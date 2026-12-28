@@ -22,6 +22,7 @@ import {
 	BaseError,
 	createPublicClient,
 	http,
+	type PublicClient,
 	type Hash as TransactionHash,
 	type TransactionReceipt,
 } from "viem";
@@ -66,6 +67,7 @@ type Build = (input: {
 }) => Plan | Promise<Plan>;
 type Actions = {
 	reads: Reads | undefined;
+	publicClient: PublicClient | undefined;
 	now: bigint | undefined;
 	open: (review: Review) => void;
 	busy: boolean;
@@ -83,16 +85,17 @@ type Snapshot<T> = { identity: string; refreshed: Shell["refreshed"] } & (
 );
 export function useContract<T>(
 	identity: string | undefined,
-	operation: (reads: Reads) => Promise<T>,
+	operation: (reads: Reads, client: PublicClient) => Promise<T>,
 ) {
-	const { reads, now } = useActions();
+	const { reads, now, publicClient } = useActions();
 	const { refreshed } = useShell();
 	const [snapshot, setSnapshot] = useState<Snapshot<T>>();
 	const load = useEffectEvent(operation);
 	useEffect(() => {
-		if (!reads || identity === undefined || now === undefined) return;
+		if (!reads || !publicClient || identity === undefined || now === undefined)
+			return;
 		let current = true;
-		refreshed(() => load(reads)).then(
+		refreshed(() => load(reads, publicClient)).then(
 			(data) => {
 				if (current) setSnapshot({ identity, refreshed, data });
 			},
@@ -104,7 +107,7 @@ export function useContract<T>(
 		return () => {
 			current = false;
 		};
-	}, [reads, identity, refreshed, now]);
+	}, [reads, publicClient, identity, refreshed, now]);
 	return snapshot?.refreshed === refreshed && snapshot.identity === identity
 		? snapshot
 		: undefined;
@@ -264,6 +267,7 @@ function Transactions({ children }: { children: ReactNode }) {
 	}
 	const context: Actions = {
 		reads,
+		publicClient,
 		now: clock?.refreshed === refreshed ? clock.time : undefined,
 		busy: !!review,
 		open: (next) => {

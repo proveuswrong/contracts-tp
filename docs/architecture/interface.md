@@ -45,6 +45,10 @@ contract quotes, typed call preparation and receipt decoding. Decoders accept ev
 the configured emitter: a mined transaction can still report a rejected payment. For direct
 ledger collections the library matches ordered call arguments to receipt events, preserving
 repeated entries and distinguishing silent skips from rejections and whole-call reversions.
+The Curate page checks direct collection hashes without an indexer or wallet. It pairs each
+historical result with the current balance and receiving address from the chain reader.
+Anyone can retry an outstanding payment individually but cannot redirect it. A fee retry
+collects the owner's current balance, which may include later earnings.
 Mock arbitrator
 calls and test-token minting require a development profile, the local chain identifier and
 the corresponding adapter. Ordinary token approval does not require a faucet.

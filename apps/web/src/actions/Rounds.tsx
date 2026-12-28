@@ -17,8 +17,8 @@ import { claimPath, roundPath } from "../routes.ts";
 import { Link, type SlotProps } from "../shell/index.ts";
 import { EthAmount, Hash, Section, Time } from "../ui/index.ts";
 import { useWallet } from "../wallet/Wallet.tsx";
-import { FeeCollection } from "./Curator.tsx";
 import { LeakReport } from "./Leaks.tsx";
+import { Payment } from "./Payments.tsx";
 import { Action, useActions, useContract } from "./Transaction.tsx";
 import { Voting } from "./Voting.tsx";
 import { roundStep } from "./windows.ts";
@@ -311,7 +311,7 @@ function Settlement({ round }: { round: RelevanceRound }) {
 					))}
 				</details>
 			)}
-			{account && <FeeCollection owner={account} />}
+			{account && <Payment member={{ owner: account }} />}
 		</div>
 	);
 }
