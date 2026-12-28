@@ -71,7 +71,7 @@ struct LevelRecord {
     uint256 feeCeilingWei;
     uint256 positionTargetWei;
     uint256 firstFullyFundedPositionId;
-    bool juryCommitted;
+    uint64 juryCommittedAt;
     uint256 juryId;
     uint256 poolReservedWei;
     uint256 potReservedWei;
@@ -211,6 +211,7 @@ interface IAppealChainsErrors {
     error OnlyRelevanceEngine();
     error OnlyOrdinaryRoundScheduler();
     error UnknownLevel(uint256 levelId);
+    error UnknownChain(uint256 chainId);
     error UnknownContribution(uint256 contributionId);
     error ProposalOffGrid(uint256 proposalHundredths);
     error AdmissionClosed(uint256 levelId);
@@ -281,6 +282,11 @@ interface IAppealChains is IAppealChainsEvents, IAppealChainsErrors {
         view
         returns (bool isFinal, uint64 finalAt, uint256 terminalNumerator, uint256 terminalDenominator);
 
+    /// @notice `held` is true at time `t` only while the item's latest chain is not final, so a
+    /// deadline-only ending shows here with no transaction. Once it is final, `eligibleAt` is the
+    /// clearing instant plus one cadence. While held, it is the latest admission closure plus one
+    /// cadence, which can already be past. That is a lower bound for every ending except a terminal
+    /// exit, after which the item has no ordinary rounds.
     function ordinaryRoundHold(uint256 poolId, uint256 itemId) external view returns (bool held, uint64 eligibleAt);
 
     function committeeReference(uint256 roundId) external view returns (bool chainFinal, uint256 referenceRoundId);

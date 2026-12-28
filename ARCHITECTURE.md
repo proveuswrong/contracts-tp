@@ -78,6 +78,10 @@ appeal juries through `IAppealJuryProvider`. It is the single source of each rev
 and its origin, of the ordinary-round hold, and of each committee's coherence reference. It holds
 backer ETH, separate from the pool budget, and pays it to each backer's current receiving address.
 Window closures, funding outcomes and chain finality are functions of recorded state and time.
+`AppealChains.sol` implements it immutably and without an owner. `AppealMath.sol` computes the
+inverse-distance payouts exactly in big integers; terms beyond the O-15 bounds make a ruling
+unappealable. Payouts are claimed per contribution, so no call has to visit all of a position's backers. The
+representation choices are in `docs/decisions/appeals.md`.
 
 ## Content
 
