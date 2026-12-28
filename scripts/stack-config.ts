@@ -63,7 +63,7 @@ export const DEV_PATHS = {
 	deployment: `${DEV_ROOT}/deployment.json`,
 	runtimeConfig: `${DEV_ROOT}/runtime-config.json`,
 	seed: `${DEV_ROOT}/seed.json`,
-	state: `${DEV_ROOT}/stack-state.json`,
+	stateDir: `${DEV_ROOT}/stack-state`,
 	logsDir: `${DEV_ROOT}/logs`,
 	gatewaysDir: DEV_GATEWAYS_DIR,
 	gatewayPrimaryStore: `${DEV_GATEWAYS_DIR}/primary`,
@@ -73,6 +73,16 @@ export const DEV_PATHS = {
 	indexerSecondaryStore: `${DEV_INDEXERS_DIR}/secondary`,
 } as const;
 
+export const DEV_RESET_TARGETS = [
+	DEV_PATHS.deployment,
+	DEV_PATHS.runtimeConfig,
+	DEV_PATHS.seed,
+	DEV_PATHS.stateDir,
+	DEV_PATHS.logsDir,
+	DEV_PATHS.gatewaysDir,
+	DEV_PATHS.indexersDir,
+] as const;
+
 const FIXTURES_ROOT = "fixtures" as const;
 
 export const FIXTURE_PATHS = {
@@ -80,20 +90,6 @@ export const FIXTURE_PATHS = {
 	policyRefs: `${FIXTURES_ROOT}/policy-refs.json`,
 	poolsDir: `${FIXTURES_ROOT}/pools`,
 	claimsDir: `${FIXTURES_ROOT}/claims`,
-} as const;
-
-export const DEV_TIMING_WINDOWS = {
-	commitWindowSeconds: 3600,
-	revealWindowSeconds: 3600,
-	proofWindowSeconds: 3600,
-	randomnessDeadlineSeconds: 3600,
-	appealAdmissionSeconds: 3600,
-	appealFundingSeconds: 3600,
-	cadenceSeconds: 86400,
-	withdrawalCooldownSeconds: 86400,
-	protocolGracePeriodSeconds: 86400,
-	cancellationWindowSeconds: 86400,
-	ddrTimeoutSeconds: 604800,
 } as const;
 
 function parseStrictInteger(raw: string, label: string): number {

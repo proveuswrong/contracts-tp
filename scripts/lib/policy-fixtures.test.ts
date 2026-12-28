@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { cidFromJson } from "@truth-post/content";
-import { DEV_TIMING_WINDOWS } from "../stack-config.ts";
 import { writeJsonAtomic } from "./json-file.ts";
 import {
 	buildPolicyRefsFromBundle,
@@ -32,13 +31,13 @@ describe("policy-fixtures", () => {
 			(bundle) => bundle.slug === DEFAULT_NEWS_POOL_SLUG,
 		);
 		assert.ok(newsBundle !== undefined);
-		assert.equal(
-			newsBundle.relevancePolicy.commitWindowSeconds,
-			DEV_TIMING_WINDOWS.commitWindowSeconds,
+		assert.ok(
+			Number.isInteger(newsBundle.relevancePolicy.commitWindowSeconds) &&
+				newsBundle.relevancePolicy.commitWindowSeconds > 0,
 		);
-		assert.equal(
-			newsBundle.relevancePolicy.revealWindowSeconds,
-			DEV_TIMING_WINDOWS.revealWindowSeconds,
+		assert.ok(
+			Number.isInteger(newsBundle.relevancePolicy.revealWindowSeconds) &&
+				newsBundle.relevancePolicy.revealWindowSeconds > 0,
 		);
 
 		const claimTemplateDigest = await cidFromJson(newsBundle.claimTemplate);

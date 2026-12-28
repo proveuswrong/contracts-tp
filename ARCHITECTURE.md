@@ -194,17 +194,18 @@ stale).
 ## Local stack
 
 `scripts/stack-config.ts` (exported as `@truth-post/stack/config`) is the single definition of
-local loopback service ports, `.dev/` runtime paths and development timing defaults, and re-exports
-deterministic Anvil test accounts derived in `scripts/synthetic-accounts.ts`. Only `scripts` and
-`e2e` import this module; gateways and indexers receive endpoints via CLI flags, and `apps/web`
-reads the generated runtime configuration file so the interface remains independent of the stack.
-`scripts/lib/` owns child-process supervision (in-memory ownership of detached process groups with
-per-process records in a caller-supplied state directory; duplicate starts are rejected within one
-supervisor instance, and live records from prior runs block startup without being signalled; process
-groups are stopped with `SIGTERM`, escalating to `SIGKILL` if they outlive the grace period, on `stop`, `stopAll`, unexpected child exit, and `SIGINT`/`SIGTERM`/`SIGHUP` or
+local loopback service ports and `.dev/` runtime paths (including the explicit reset allowlist), and
+re-exports deterministic Anvil test accounts derived in `scripts/synthetic-accounts.ts`. Only
+`scripts` and `e2e` import this module; gateways and indexers receive endpoints via CLI flags, and
+`apps/web` reads the generated runtime configuration file so the interface remains independent of
+the stack. `scripts/lib/` owns child-process supervision (in-memory ownership of detached process
+groups with per-process records in a caller-supplied state directory; duplicate starts are rejected
+within one supervisor instance, and live records from prior runs block startup without being
+signalled; process groups are stopped with `SIGTERM`, escalating to `SIGKILL` if they outlive the
+grace period, on `stop`, `stopAll`, unexpected child exit, and `SIGINT`/`SIGTERM`/`SIGHUP` or
 synchronous `exit` (`SIGKILL`) once `installSignalHandlers` is registered), port readiness probes,
-Anvil JSON-RPC time travel, validated atomic runtime-config generation for the file read by
-`apps/web`, and pool policy-fixture hashing.
+Anvil JSON-RPC time travel, atomic runtime-config generation validated through `@truth-post/sdk`'s
+`parseDeploymentConfig`, and pool policy-fixture hashing.
 `fixtures/pools/` holds the synthetic pool policy documents (`truth-post-news`,
 `civic-infrastructure`, `legacy-wire`); `scripts/lib/policy-fixtures.ts` derives each pool's
 `pool-package.json` and `fixtures/policy-refs.json` (consumed by Foundry deployment) from those

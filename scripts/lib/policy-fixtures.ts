@@ -1,7 +1,6 @@
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { type Cid, cidFromJson, type Hex32 } from "@truth-post/content";
-import { DEV_TIMING_WINDOWS } from "../stack-config.ts";
 import { writeJsonAtomic } from "./json-file.ts";
 
 export const POOL_METADATA = {
@@ -136,11 +135,13 @@ function assertRelevancePolicyConsistent(
 	policy: RelevancePolicyDoc,
 ): void {
 	if (
-		policy.commitWindowSeconds !== DEV_TIMING_WINDOWS.commitWindowSeconds ||
-		policy.revealWindowSeconds !== DEV_TIMING_WINDOWS.revealWindowSeconds
+		!Number.isInteger(policy.commitWindowSeconds) ||
+		policy.commitWindowSeconds <= 0 ||
+		!Number.isInteger(policy.revealWindowSeconds) ||
+		policy.revealWindowSeconds <= 0
 	) {
 		throw new Error(
-			`Relevance policy timing mismatch for ${slug}: expected commit=${DEV_TIMING_WINDOWS.commitWindowSeconds}s reveal=${DEV_TIMING_WINDOWS.revealWindowSeconds}s`,
+			`Relevance policy windows for ${slug} must be positive integers, got commit=${policy.commitWindowSeconds}s reveal=${policy.revealWindowSeconds}s`,
 		);
 	}
 	for (const band of policy.scoringRubric) {

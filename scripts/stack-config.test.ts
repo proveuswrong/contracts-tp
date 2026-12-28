@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import { describe, it } from "node:test";
 import {
 	DEV_PATHS,
+	DEV_RESET_TARGETS,
 	getSyntheticAccount,
 	resolveStackPorts,
 	resolveStackUrls,
@@ -68,6 +70,15 @@ describe("stack-config", () => {
 		assert.ok(devPaths.length > 0);
 		for (const p of devPaths) {
 			assert.ok(p === ".dev" || p.startsWith(".dev/"), `unexpected path: ${p}`);
+		}
+		assert.ok(DEV_RESET_TARGETS.length > 0);
+		for (const target of DEV_RESET_TARGETS) {
+			const normalized = path.posix.normalize(target);
+			assert.equal(normalized, target);
+			assert.ok(
+				normalized.startsWith(".dev/") && normalized.length > ".dev/".length,
+				`reset target must stay strictly inside .dev/: ${target}`,
+			);
 		}
 		const addresses = SYNTHETIC_ACCOUNTS.map((a) => a.address.toLowerCase());
 		assert.equal(new Set(addresses).size, SYNTHETIC_ACCOUNTS.length);
