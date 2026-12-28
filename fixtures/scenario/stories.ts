@@ -1,4 +1,13 @@
+import { roundStories } from "./rounds.ts";
+
+export const tideClockCorrection = {
+	headline: "Tide clock on the Lantern Shoals quay ran seven minutes fast",
+	summary:
+		"An independent reading against the lighthouse signal puts the drift at seven minutes. The earlier figure counted the signal's own four-minute delay.",
+};
+
 export const stories = {
+	...roundStories,
 	withdrawn: [
 		"authorAlice",
 		"Glassfin ferry timetable lists two moonrise runs",
@@ -8,11 +17,6 @@ export const stories = {
 		"authorBob",
 		"Thirteen cloud bells sounded at the paper harbour",
 		"The watch log counts thirteen strokes across the floating piers. The final three marks appear on a loose page.",
-	],
-	challengeFailed: [
-		"authorAlice",
-		"Lumen lock opened for six folded boats",
-		"The register marks six arrivals with a blue square. A second page accounts for two boats missing from the first tally.",
 	],
 	debunked: [
 		"authorBob",

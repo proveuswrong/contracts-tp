@@ -3,6 +3,7 @@ import path from "node:path";
 import * as sdk from "@truth-post/sdk";
 import {
 	adjudicationOutcomeCode,
+	adjudicationOutcomeNames,
 	adjudicationSourceCode,
 	challengeStatusCode,
 	operationalStateCode,
@@ -23,6 +24,7 @@ import {
 	objections,
 	reasonFor,
 	stories,
+	tideClockCorrection,
 } from "../../fixtures/scenario/stories.ts";
 import { readJsonFileIfExists, writeJsonAtomic } from "../lib/json-file.ts";
 import {
@@ -43,6 +45,14 @@ import {
 	SYNTHETIC_ACCOUNTS,
 } from "../stack-config.ts";
 import { openNewsroom } from "./publication.ts";
+import {
+	type AssessmentIds,
+	contributionKeys,
+	levelKeys,
+	roundKeys,
+	seedRounds,
+	verifyRounds,
+} from "./rounds.ts";
 
 type Setup = {
 	repoRoot: string;
@@ -62,11 +72,7 @@ const poolFor = (key: State) =>
 	key === "budgetPaused" ? civic : DEFAULT_NEWS_POOL_SLUG;
 const pausedPoolId = (poolIds: Record<PoolSlug, string>) =>
 	BigInt(poolIds[poolFor("budgetPaused")]);
-const emptyAssessments: Record<
-	"roundIds" | "levelIds",
-	Record<string, never>
-> = { roundIds: {}, levelIds: {} };
-export type SeedManifest = typeof emptyAssessments & {
+export type SeedManifest = AssessmentIds & {
 	deploymentId: string;
 	poolIds: Record<PoolSlug, string>;
 	claimIds: Record<State, string>;
@@ -80,14 +86,14 @@ function verifyIds(ids: Record<string, string>, keys: readonly string[]) {
 	for (const value of values) assert.match(value, /^[1-9]\d*$/);
 }
 
-async function verify(
-	read: Reads,
-	{ poolIds, claimIds, challengeIds, roundIds, levelIds }: SeedManifest,
-) {
-	assert.deepEqual({ roundIds, levelIds }, emptyAssessments);
+async function verify(read: Reads, manifest: SeedManifest, chainTime?: bigint) {
+	const { poolIds, claimIds, challengeIds } = manifest;
 	verifyIds(poolIds, POOL_SLUGS);
 	verifyIds(claimIds, Object.keys(stories));
 	verifyIds(challengeIds, Object.keys(objections));
+	verifyIds(manifest.roundIds, roundKeys);
+	verifyIds(manifest.levelIds, levelKeys);
+	verifyIds(manifest.contributionIds, contributionKeys);
 	assert.equal(
 		await read.poolCount(),
 		BigInt(POOL_SLUGS.length),
@@ -135,6 +141,11 @@ async function verify(
 		(await read.relevanceScore(BigInt(claimIds.noAssessment))).origin,
 		scoreOriginCode.None,
 	);
+	assert.equal(
+		(await read.relevanceScore(BigInt(claimIds.challengeFailed))).origin,
+		scoreOriginCode.JuryRuling,
+		"Failed challenge must return to the ranked feed",
+	);
 	for (const key of [...merits, "timeout"] as const) {
 		const [c] = await claim(key);
 		const ch = await read.challenge(BigInt(challengeIds[key]));
@@ -165,6 +176,7 @@ async function verify(
 		(await read.challenge(q.firstQueuedChallengeId)).status,
 		challengeStatusCode.Queued,
 	);
+	await verifyRounds(read, manifest, chainTime);
 }
 
 export async function seedScenario({
@@ -211,7 +223,7 @@ export async function seedScenario({
 			previous?.deploymentId === deployment.deploymentId,
 			"Expected fresh development deployment or matching seed manifest",
 		);
-		await verify(read, previous);
+		await verify(read, previous, BigInt(await getBlockTimestamp(urls.rpc)));
 		return previous;
 	}
 	async function send(call: sdk.PreparedCall, account: Address = deployer) {
@@ -287,6 +299,38 @@ export async function seedScenario({
 		return claimId;
 	}
 	const challenger = getSyntheticAccount("challengerClara").address;
+	async function amend() {
+		const key = "amended";
+		const claimId = BigInt(claimIds[key]);
+		const [{ author, currentRevision, adjudicationOutcome }] =
+			await read.claim(claimId);
+		const priorAdjudicationOutcome =
+			adjudicationOutcomeNames[adjudicationOutcome];
+		assert(priorAdjudicationOutcome);
+		const { content: predecessor } = await read.revision(
+			claimId,
+			currentRevision,
+		);
+		const content = await newsroom.revision(key, bundle(poolFor(key)), {
+			predecessor,
+			currentRevision,
+			priorAdjudicationOutcome,
+			...tideClockCorrection,
+		});
+		assert.equal(
+			(await read.relevanceScore(claimId)).origin,
+			scoreOriginCode.JuryRuling,
+		);
+		await send(sdk.prepareInitiateAmendment({ deployment, claimId }), author);
+		await send(
+			sdk.prepareFinalizeAmendment({ deployment, claimId, content }),
+			author,
+		);
+		assert.equal(
+			(await read.relevanceScore(claimId)).origin,
+			scoreOriginCode.None,
+		);
+	}
 	async function file(key: Disputed) {
 		const story = key === "queued" ? "underDispute" : key;
 		const claimId = BigInt(claimIds[story]);
@@ -350,8 +394,21 @@ export async function seedScenario({
 	);
 	await send(sdk.prepareCompleteWithdrawal({ deployment, claimId: withdrawn }));
 
+	const assessments = await seedRounds({
+		deployment,
+		poolId: newsPoolId,
+		read,
+		send,
+		until,
+		publish,
+		amend,
+		async mine() {
+			await advanceChainTime(urls.rpc, 0);
+		},
+	});
+
 	for (const key of merits) {
-		await publish(key);
+		if (!(key in claimIds)) await publish(key);
 		const { externalDisputeId } = await read.dispute(await file(key));
 		const dispute = { deployment, externalDisputeId };
 		await send(sdk.prepareAdvancePhase(dispute));
@@ -396,7 +453,7 @@ export async function seedScenario({
 		poolIds,
 		claimIds,
 		challengeIds,
-		...emptyAssessments,
+		...assessments,
 	};
 	await verify(read, manifest);
 	await writeJsonAtomic(target, manifest);

@@ -215,6 +215,7 @@ serving `/runtime-config.json`, and allowlist-bounded `.dev/` state resets.
 `civic-infrastructure`, `legacy-wire`); `scripts/lib/policy-fixtures.ts` derives each pool's
 `pool-package.json` and `fixtures/policy-refs.json` (consumed by Foundry deployment) from those
 documents via `@truth-post/content` so content identifiers and hashes stay single-sourced.
-`scripts/seed` pins `fixtures/scenario` stories on both gateways and drives the development
-deployment through SDK transactions. Contract views verify the state-keyed identifier manifest
-before atomic publication and on repeat runs; only local Anvil time advances out of band.
+`scripts/seed` pins `fixtures/scenario` on both gateways and drives claims, rounds and appeals
+via SDK transactions; only local Anvil time advances out of band. Contract views verify the
+state-keyed manifest of pool, claim, challenge, round, level and contribution identifiers
+before atomic publication and on repeat runs.
