@@ -65,7 +65,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Ordinary resumption after an appeal hold | RS | One full cadence after the last hold ends, with no catch-up backlog (FP L421). This is shared scheduling text, so it applies to news |
 | Retry and replacement anchor | OPEN (O-3) | FP L423 "existing cadence"; BP L783, L984-985, L1000 |
 | Appeal jury draw failure | OPEN (O-4) | FP L513 lists exceptional cancellation outcomes as open work |
-| Appeal terms beyond the representable range | OPEN (O-15) | FP L513 leaves numerical representation open; no realistic pool reaches this range |
+| Representation bounds on appeal targets, stake totals and seats | OPEN (O-15) | FP L513 leaves numerical representation open. The stake bound is about 7.9e10 whole tokens at 18 decimals, so it could bind a high-supply utility token |
 | Immediate ordinary retry | RB | None for news (BP L783, L984, L1012) |
 | Scheduler order | RB | BP L970-971; the funding reservation is a pool constant, so funding cannot reorder |
 | Fresh nomination for changed work | PG | CP L157; news reassesses the pinned revision under BP |
@@ -96,6 +96,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Gap | Class | Basis and applicability |
 |---|---|---|
 | No owner, pause or upgrade | RS | FP L189; #183 |
+| Gas cap per transfer in permissionless collection | RS | FP L509 requires that batch payouts settle independently and that a rejected transfer stay reserved, so a cap is faithful for batches. Recommended: leave a recipient-triggered single collection uncapped, because otherwise a contract recipient with an expensive receive is never paid |
 | Receiving-address resolution at payment | RS | FP L499-511: direct-call authorization; signed updates are optional |
 | Wallet fixed at accrual | PG | CP L177 contradicts FP L507, so it stays public-goods-only |
 | Funding allocation: proportional shares, caps, holdback, accrual | PG | CP L163-177; news has no beneficiary funding |
