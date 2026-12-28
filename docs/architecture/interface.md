@@ -1,0 +1,56 @@
+# Interface
+
+Part of the [architecture map](../../ARCHITECTURE.md).
+
+`apps/web` is a Vite single-page application. Its development and preview servers serve
+`/runtime-config.json` from the file named by `TRUTH_POST_RUNTIME_CONFIG`, which the local stack
+generates.
+`apps/web/src/router` owns browser history: it matches the patterns in `apps/web/src/routes.ts`
+and is the only code that touches `window.history`. `apps/web/src/shell/theme.ts` owns the
+reader's light, dark or system theme choice: it alone reads and writes it in local storage and sets
+the document root's theme.
+`apps/web/src/shell/ShellContext.tsx` loads the deployment record once:
+`useRead` goes through `readWithFailover` over the configured indexers, and `useContent` through
+the content client over the configured gateways, and each result names the source that answered.
+`apps/web/src/App.tsx` composes them: no page renders until that record has loaded and validated;
+otherwise the reader sees why and how the stack provides it. With no indexer
+answering, a feed page says so instead of assembling a partial chain view. Documents are
+fetched by the identifiers on the chain record; one that cannot be fetched and verified is
+reported in place and never hides that record.
+
+`apps/web/src/actions/index.ts` registers wallet and transaction providers, author and curator
+routes, and claim, challenge, round and appeal panels via `ActionExtension`. Panels receive page data
+and check targets on chain.  A shared dialog shows signer, network,
+costs and consequences before upload or signature and tracks receipts across navigation.
+Reading pages and actions both build on `apps/web/src/ui`, the shared accessible primitives; its
+`ToastProvider` owns the transient notifications and their expiry.
+Article bodies fetched from gateways are untrusted: `apps/web/src/format/markdown.ts` parses a
+small Markdown subset into a tree that React renders as elements, never as HTML, and keeps only
+http, https and mailto links.
+
+`packages/sdk/scripts/generate-abis.ts` checks source hashes against Foundry build metadata,
+then emits shared application binary interfaces and enum ordinals in `@truth-post/sdk/abis`.
+
+The browser-safe `@truth-post/sdk` entry point exposes `packages/sdk/src/write` for live
+contract quotes, typed call preparation and receipt decoding. Decoders accept events only from
+the configured emitter: a mined transaction can still report a rejected payment. Mock arbitrator
+calls and test-token minting require a development profile, the local chain identifier and
+the corresponding adapter. Ordinary token approval does not require a faucet.
+
+The ballot form verifies new and recovered openings against the network, engine and
+curator locally. Commitment and leak hashes use
+encoding generated from `contracts/src/core/relevance/RelevanceHashes.sol`. The library
+simulates the reviewed destination, value and data on the configured network before submission.
+
+`apps/web/src/wallet` checks the signing account and network independently of reading. It uses
+injected wallets or, only on a verified loopback development chain, the node's unlocked synthetic
+accounts; no private keys enter the application.
+
+`apps/web/src/actions` derives available actions from claim, queue, jury and appeal states plus
+chain time. It checks filing quotes against client-library pricing before review; the contracts
+remain authoritative at inclusion. Publication stages a manifest, body, evidence and revision
+history locally, verifies the reviewed bytes before upload, and requires at least one matching
+gateway receipt per document before signing. Before requesting a commitment signature, it stores
+the encrypted opening in IndexedDB by deployment, round, signer and commitment. The browser key lives alongside the
+ciphertext and is usable by same-origin code; recovery after storage loss needs a separate
+[passphrase-protected backup](../decisions/actions.md).

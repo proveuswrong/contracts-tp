@@ -1,0 +1,72 @@
+# Contracts
+
+Part of the [architecture map](../../ARCHITECTURE.md).
+
+`contracts/src/core/PullPayment.sol` is the capped transfer to a receiving address. A third-party
+trigger calls the receiver with a fixed gas operand and reverts before calling when that gas
+cannot be forwarded, so each receiver's gas use is bounded and a caller cannot fake a rejection.
+
+## Deployment
+
+`contracts/script/Deploy.s.sol` predicts and checks local creation addresses so immutable
+modules can refer to one another without a privileged setup step. It emits a deployment record
+for `packages/sdk/src/deployment.ts` identifying the instance and its development adapters.
+`contracts/script/NewsPool.sol` builds the local news pool from `fixtures/news-profiles.json`,
+with pinned policy identifiers and commit/reveal durations from `fixtures/policy-refs.json`.
+The reference profile uses illustrative parameters, not validated economics. Development shortens
+selected windows without changing the policy package, stake, penalties or fees.
+
+## Accuracy
+
+The news pool registry fixes three policy references and pool economics. At creation it checks
+ordinary reservations and deadline sequences against the arithmetic limits in `RelevanceRules`.
+The claim registry owns revision history, bond-time and eligibility through `ICurationSubject`;
+the reputation ledger tracks only pool-author pairs. `contracts/src/core/challenge` sees a pinned target through
+`IChallengeSubject`, not the news profile. It owns queue escrow, pull credits, provider callbacks
+and dispute records. External adapters report phases and timeout funding shares separately from
+the binary arbitrator callback. Anyone can drive phases and verdicts in the development mock;
+it simulates payment flags, not a real court. Only the claim registry records reputation outcomes.
+The ledger applies calendar decay on read and at each update, without a background job.
+The claim registry retains immutable revisions, deposits and confidence snapshots. It sends
+publication, eligibility resumption and terminal-exit notifications to the scheduler and reads scores
+by current revision. Restoring ordinary eligibility after a defense preserves the existing due time.
+The challenge manager credits authors and challengers instead of calling them during settlement; debunking
+marks an entire queue refundable at once, with individual collection independent of closure.
+
+## Relevance
+
+`contracts/src/core/relevance` knows items only through `ICurationSubject` and pools through
+`IPoolParams`. `CuratorStakeLedger` holds utility-token deposits, per-round seat locks, the pool's
+accrue-only token balance, coherence rewards and leak escrows; it checkpoints seat tickets per
+block so a draft reads the snapshot set. A leak penalty is confiscated into a per-(round, curator)
+escrow when the first qualifying proof is included and paid, once the proof window has closed, to the
+reporter of the earliest registration with an accepted proof; a sealed registration is unique per
+(round, accused curator, seal), so one filed against the wrong curator never blocks the right one. `PoolBudgetLedger` holds only ETH: each pool's jury-service budget, fee
+reservations per jury, earned fees and the recipients' entitlements, paid to each recipient's
+current receiving address by anyone. `RelevanceEngine` runs every jury, ordinary or appeal, from
+draft to issuance and committee settlement, and calls the appeal module at each issuance.
+Issuance fixes each fee's recipient and amount; permissionless settlement of a listed drafted
+curator moves the fee for all of its seats into the recipient's entitlement, so no loop over a
+whole jury is needed. A failed ordinary round keeps its scheduling slot until every drafted
+curator is settled. `OrdinaryRoundScheduler`
+is the item registry's lifecycle listener and owns ordinary-round exclusivity, the due order
+and appeal-hold resumption. A held item stays queued under a key that never exceeds its true
+eligibility (the later of one cadence after it was last seen held and the appeal module's
+bound; once the hold has ended, the later of its key and `t_clear + cadence`), so rounds start in `(nextRelevanceRoundAt, itemId)` order without a wake call.
+`RelevanceRules` is the single definition of the quorum test, of "one cadence after an
+anchor" (hold resumption, ordinary replacement, appeal retry) and of which pool parameters
+are representable.
+Representation, timing and liveness choices are in `docs/decisions/relevance.md`.
+
+## Appeals
+
+`contracts/src/core/appeals/IAppealChains.sol` is the appeal module's seam. The relevance engine
+reports every valid issuance to it, and the scheduler reports terminal exits. The module opens shared
+appeal juries through `IAppealJuryProvider`. It is the single source of each revision's adopted score
+and its origin, of the ordinary-round hold, and of each committee's coherence reference. It holds
+backer ETH, separate from the pool budget, and pays it to each backer's current receiving address.
+Window closures, funding outcomes and chain finality are functions of recorded state and time.
+`AppealChains.sol` implements it immutably and without an owner. `AppealMath.sol` computes the
+inverse-distance payouts exactly in big integers; terms beyond the O-15 bounds make a ruling
+unappealable. Payouts are claimed per contribution, so no call has to visit all of a position's backers. The
+representation choices are in `docs/decisions/appeals.md`.
