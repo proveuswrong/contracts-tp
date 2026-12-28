@@ -113,21 +113,36 @@ export async function protocolStack(t: TestContext) {
 		chainHeadBlock = expectedHead,
 	) {
 		const deadline = Date.now() + SYNC_TIMEOUT_MS;
-		let health = await indexer.getHealth();
+		const observe = () =>
+			Promise.all([
+				indexer.getHealth(),
+				indexer.getPoolHealth(poolId, config.deploymentId),
+			]);
+		let [health, poolHealth] = await observe();
 		while (
 			(health.headBlock !== expectedHead ||
-				health.chainHeadBlock !== chainHeadBlock) &&
+				health.chainHeadBlock !== chainHeadBlock ||
+				poolHealth?.indexerHeadBlock !== expectedHead ||
+				poolHealth.chainHeadBlock !== chainHeadBlock) &&
 			Date.now() < deadline
 		) {
 			await delay(POLL_MS);
-			health = await indexer.getHealth();
+			[health, poolHealth] = await observe();
 		}
+		const lagBlocks = chainHeadBlock - expectedHead;
 		assert.partialDeepStrictEqual(health, {
 			headBlock: expectedHead,
 			chainHeadBlock,
-			lagBlocks: chainHeadBlock - expectedHead,
+			lagBlocks,
 			lastError: null,
 		});
+		assert.partialDeepStrictEqual(poolHealth, {
+			indexerHeadBlock: expectedHead,
+			chainHeadBlock,
+			lagBlocks,
+		});
+		const record = await indexer.getPool(poolId, config.deploymentId);
+		assert.deepEqual(record?.health, poolHealth);
 	}
 	const read = sdk.createContractReads({
 		publicClient: client,

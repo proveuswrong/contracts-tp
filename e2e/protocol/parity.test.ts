@@ -132,6 +132,10 @@ async function compareSnapshot(
 	await t.test(
 		"every feed has the same membership, order and scores as the direct chain cohort",
 		async () => {
+			const { timestamp } = await source.client.getBlock({
+				blockNumber: block,
+			});
+			const generatedAt = sdk.unixSecondsToIso(timestamp);
 			const newsId = BigInt(source.config.newsPoolId);
 			const newsRankings = new Set<string>();
 			for (const poolId of poolIds) {
@@ -144,6 +148,7 @@ async function compareSnapshot(
 							view,
 							order,
 							asOfBlock: block,
+							generatedAt,
 						});
 						if (poolId === newsId && view === "main") {
 							newsRankings.add(
