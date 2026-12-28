@@ -102,8 +102,13 @@ type Slate = Pick<
 	AppealLevel,
 	"levelStatus" | "outcome" | "admissionClosesAt" | "fundingClosesAt"
 > & { positions: readonly Pick<AppealPosition, "fullyFunded">[] };
-export function appealStep(level: Slate, now: bigint) {
-	if (level.levelStatus === "Adjudicated") return "finished";
+export function appealStep(
+	level: Slate,
+	now: bigint,
+	finalLevel?: { settled: boolean },
+) {
+	if (level.levelStatus === "Adjudicated")
+		return finalLevel?.settled === false ? "settle" : "finished";
 	if (level.levelStatus === "JuryActive") return "wait";
 	if (level.levelStatus === "ContestedAwaitingJury") return "schedule";
 	if (level.outcome !== "Open" && level.outcome !== "Contested")

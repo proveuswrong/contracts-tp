@@ -121,10 +121,14 @@ test("a funded contest cannot skip admission and cannot ignore an underfunded th
 	assert.equal(appealStep(open, 10n), "fund");
 	assert.equal(appealStep(open, 20n), "resolve");
 	assert.equal(appealStep({ ...open, levelStatus: "JuryActive" }, 20n), "wait");
-	assert.equal(
-		appealStep({ ...open, levelStatus: "Adjudicated" }, 20n),
-		"finished",
-	);
+	const adjudicated = {
+		...open,
+		levelStatus: "Adjudicated",
+		netPotWei: 100n,
+	} as const;
+	assert.equal(appealStep(adjudicated, 20n), "finished");
+	assert.equal(appealStep(adjudicated, 20n, { settled: false }), "settle");
+	assert.equal(appealStep(adjudicated, 20n, { settled: true }), "finished");
 	assert.equal(
 		appealStep({ ...open, levelStatus: "ContestedAwaitingJury" }, 20n),
 		"schedule",

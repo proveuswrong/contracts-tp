@@ -14,7 +14,7 @@ import { contribution, ether, proposal, proposalDigits } from "./amounts.ts";
 import { Input } from "./Fields.tsx";
 import { fieldNames, positive, value } from "./input.ts";
 import { Payment } from "./Payments.tsx";
-import { Action, useActions } from "./Transaction.tsx";
+import { Action, useActions, useContract } from "./Transaction.tsx";
 import { appealStep } from "./windows.ts";
 
 const formNames = fieldNames("score", "amount");
@@ -181,10 +181,20 @@ function Funding({
 
 export function AppealActions({ chain, level }: SlotProps["appeal.actions"]) {
 	const { now } = useActions();
+	const { levelId } = level;
+	const finalLevel = useContract(
+		chain.status === "Finalized" && level.levelStatus === "Adjudicated"
+			? `settlement:${levelId}`
+			: undefined,
+		(reads) => reads.level(levelId),
+	);
 	if (now === undefined)
 		return <p>Waiting for chain time to check appeal deadlines.</p>;
-	const phase = appealStep(level, now);
-	const { levelId } = level;
+	if (finalLevel?.error)
+		return (
+			<p role="alert">Cannot check appeal settlement. {finalLevel.error}</p>
+		);
+	const phase = appealStep(level, now, finalLevel?.data);
 	const expired = now >= level.fundingClosesAt;
 	return (
 		<div className="stack">
@@ -243,24 +253,21 @@ export function AppealActions({ chain, level }: SlotProps["appeal.actions"]) {
 					})}
 				/>
 			)}
-			{chain.status === "Finalized" &&
-				level.levelStatus === "Adjudicated" &&
-				level.netPotWei === null && (
-					<Action
-						label="Settle appeal level"
-						build={({ deployment }) => ({
-							call: prepareSettleLevel({ deployment, levelId }),
-							review: (
-								<p>
-									Fix payouts against the terminal score, deduct jury costs and
-									credit rounding residue to the pool. Backers collect
-									separately.
-								</p>
-							),
-							result: "Position allocations have been recorded.",
-						})}
-					/>
-				)}
+			{phase === "settle" && (
+				<Action
+					label="Settle appeal level"
+					build={({ deployment }) => ({
+						call: prepareSettleLevel({ deployment, levelId }),
+						review: (
+							<p>
+								Fix payouts against the terminal score, deduct jury costs and
+								credit rounding residue to the pool. Backers collect separately.
+							</p>
+						),
+						result: "Position allocations have been recorded.",
+					})}
+				/>
+			)}
 		</div>
 	);
 }
