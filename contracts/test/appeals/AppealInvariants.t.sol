@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {stdMath} from "forge-std/StdMath.sol";
 import {AppealTestBase} from "./AppealTestBase.sol";
 import {AppealMath} from "../../src/core/appeals/AppealMath.sol";
 import {IPoolBudgetCredit} from "../../src/core/interfaces/IPoolBudgetCredit.sol";
@@ -198,4 +199,54 @@ contract AppealInvariantsTest is AppealTestBase {
     }
 
     receive() external payable {}
+
+    function testFuzz_adjacentSplitsPayTheirCombinedShare(uint256[4] memory seeds) public pure {
+        uint256 target = bound(seeds[0], 2, AppealMath.MAX_POSITION_TARGET_WEI);
+        uint256 allocation = _pot(seeds[1]);
+        uint256 amount = bound(seeds[2], 2, target);
+        uint256 start = target - amount;
+        uint256 first = bound(seeds[3], 1, amount - 1);
+        uint256 split = AppealMath.cumulativeShare(allocation, start, first, target)
+            + AppealMath.cumulativeShare(allocation, start + first, amount - first, target);
+        assertEq(split, AppealMath.cumulativeShare(allocation, start, amount, target));
+        assertEq(split + AppealMath.cumulativeShare(allocation, 0, start, target), allocation);
+    }
+
+    function test_theLargestShareKeepsItsExactFloor() public pure {
+        uint256 target = AppealMath.MAX_POSITION_TARGET_WEI;
+        uint256 allocation = (1 << AppealMath.MAX_POT_BITS) - 1;
+        uint256 perWeiRoundedUp = (allocation + 1) / target;
+        assertEq(AppealMath.cumulativeShare(allocation, 0, 1, target), perWeiRoundedUp - 1);
+        assertEq(AppealMath.cumulativeShare(allocation, target - 1, 1, target), perWeiRoundedUp);
+        assertEq(AppealMath.cumulativeShare(allocation, 0, target, target), allocation);
+    }
+
+    function testFuzz_payoutsTimesDistanceAgreeWithOrWithoutAThirdPosition(uint256 potSeed, uint256[3] memory seeds)
+        public
+        pure
+    {
+        uint256 pot = _pot(potSeed);
+        for (uint256 count = 2; count <= seeds.length; ++count) {
+            uint256[] memory e = new uint256[](count);
+            for (uint256 i; i < count; ++i) {
+                e[i] = _distance(seeds[i], AppealMath.MAX_DISTANCE_BITS);
+            }
+            (uint256[] memory allocations,) = AppealMath.inverseDistanceAllocations(pot, e);
+            uint256 larger = e[0] > e[1] ? e[0] : e[1];
+            assertLt(stdMath.delta(allocations[0] * e[0], allocations[1] * e[1]), larger);
+        }
+    }
+
+    function test_unequalSharesMayRoundToZeroOrToTheSameInteger() public pure {
+        uint256[] memory distances = new uint256[](2);
+        (distances[0], distances[1]) = (2, 3);
+        uint256[2] memory pots = [uint256(1), 3];
+        for (uint256 i; i < pots.length; ++i) {
+            (uint256[] memory allocations, uint256 remainder) =
+                AppealMath.inverseDistanceAllocations(pots[i], distances);
+            assertEq(allocations[0], i);
+            assertEq(allocations[1], i);
+            assertEq(remainder, 1);
+        }
+    }
 }

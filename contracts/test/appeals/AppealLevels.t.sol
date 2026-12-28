@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {AppealTestBase} from "./AppealTestBase.sol";
+import {IPoolBudgetCredit} from "../../src/core/interfaces/IPoolBudgetCredit.sol";
 import {AppealMath} from "../../src/core/appeals/AppealMath.sol";
 import {
     AdoptedScore,
@@ -209,5 +210,89 @@ contract AppealLevelsTest is AppealTestBase {
         assertEq(owedToTheLoser, 0);
         assertEq(side.contestFeeReceived(), feesBefore);
         assertEq(address(appeals).balance, 0);
+    }
+
+    function test_anOpenLevelIgnoresLaterPoolRulesProposersTimesAndDonations() public {
+        uint256 levelId = _issueOrdinary(ORDINARY_SCORE);
+        LevelRecord memory opened = appeals.level(levelId);
+        RelevanceParams memory later = side.relevanceParams(POOL);
+        later.ethFeePerSeatWei *= 2;
+        later.appealContributionMultiplierWad *= 2;
+        later.appealAdmissionSeconds /= 2;
+        later.appealFundingSeconds /= 2;
+        side.setParams(POOL, later);
+        side.credit{value: DEFAULT_TARGET}(POOL, IPoolBudgetCredit.Inflow.TopUp);
+        _fund(backer, levelId, HIGH, DEFAULT_TARGET + 1);
+        vm.warp(opened.admissionClosesAt - 1);
+        _fund(makeAddr("late proposer"), levelId, LOW, 1);
+        vm.warp(opened.fundingClosesAt - 1);
+        _fund(makeAddr("last backer"), levelId, LOW, DEFAULT_TARGET - 1);
+        assertEq(uint8(_status(levelId)), uint8(LevelStatus.ContestedAwaitingJury));
+        LevelRecord memory funded = appeals.level(levelId);
+        assertEq(funded.positionTargetWei, DEFAULT_TARGET);
+        assertEq(funded.feeCeilingWei, opened.feeCeilingWei);
+        assertEq(funded.plannedSeats, opened.plannedSeats);
+        assertEq(funded.admissionClosesAt, opened.admissionClosesAt);
+        assertEq(funded.fundingClosesAt, opened.fundingClosesAt);
+    }
+
+    function test_onlyAnAdmittedPositionFundsAtTheAdmissionCutoff() public {
+        uint256 levelId = _issueOrdinary(ORDINARY_SCORE);
+        _fund(backer, levelId, LOW, 1);
+        _toAdmissionClose(levelId);
+        _fund(backer, levelId, LOW, DEFAULT_TARGET - 1);
+        assertEq(appeals.position(appeals.positionOf(levelId, LOW)).fundedWei, DEFAULT_TARGET);
+        vm.expectRevert(abi.encodeWithSelector(IAppealChainsErrors.AdmissionClosed.selector, levelId));
+        appeals.fund{value: 1}(levelId, HIGH);
+    }
+
+    function test_aPositionRecordsItsScoreAndRulingBeforeAnyEther() public {
+        uint256 levelId = _issueOrdinary(ORDINARY_SCORE);
+        (uint256 positionId, uint256 contributionId, uint256 accepted) = appeals.fund(levelId, LOW);
+        assertEq(contributionId + accepted, 0);
+        assertEq(appeals.position(positionId).proposalHundredths, LOW);
+        assertEq(appeals.position(positionId).fundedWei, 0);
+        assertEq(appeals.level(appeals.position(positionId).levelId).referencedRoundId, roundCount);
+        (uint256 funded,,) = appeals.fund{value: 1}(levelId, LOW);
+        assertEq(funded, positionId);
+    }
+
+    function test_theIssuedScoreContestsOnlyWithItsOwnFunding() public {
+        uint8 issuedOnTheGrid = uint8(ORDINARY_SCORE * PROPOSAL_GRID / REPORT_GRID);
+        uint256 levelId = _issueOrdinary(ORDINARY_SCORE);
+        assertEq(appeals.positionOf(levelId, issuedOnTheGrid), 0);
+        _fund(backer, levelId, LOW, DEFAULT_TARGET);
+        uint256 withoutTheIssuedScore = vm.snapshotState();
+        _toAdmissionClose(levelId);
+        assertEq(uint8(_status(levelId)), uint8(LevelStatus.FinalForfeiture));
+        vm.revertToState(withoutTheIssuedScore);
+        _fund(backer, levelId, issuedOnTheGrid, DEFAULT_TARGET);
+        _toAdmissionClose(levelId);
+        assertEq(uint8(_status(levelId)), uint8(LevelStatus.ContestedAwaitingJury));
+    }
+
+    function test_collectionOrderNeverChangesAPayout() public {
+        uint256 parts = 4;
+        uint256 levelId = _issueOrdinary(ORDINARY_SCORE);
+        uint256[] memory ids = new uint256[](2 * parts);
+        for (uint256 i; i < parts; ++i) {
+            ids[2 * i] = _fund(makeAddr(vm.toString(i)), levelId, LOW, DEFAULT_TARGET / parts);
+            ids[2 * i + 1] = _fund(makeAddr(vm.toString(i)), levelId, HIGH, DEFAULT_TARGET / parts);
+        }
+        _toAdmissionClose(levelId);
+        appeals.commitAppealJury(levelId);
+        _toAdmissionClose(_issueAppeal(levelId, APPEAL_SCORE, FULL_CONTEST_FEE));
+        uint256[] memory payouts = new uint256[](ids.length);
+        uint256 total;
+        uint256 uncollected = vm.snapshotState();
+        for (uint256 i; i < ids.length; ++i) {
+            payouts[i] = _collectAs(address(this), ids[i]);
+            total += payouts[i];
+        }
+        assertEq(total + side.roundingRemainderCredited(), 2 * DEFAULT_TARGET - FULL_CONTEST_FEE);
+        vm.revertToState(uncollected);
+        for (uint256 i = ids.length; i > 0; --i) {
+            assertEq(_collectAs(address(this), ids[i - 1]), payouts[i - 1]);
+        }
     }
 }
