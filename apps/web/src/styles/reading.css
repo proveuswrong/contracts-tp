@@ -154,6 +154,11 @@
 }
 
 .data-sources {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-4);
 	font-family: var(--font-sans);
 	font-size: var(--text-sm);
 	color: var(--ink-muted);
@@ -162,7 +167,7 @@
 	margin-block: var(--space-3);
 }
 
-.data-sources > * {
+.data-sources p {
 	margin: 0;
 }
 

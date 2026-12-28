@@ -2,10 +2,15 @@ import type { Provenance, ReadRequirement, ReadSource } from "@truth-post/sdk";
 import { useEffect, useRef, useState } from "react";
 import { useShell } from "./ShellContext.tsx";
 
+export type ReadAnswer<T> = {
+	state: "ok";
+	data: T;
+	provenance: Provenance;
+	refreshing: boolean;
+};
+
 export type ReadState<T> =
-	| { state: "loading" }
-	| { state: "error"; error: unknown }
-	| { state: "ok"; data: T; provenance: Provenance; refreshing: boolean };
+	{ state: "loading" } | { state: "error"; error: unknown } | ReadAnswer<T>;
 
 /** The values a read depends on; the read is repeated whenever one of them changes. */
 export type ReadKey = readonly (string | bigint | null)[];
