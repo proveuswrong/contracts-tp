@@ -4,6 +4,7 @@ pragma solidity ^0.8.30;
 import {Test} from "forge-std/Test.sol";
 
 abstract contract StatefulProtocol is Test {
+    uint256 internal constant BINARY_CHOICES = 2;
     uint256 private steps;
     bool private unexpectedRevert;
     bytes private failure;
