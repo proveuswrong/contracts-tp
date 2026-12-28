@@ -1049,7 +1049,7 @@ export function createFixtureDataset(): InMemoryDataset {
 			rewardSummary: makeRewardSummary(pool, 0n),
 			reservedRoundRewardWei: pool.roundRewardFloorWei,
 			status: "Cancelled",
-			cancelReason: "QuorumNotMet",
+			cancelReason: "QuorumFailed",
 		},
 		...syntheticRounds,
 	];
@@ -1252,6 +1252,9 @@ export function createFixtureDataset(): InMemoryDataset {
 					"Disputed with substation outage logs currently in evidence phase.",
 			},
 		],
+		deploymentTimestamps: {
+			[FIXTURE_DEPLOYMENT_ID]: FIXTURE_TIMESTAMP,
+		},
 	};
 }
 

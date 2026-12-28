@@ -4,12 +4,15 @@ import { describe, it } from "node:test";
 import {
 	API_VERSION,
 	CHALLENGE_REASON_TYPES,
+	createFixtureDataset,
 	createFixtureReadSource,
 	createIndexerClient,
 	createIndexerSourceHandle,
+	createInMemoryReadSource,
 	encodeWireJson,
 	INDEXER_ROUTES,
 	matchRoutePath,
+	poolRecordSchema,
 	readWithFailover,
 } from "../src/index.ts";
 
@@ -112,11 +115,72 @@ describe("fixture ReadSource", () => {
 
 		const firstMain = main.items[0];
 		assert.ok(firstMain !== undefined);
+		const baseDataset = createFixtureDataset();
+		const primaryDeployment = baseDataset.deployments[0];
+		assert.ok(primaryDeployment !== undefined);
+		const secondDeploymentHead = primaryDeployment.headBlock + 1_000n;
+		const multiDepSource = createInMemoryReadSource({
+			...baseDataset,
+			currentBlock: secondDeploymentHead,
+			deployments: [
+				primaryDeployment,
+				{
+					deploymentId: "100:0x9999999999999999999999999999999999999999",
+					chainId: 100,
+					label: "other-chain",
+					deprecated: false,
+					headBlock: secondDeploymentHead,
+					deploymentBlock: 1,
+				},
+			],
+		});
+		const baselineClaim = await source.getClaim(
+			poolId,
+			firstMain.claim.claimId,
+			primaryDeployment.deploymentId,
+		);
+		const isolatedClaim = await multiDepSource.getClaim(
+			poolId,
+			firstMain.claim.claimId,
+			primaryDeployment.deploymentId,
+		);
+		assert.deepEqual(isolatedClaim?.confidence, baselineClaim?.confidence);
+		assert.equal(isolatedClaim?.currentBlock, primaryDeployment.headBlock);
+		const isolatedFeed = await multiDepSource.getFeed(
+			poolId,
+			"main",
+			undefined,
+			primaryDeployment.deploymentId,
+		);
+		assert.equal(isolatedFeed.asOfBlock, primaryDeployment.headBlock);
+		const isolatedPoolHealth = await multiDepSource.getPoolHealth(
+			poolId,
+			primaryDeployment.deploymentId,
+		);
+		assert.equal(
+			isolatedPoolHealth?.indexerHeadBlock,
+			primaryDeployment.headBlock,
+		);
+
 		const detail = await source.getClaim(poolId, firstMain.claim.claimId);
 		assert.ok(detail !== null);
 		assert.ok(detail.rounds.some((r) => r.status === "Finalized"));
-		assert.ok(detail.rounds.some((r) => r.status === "Cancelled"));
+		const cancelledRound = detail.rounds.find((r) => r.status === "Cancelled");
+		assert.ok(cancelledRound !== undefined);
+		assert.equal(cancelledRound.cancelReason, "QuorumFailed");
 		assert.ok(detail.appealChains.length >= 1);
+
+		const poolRecord = await source.getPool(poolId);
+		assert.ok(poolRecord !== null);
+		const parsedWithoutHealth = poolRecordSchema(
+			{
+				pool: poolRecord.pool,
+				budget: poolRecord.budget,
+				health: null,
+			},
+			"PoolRecord",
+		);
+		assert.equal(parsedWithoutHealth.health, null);
 
 		const poolRounds = await source.listPoolRounds(poolId);
 		const roundIds = new Set(poolRounds.map((r) => r.roundId));

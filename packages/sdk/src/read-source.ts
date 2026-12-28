@@ -320,7 +320,11 @@ export interface InMemoryDataset {
 	readonly entitlements: readonly Entitlement[];
 	readonly manifests: readonly ManifestSearchRecord[];
 	readonly receivingAddresses?: ReadonlyMap<string, Address>;
+	readonly deploymentTimestamps?: Readonly<Record<string, bigint>>;
 }
+
+const MILLIS_PER_SECOND = 1_000;
+const EPOCH_ISO_TIMESTAMP = new Date(0).toISOString();
 
 function sameAddress(a: Address, b: Address): boolean {
 	return a.toLowerCase() === b.toLowerCase();
@@ -335,6 +339,21 @@ export function createInMemoryReadSource(dataset: InMemoryDataset): ReadSource {
 			throw new Error("No deployment configured in read source");
 		}
 		return target;
+	}
+
+	function resolveDeploymentHeadBlock(deploymentId: string): bigint {
+		return (
+			dataset.deployments.find((d) => d.deploymentId === deploymentId)
+				?.headBlock ?? dataset.currentBlock
+		);
+	}
+
+	function resolveDeploymentGeneratedAt(deploymentId: string): string {
+		const seconds = dataset.deploymentTimestamps?.[deploymentId];
+		if (seconds !== undefined && seconds > 0n) {
+			return new Date(Number(seconds) * MILLIS_PER_SECOND).toISOString();
+		}
+		return EPOCH_ISO_TIMESTAMP;
 	}
 
 	function findPool(deploymentId: string, poolId: bigint): Pool | undefined {
@@ -395,6 +414,8 @@ export function createInMemoryReadSource(dataset: InMemoryDataset): ReadSource {
 			null,
 		);
 
+		const deploymentHeadBlock = resolveDeploymentHeadBlock(pool.deploymentId);
+
 		return {
 			deploymentId: pool.deploymentId,
 			poolId: pool.poolId,
@@ -404,8 +425,8 @@ export function createInMemoryReadSource(dataset: InMemoryDataset): ReadSource {
 			roundCadenceSeconds: pool.relevanceParams.cadenceSeconds,
 			activeRoundCount,
 			lastRoundFinalizedAt,
-			indexerHeadBlock: dataset.currentBlock,
-			chainHeadBlock: dataset.currentBlock,
+			indexerHeadBlock: deploymentHeadBlock,
+			chainHeadBlock: deploymentHeadBlock,
 			lagBlocks: 0n,
 		};
 	}
@@ -420,7 +441,7 @@ export function createInMemoryReadSource(dataset: InMemoryDataset): ReadSource {
 				chainHeadBlock: dataset.currentBlock,
 				lagBlocks: 0n,
 				lastError: null,
-				lastSyncedAt: new Date(0).toISOString(),
+				lastSyncedAt: EPOCH_ISO_TIMESTAMP,
 				deployments: dataset.deployments,
 				faults: {
 					stopFollowing: false,
@@ -453,13 +474,15 @@ export function createInMemoryReadSource(dataset: InMemoryDataset): ReadSource {
 		},
 		async getFeed(poolId, view, order, deploymentId) {
 			const dep = resolveTargetDeployment(deploymentId);
+			const asOfBlock = resolveDeploymentHeadBlock(dep);
 			return buildPoolFeed({
 				deploymentId: dep,
 				poolId,
 				claims: dataset.claims,
 				view,
 				...(order !== undefined ? { order } : {}),
-				asOfBlock: dataset.currentBlock,
+				asOfBlock,
+				generatedAt: resolveDeploymentGeneratedAt(dep),
 			});
 		},
 		async getClaim(poolId, claimId, deploymentId) {
@@ -473,15 +496,16 @@ export function createInMemoryReadSource(dataset: InMemoryDataset): ReadSource {
 			const pool = findPool(dep, poolId);
 			if (claim === undefined || pool === undefined) return null;
 
+			const deploymentHeadBlock = resolveDeploymentHeadBlock(dep);
 			const { percentiles } = computePoolConfidenceCohort(
 				dataset.claims,
 				dep,
 				poolId,
-				dataset.currentBlock,
+				deploymentHeadBlock,
 			);
 			const { rawConfidence, lastAccrualBlock } = evaluateConfidenceAtBlock(
 				claim,
-				dataset.currentBlock,
+				deploymentHeadBlock,
 			);
 
 			return {
@@ -509,7 +533,7 @@ export function createInMemoryReadSource(dataset: InMemoryDataset): ReadSource {
 					accrualState: claim.confidenceAccrualState,
 					displayPercentile: percentiles.get(claim.claimId) ?? null,
 				},
-				currentBlock: dataset.currentBlock,
+				currentBlock: deploymentHeadBlock,
 			};
 		},
 		async listPoolRounds(poolId, deploymentId) {

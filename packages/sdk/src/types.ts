@@ -698,12 +698,16 @@ export const feedItemSchema = objectSchema("FeedItem", {
 export type FeedItem = InferSchema<typeof feedItemSchema>;
 
 export const feedResponseSchema = objectSchema("FeedResponse", {
+	feedId: expectString,
 	deploymentId: expectString,
 	poolId: expectBigInt,
 	view: expectOneOf(FEED_VIEWS),
 	order: expectOneOf(FEED_ORDERS),
 	orderLabel: expectString,
+	filterPolicyVersion: expectString,
+	rankingPolicyVersion: expectString,
 	asOfBlock: expectBigInt,
+	generatedAt: expectString,
 	eligibleCount: expectNumber,
 	items: expectArray(feedItemSchema),
 });
@@ -752,6 +756,6 @@ export type IndexerHealth = InferSchema<typeof indexerHealthSchema>;
 export const poolRecordSchema = objectSchema("PoolRecord", {
 	pool: poolSchema,
 	budget: poolBudgetSchema,
-	health: poolHealthSchema,
+	health: expectNullable(poolHealthSchema),
 });
 export type PoolRecord = InferSchema<typeof poolRecordSchema>;

@@ -11,6 +11,19 @@ import {
 
 const HALF_WEIGHT_FACTOR = 2n;
 
+export const FEED_FILTER_POLICY_VERSION = "v1";
+export const FEED_RANKING_POLICY_VERSION = "v1";
+
+export function formatFeedId(
+	deploymentId: string,
+	poolId: bigint,
+	view: FeedView,
+	order: FeedOrder,
+	asOfBlock: bigint,
+): string {
+	return `${deploymentId}:${poolId.toString()}:${view}:${order}@${asOfBlock.toString()}`;
+}
+
 export type ConfidenceClaimSlice = Pick<
 	Claim,
 	| "confidenceIntegral"
@@ -144,6 +157,7 @@ export interface BuildPoolFeedParams {
 	readonly view: FeedView;
 	readonly order?: FeedOrder;
 	readonly asOfBlock: bigint;
+	readonly generatedAt?: string;
 }
 
 function compareClaimIdsAscending(a: bigint, b: bigint): number {
@@ -245,12 +259,22 @@ export function buildPoolFeed(params: BuildPoolFeedParams): FeedResponse {
 	}
 
 	return {
+		feedId: formatFeedId(
+			params.deploymentId,
+			params.poolId,
+			params.view,
+			order,
+			params.asOfBlock,
+		),
 		deploymentId: params.deploymentId,
 		poolId: params.poolId,
 		view: params.view,
 		order,
 		orderLabel: FEED_ORDER_LABELS[order],
+		filterPolicyVersion: FEED_FILTER_POLICY_VERSION,
+		rankingPolicyVersion: FEED_RANKING_POLICY_VERSION,
 		asOfBlock: params.asOfBlock,
+		generatedAt: params.generatedAt ?? new Date().toISOString(),
 		eligibleCount: mainEligible.length,
 		items,
 	};

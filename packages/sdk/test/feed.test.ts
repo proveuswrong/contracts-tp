@@ -6,6 +6,8 @@ import {
 	type Claim,
 	computeConfidenceAtBlock,
 	computeConfidencePercentiles,
+	FEED_FILTER_POLICY_VERSION,
+	FEED_RANKING_POLICY_VERSION,
 	fraction,
 	isArchiveEligible,
 	isMainFeedEligible,
@@ -402,5 +404,23 @@ describe("feed eligibility and ranking (Flow I)", () => {
 			numerator: 1n,
 			denominator: 2n,
 		});
+		assert.equal(
+			feed.feedId,
+			`${DEPLOYMENT_ID}:1:main:relevance_weighted_by_confidence@200`,
+		);
+		assert.equal(feed.filterPolicyVersion, FEED_FILTER_POLICY_VERSION);
+		assert.equal(feed.rankingPolicyVersion, FEED_RANKING_POLICY_VERSION);
+		assert.equal(Number.isNaN(Date.parse(feed.generatedAt)), false);
+
+		const deterministicGeneratedAt = "2026-12-28T15:00:00.000Z";
+		const deterministicFeed = buildPoolFeed({
+			deploymentId: DEPLOYMENT_ID,
+			poolId: 1n,
+			claims: [newerLowerRel, olderHigherRel],
+			view: "main",
+			asOfBlock: 200n,
+			generatedAt: deterministicGeneratedAt,
+		});
+		assert.equal(deterministicFeed.generatedAt, deterministicGeneratedAt);
 	});
 });
