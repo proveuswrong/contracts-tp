@@ -4,6 +4,7 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
+		"./projection": "./src/projection/index.ts",
 		"./server": "./src/server/index.ts",
 		"./cli": "./src/cli.ts"
 	},

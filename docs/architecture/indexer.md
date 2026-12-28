@@ -2,6 +2,17 @@
 
 Part of the [architecture map](../../ARCHITECTURE.md).
 
+`packages/indexer/src/projection` decodes protocol logs directly through the generated ABI types in
+`@truth-post/sdk/abis`, orders them by `(blockNumber, logIndex)` with idempotent deduplication, and
+folds them into deployment-scoped read datasets whose `ProjectionStore` implements `ReadModel`.
+`ProjectionStore` holds each deployment's decoded logs and recorded block timestamps in process-local
+memory and caches the current materialized read dataset until `recordLogs` or `resetDeployment` runs.
+Historical snapshots (`getSnapshotAt(block)`) replay `projectDeploymentEvents` over recorded logs up to
+each deployment's clamped snapshot block (`min(block, headBlock)`) and return `null` when an exact
+timestamp for that block is unavailable from the store or its configured block-timestamp resolver. Unclaimed contested appeal payouts and refunds are
+evaluated from emitted contribution and ruling logs in exact `bigint` arithmetic so replay needs no
+archive-node RPC calls.
+
 `packages/indexer/src/server` serves the versioned JSON read API derived from `INDEXER_ROUTES` in
 `@truth-post/sdk` (validating outgoing payloads against each route's declared schema and encoding
 them with `encodeWireJson`), querying any `ReadModel` (extending `@truth-post/sdk`'s `ReadSource`
