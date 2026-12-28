@@ -16,6 +16,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 - IR: the [Truth Post implementation report](https://github.com/0xferit/manuscript-decentralized-curation/blob/1960ff081da98a731bee1cae9866a1644c87a932/projects/truth-post/implementation-report.md)
 - WS: the [workshop repository](https://github.com/0xferit/decentralized-curation/tree/e215218413c052747bc9f3a7205a094d434fa6dc)
 - `#n`: an issue or pull request in the [manuscript repository](https://github.com/0xferit/manuscript-decentralized-curation)
+- AC-n and RL-n: implemented rulings in `docs/decisions/accuracy.md` and `docs/decisions/relevance.md`
 
 ## Classes
 
@@ -63,24 +64,24 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | `appealWindowSeconds` (BP L244) vs the admission and funding windows | RS | `appealWindowSeconds` is the admission duration; the funding duration is a separate parameter (FP L370-377) |
 | Pool parameters missing from BP | RS | Proof window (FP L327), contribution multiplier above one half (FP L385), ETH budget per seat (FP L278, L289), randomness deadline (BP L985) |
 | Appeal retries | RS | No retry cap; terms and reservations are kept (FP L341, L423) |
-| Ordinary resumption after an appeal hold | RS | One full cadence after the last hold ends, with no catch-up backlog (FP L421). This is shared scheduling text, so it applies to news |
+| Ordinary resumption after an appeal hold | RS | One full cadence after the last hold ends, with no catch-up backlog (FP L421; RL-13). This is shared scheduling text, so it applies to news |
 | Retry and replacement anchor | OPEN (O-3) | FP L423 "existing cadence"; BP L783, L984-985, L1000 |
 | Zero-funded proposals delaying the appeal jury | OPEN (O-18) | FP L370-381 |
 | Finality-time credits without a transaction | OPEN (O-19) | FP L415 vs L462, L307 |
 | Appeal jury draw failure | OPEN (O-4) | FP L513 lists exceptional cancellation outcomes as open work |
 | Representation bounds on stake, seats, timestamps, durations and appeal targets | OPEN (O-15) | FP L513 leaves numerical representation open; the limits and their consequences are listed in `open-questions.md` |
 | Immediate ordinary retry | RB | None for news (BP L783, L984, L1012) |
-| Scheduler order | RB | BP L970-971; the funding reservation is a pool constant, so funding cannot reorder |
+| Scheduler order | RB | BP L970-971; an unfunded head item pauses the pool instead of being skipped (RL-11) |
 | Fresh nomination for changed work | PG | CP L157; news reassesses the pinned revision under BP |
 
 ### Curator eligibility, incentives and settlement
 
 | Gap | Class | Basis and applicability |
 |---|---|---|
-| Leak-proof construction and the mempool front-running hazard | OPEN (O-5) | FP L333-341, L513; BP L1395. Lead ruling: implement FP literally and leave the deadline change to the author. #209 makes the leak proof reveal-independent, and BP sets the news leak multiplier |
+| Leak-proof construction and the mempool front-running hazard | OPEN (O-5) | FP L333-341, L513; BP L1395. Lead ruling: implement FP literally and leave the deadline change to the author. #209 makes the leak proof reveal-independent, and BP sets the news leak multiplier; implemented as RL-8 |
 | Leak penalty enforcement moment | OPEN (O-16) | FP L341 acknowledges the withdrawal window before enforcement without fixing when enforcement happens |
 | Stake finalization (`Pending -> Active`) | OPEN (O-6) | BP L805, L952 |
-| Auto-exit after missed rounds | OPEN (O-7) | BP L1004 is a SHOULD. Lead ruling: not implemented; non-participation events are emitted |
+| Auto-exit after missed rounds | OPEN (O-7) | BP L1004 is a SHOULD. Lead ruling: not implemented; non-participation events are emitted (RL-10) |
 | Legacy reward fields | RB | BP L238, L601; the round reward floor is derived (`decisions.md`, D-006) |
 | Exact numerical comparisons | RS | FP L268, L302, L318, L457, L488 define the floors; integer forms exist (`decisions.md`, D-003) |
 | Reputation decay arithmetic | OPEN (O-10) | BP L1159-1161; FP L541, L513 |
@@ -100,7 +101,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Gap | Class | Basis and applicability |
 |---|---|---|
 | No owner, pause or upgrade | RS | FP L189; #183 |
-| Gas cap per transfer in permissionless collection | RS | FP L509 requires batch payouts to settle independently and a rejected transfer to stay reserved. Third-party triggers and every multi-entry batch are capped; a single collection by the owner or its receiving address forwards all gas (`contracts/src/core/PullPayment.sol`) |
+| Gas cap per transfer in permissionless collection | RS | FP L509 requires batch payouts to settle independently and a rejected transfer to stay reserved. Implemented as RL-6 |
 | Receiving-address resolution at payment | RS | FP L499-511: direct-call authorization; signed updates are optional |
 | Wallet fixed at accrual | PG | CP L177 contradicts FP L507, so it stays public-goods-only |
 | Funding allocation: proportional shares, caps, holdback, accrual | PG | CP L163-177; news has no beneficiary funding |
