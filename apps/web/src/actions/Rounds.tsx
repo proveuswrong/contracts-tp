@@ -373,6 +373,11 @@ export function RoundActions(props: SlotProps["round.actions"]) {
 				/>
 			) : phase === "finished" ? (
 				<Settlement round={round} />
+			) : phase === "returned" ? (
+				<>
+					<p>No vote took place. There are no seats to settle.</p>
+					{round.isAppeal && <Retry round={round} />}
+				</>
 			) : (
 				<>
 					{phase === "proof" ? (

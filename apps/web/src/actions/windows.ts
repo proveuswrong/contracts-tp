@@ -80,12 +80,17 @@ export function queueStep(
 export function roundStep(
 	round: Pick<
 		RelevanceRound,
-		"status" | "commitClosesAt" | "revealClosesAt" | "proofClosesAt"
+		| "status"
+		| "cancelReason"
+		| "commitClosesAt"
+		| "revealClosesAt"
+		| "proofClosesAt"
 	>,
 	now: bigint,
 ) {
-	if (round.status === "Finalized" || round.status === "Cancelled")
+	if (round.status === "Finalized" || round.cancelReason === "QuorumFailed")
 		return "finished";
+	if (round.status === "Cancelled") return "returned";
 	if (round.status === "Scheduled") return "draft";
 	if (now < round.commitClosesAt) return "commit";
 	if (now < round.revealClosesAt) return "reveal";
@@ -98,6 +103,7 @@ type Slate = Pick<
 	"levelStatus" | "outcome" | "admissionClosesAt" | "fundingClosesAt"
 > & { positions: readonly Pick<AppealPosition, "fullyFunded">[] };
 export function appealStep(level: Slate, now: bigint) {
+	if (level.levelStatus === "Adjudicated") return "finished";
 	if (level.levelStatus === "JuryActive") return "wait";
 	if (level.levelStatus === "ContestedAwaitingJury") return "schedule";
 	if (level.outcome !== "Open" && level.outcome !== "Contested")

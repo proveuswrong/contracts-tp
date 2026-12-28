@@ -213,8 +213,9 @@ export function AppealActions({ chain, level }: SlotProps["appeal.actions"]) {
 						review: (
 							<p>
 								Commit the appeal jury for level {level.level}. Reserve up to{" "}
-								<EthAmount wei={level.maxFeeWei} /> from the pool and contest
-								for its service fees. This does not make you a juror.
+								<EthAmount wei={level.maxFeeWei} /> for service fees. The pool
+								pays first; the contest pot covers any shortfall. This does not
+								make you a juror.
 							</p>
 						),
 						result:

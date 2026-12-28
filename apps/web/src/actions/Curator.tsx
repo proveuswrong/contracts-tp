@@ -222,9 +222,11 @@ function Staking({ pool, account }: { pool: Pool; account: Address }) {
 										the pool if none is coherent.
 									</p>
 									<p>
-										A revealed seat’s surviving lock stays locked until the
-										appeal chain is final and the committee settles. There is no
-										time limit because appeal depth is unlimited.
+										If quorum fails, timely revealers recover their remaining
+										locks at seat settlement. If a ruling is issued, those locks
+										stay until the appeal chain is final and the committee
+										settles. There is no time limit because appeal depth is
+										unlimited.
 									</p>
 									<p>
 										A valid leak report can confiscate up to{" "}

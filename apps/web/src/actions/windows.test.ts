@@ -82,6 +82,7 @@ test("a queue cancellation needs the right owner and a live cancellation window,
 test("the proof interval holds issuance even after the last reveal", () => {
 	const round = {
 		status: "CommitOpen",
+		cancelReason: null,
 		commitClosesAt: 10n,
 		revealClosesAt: 20n,
 		proofClosesAt: 30n,
@@ -91,6 +92,15 @@ test("the proof interval holds issuance even after the last reveal", () => {
 	assert.equal(roundStep(round, 20n), "proof");
 	assert.equal(roundStep(round, 30n), "issue");
 	assert.equal(roundStep({ ...round, status: "Finalized" }, 30n), "finished");
+	const cancelled = { ...round, status: "Cancelled" } as const;
+	assert.equal(
+		roundStep({ ...cancelled, cancelReason: "QuorumFailed" }, 30n),
+		"finished",
+	);
+	assert.equal(
+		roundStep({ ...cancelled, cancelReason: "DraftCapExhausted" }, 30n),
+		"returned",
+	);
 });
 
 test("a funded contest cannot skip admission and cannot ignore an underfunded third position", () => {
@@ -111,6 +121,10 @@ test("a funded contest cannot skip admission and cannot ignore an underfunded th
 	assert.equal(appealStep(open, 10n), "fund");
 	assert.equal(appealStep(open, 20n), "resolve");
 	assert.equal(appealStep({ ...open, levelStatus: "JuryActive" }, 20n), "wait");
+	assert.equal(
+		appealStep({ ...open, levelStatus: "Adjudicated" }, 20n),
+		"finished",
+	);
 	assert.equal(
 		appealStep({ ...open, levelStatus: "ContestedAwaitingJury" }, 20n),
 		"schedule",
