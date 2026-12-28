@@ -36,6 +36,7 @@ contract ChallengeQueueTest is AccuracyFixture {
         uint256 end = manager.challenge(next).cancellationWindowEndsAt;
         uint256 firstWindow = end - vm.getBlockTimestamp();
         assertEq(firstWindow, 1 days);
+        assertEq(manager.cancellationWindowSeconds(), firstWindow);
         assertEq(manager.challenge(behind).cancellationWindowEndsAt, 0);
         assertEq(manager.queue(id).activeChallengeId, 0);
         assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Challenged));

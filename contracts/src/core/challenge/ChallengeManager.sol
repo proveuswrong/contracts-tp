@@ -88,6 +88,10 @@ contract ChallengeManager is IChallengeManager {
         if (msg.sender != address(subject)) revert NotParty();
     }
 
+    function cancellationWindowSeconds() external pure returns (uint256) {
+        return CANCELLATION_WINDOW;
+    }
+
     function quoteChallenge(uint256 claimId) external view returns (ChallengeQuote memory) {
         return _quote(subject.challengeTarget(claimId));
     }

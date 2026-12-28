@@ -115,6 +115,7 @@ interface IChallengeManager is IArbitrable, IAccuracyCredits {
     event DisputeUpdated(uint256 indexed disputeId, uint256 indexed challengeId, AccuracyDispute data);
     event EvidenceAdded(uint256 indexed itemId, uint256 indexed challengeId, EvidenceItem data);
 
+    function cancellationWindowSeconds() external pure returns (uint256);
     function quoteChallenge(uint256 claimId) external view returns (ChallengeQuote memory);
     function fileChallenge(
         uint256 claimId,
