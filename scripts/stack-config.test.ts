@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+	DEV_PATHS,
+	getSyntheticAccount,
+	resolveStackPorts,
+	resolveStackUrls,
+	STACK_CHAIN_ID,
+	STACK_HOST,
+	STACK_PORTS,
+	STACK_URLS,
+	SYNTHETIC_ACCOUNTS,
+	type SyntheticAccountId,
+} from "./stack-config.ts";
+
+describe("stack-config", () => {
+	it("defines unique non-default ports avoiding 8545", () => {
+		const values: number[] = Object.values(STACK_PORTS);
+		assert.equal(new Set(values).size, values.length);
+		assert.ok(!values.includes(8545));
+		assert.equal(STACK_HOST, "127.0.0.1");
+		assert.equal(STACK_CHAIN_ID, 31337);
+		assert.equal(STACK_URLS.rpc, `http://${STACK_HOST}:${STACK_PORTS.chain}`);
+		assert.equal(STACK_URLS.gateways.length, 2);
+		assert.equal(STACK_URLS.indexers.length, 2);
+	});
+
+	it("applies port offset and per-service overrides", () => {
+		const shifted = resolveStackPorts({ TRUTH_POST_PORT_OFFSET: "100" });
+		assert.equal(shifted.chain, STACK_PORTS.chain + 100);
+		assert.equal(shifted.web, STACK_PORTS.web + 100);
+
+		const overridden = resolveStackPorts({
+			TRUTH_POST_CHAIN_PORT: "29100",
+			TRUTH_POST_WEB_PORT: "29170",
+		});
+		assert.equal(overridden.chain, 29100);
+		assert.equal(overridden.web, 29170);
+		const urls = resolveStackUrls(overridden);
+		assert.equal(urls.rpc, "http://127.0.0.1:29100");
+		assert.equal(urls.web, "http://127.0.0.1:29170");
+	});
+
+	it("rejects out-of-range, non-integer, and colliding ports", () => {
+		assert.throws(
+			() => resolveStackPorts({ TRUTH_POST_CHAIN_PORT: "80" }),
+			/port/i,
+		);
+		assert.throws(
+			() => resolveStackPorts({ TRUTH_POST_CHAIN_PORT: "70000" }),
+			/port/i,
+		);
+		assert.throws(
+			() => resolveStackPorts({ TRUTH_POST_CHAIN_PORT: "abc" }),
+			/integer/i,
+		);
+		assert.throws(
+			() =>
+				resolveStackPorts({
+					TRUTH_POST_GATEWAY_SECONDARY_PORT: String(STACK_PORTS.gatewayPrimary),
+				}),
+			/duplicate/i,
+		);
+	});
+
+	it("keeps dev state paths under .dev/ and derives unique synthetic accounts", () => {
+		const devPaths = Object.values(DEV_PATHS);
+		assert.ok(devPaths.length > 0);
+		for (const p of devPaths) {
+			assert.ok(p === ".dev" || p.startsWith(".dev/"), `unexpected path: ${p}`);
+		}
+		const addresses = SYNTHETIC_ACCOUNTS.map((a) => a.address.toLowerCase());
+		assert.equal(new Set(addresses).size, SYNTHETIC_ACCOUNTS.length);
+		assert.equal(getSyntheticAccount("deployer").index, 0);
+		assert.equal(
+			getSyntheticAccount("deployer").address,
+			"0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+		);
+		const alice = getSyntheticAccount("authorAlice");
+		assert.equal(alice.index, 1);
+		assert.equal(alice.outlet, "Meridian Dispatch");
+		assert.ok(alice.label.includes(alice.outlet));
+	});
+
+	it("throws when looking up an unknown synthetic account", () => {
+		assert.throws(
+			() => getSyntheticAccount("missingAccount" as SyntheticAccountId),
+			/Unknown synthetic account/,
+		);
+	});
+});

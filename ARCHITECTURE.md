@@ -52,3 +52,11 @@ The interface reads from an indexer when one is healthy and falls back to direct
 content manifests when none is. Feed eligibility and ranking are computed by one function in the
 client library, which both the indexer and the fallback path call. Content is fetched from any
 configured gateway and verified against its identifier before use.
+
+## Local stack
+
+`scripts/stack-config.ts` (exported as `@truth-post/stack/config`) is the single definition of
+local loopback service ports, `.dev/` runtime paths and development timing defaults, and re-exports
+deterministic Anvil test accounts derived in `scripts/synthetic-accounts.ts`. Only `scripts` and
+`e2e` import this module; gateways and indexers receive endpoints via CLI flags, and `apps/web`
+reads the generated runtime configuration file so the interface remains independent of the stack.
