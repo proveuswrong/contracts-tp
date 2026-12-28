@@ -66,7 +66,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Ordinary resumption after an appeal hold | RS | One full cadence after the last hold ends, with no catch-up backlog (FP L421). This is shared scheduling text, so it applies to news |
 | Retry and replacement anchor | OPEN (O-3) | FP L423 "existing cadence"; BP L783, L984-985, L1000 |
 | Appeal jury draw failure | OPEN (O-4) | FP L513 lists exceptional cancellation outcomes as open work |
-| Representation bounds on appeal targets, stake totals and seats | OPEN (O-15) | FP L513 leaves numerical representation open. The stake bound is about 7.9e10 whole tokens at 18 decimals, so it could bind a high-supply utility token |
+| Representation bounds on stake, seats, timestamps, durations and appeal targets | OPEN (O-15) | FP L513 leaves numerical representation open; the limits and their consequences are listed in `open-questions.md` |
 | Immediate ordinary retry | RB | None for news (BP L783, L984, L1012) |
 | Scheduler order | RB | BP L970-971; the funding reservation is a pool constant, so funding cannot reorder |
 | Fresh nomination for changed work | PG | CP L157; news reassesses the pinned revision under BP |
