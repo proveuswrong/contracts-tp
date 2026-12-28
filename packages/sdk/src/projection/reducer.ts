@@ -22,6 +22,7 @@ import {
 	zeroAddress,
 } from "viem";
 import { appealEntitlementIds, juryFeeEntitlementIds } from "../chain/index.ts";
+import { budgetBalanceWei } from "../chain/pools.ts";
 import { PROPOSAL_GRID, SECONDS_PER_30_DAYS } from "../constants.ts";
 import type { DeploymentConfig } from "../deployment.ts";
 import { evaluateConfidenceAtBlock } from "../feed.ts";
@@ -2090,7 +2091,7 @@ export function materializeDeploymentDataset(
 		(budget) => ({
 			deploymentId,
 			poolId: budget.poolId,
-			balanceWei: budget.reservedWei + budget.unencumberedWei,
+			balanceWei: budgetBalanceWei(budget),
 			reservedWei: budget.reservedWei,
 			unencumberedWei: budget.unencumberedWei,
 			utilityTokenBalance: budget.utilityTokenBalance,

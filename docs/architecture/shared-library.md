@@ -40,6 +40,8 @@ equal records; a
 locked appeal contribution, which owes nothing yet, appears only as a payment, never as an
 entitlement. Challenge, dispute and evidence records come from the challenge manager's views
 rather than its events, so a dispute's phase is the arbitrator's at the read block even when no
-event has recorded it. Its tests
+event has recorded it. `createChainSourceHandle` offers these reads to failover as a source of kind
+`chain` whose freshness is the chain head; a pool record from it has no health, which summarizes
+indexed history, and reads that need an indexer reject with `IndexerRequiredError`. Its tests
 deploy the protocol onto a fresh anvil from the contracts directory, configurable through
 `TRUTH_POST_CONTRACTS_DIR`.
