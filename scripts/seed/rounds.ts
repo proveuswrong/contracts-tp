@@ -162,10 +162,12 @@ export async function seedRounds(
 				curator,
 			),
 		);
-	const revealAll = (key: RoundKey) =>
-		eachSeat(key, ({ curator, ...opening }) =>
+	async function revealAll(key: RoundKey) {
+		await until((await round(key)).timetable.commitDeadline);
+		await eachSeat(key, ({ curator, ...opening }) =>
 			send(sdk.prepareReveal({ deployment, ...opening }), curator),
 		);
+	}
 	async function complete(key: RoundKey) {
 		await until((await round(key)).timetable.proofCutoff);
 		await send(sdk.prepareComplete({ deployment, roundId: roundIds[key] }));
@@ -228,10 +230,7 @@ export async function seedRounds(
 		}),
 		reporter,
 	);
-	for (const key of revealing) {
-		await until((await round(key)).timetable.commitDeadline);
-		await revealAll(key);
-	}
+	for (const key of revealing) await revealAll(key);
 	for (const key of mature) await complete(key);
 	await fund("forfeiture");
 	await fund(appealedStory);
@@ -258,7 +257,6 @@ export async function seedRounds(
 	roundIds[appealRound] = await read.currentAttempt(juryId);
 	await draft(appealRound);
 	await commitAll(appealRound);
-	await until((await round(appealRound)).timetable.commitDeadline);
 	await revealAll(appealRound);
 	await complete(appealRound);
 	await until((await level(appealRound)).admissionClosesAt);
@@ -279,27 +277,23 @@ export async function seedRounds(
 	await open(["funding", "amended"]);
 	await commitAll("funding");
 	await commitAll("amended");
-	await until((await round("funding")).timetable.commitDeadline);
 	await revealAll("funding");
 	await revealAll("amended");
 	await open(["admission"]);
 	await commitAll("admission");
-	await until((await round("admission")).timetable.commitDeadline);
 	await revealAll("admission");
 	await open(["proof"]);
 	await commitAll("proof");
-	await until((await round("proof")).timetable.commitDeadline);
+	await revealAll("proof");
 	await complete("funding");
 	await complete("amended");
 	await fund("funding");
 	await fund("amended");
-	await revealAll("proof");
 	await open(["reveal"]);
 	await commitAll("reveal");
-	await until((await round("reveal")).timetable.commitDeadline);
+	await revealAll("reveal");
 	await complete("admission");
 	await fund("admission");
-	await revealAll("reveal");
 	await open(["commit"]);
 	await context.amend();
 
