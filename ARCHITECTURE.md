@@ -54,6 +54,15 @@ draft to issuance and committee settlement, and calls the appeal module at each 
 `OrdinaryRoundScheduler` is the item registry's lifecycle listener and owns ordinary-round
 exclusivity, the due order and the appeal-hold resumption it reads from the appeal module.
 
+### Appeals
+
+`contracts/src/core/appeals/IAppealChains.sol` is the appeal module's seam. The relevance engine
+reports every valid issuance to it, and the scheduler reports terminal exits. The module opens shared
+appeal juries through `IAppealJuryProvider`. It is the single source of each revision's adopted score
+and its origin, of the ordinary-round hold, and of each committee's coherence reference. It holds
+backer ETH, separate from the pool budget, and pays it to each backer's current receiving address.
+Window closures, funding outcomes and chain finality are functions of recorded state and time.
+
 ## Interface
 
 `apps/web/src/wallet` checks the signing account and network independently of reading. It uses

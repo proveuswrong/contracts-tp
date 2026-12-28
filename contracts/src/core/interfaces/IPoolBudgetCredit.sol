@@ -6,7 +6,8 @@ interface IPoolBudgetCredit {
     enum Inflow {
         TopUp,
         ChallengeTax,
-        FailedChallengeShare
+        FailedChallengeShare,
+        AppealRoundingRemainder
     }
 
     /// @notice Credits `msg.value` to the pool's unencumbered service budget. Open to any address.
