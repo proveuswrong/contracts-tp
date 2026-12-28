@@ -485,6 +485,52 @@ describe("Indexer HTTP server conformance and fault switches", () => {
 		}
 	});
 
+	it("preserves readModel base.lagBlocks across multi-deployment heads and adds serveStaleBlocks delta", async () => {
+		const baseLag = 3n;
+		const staleBlocks = 2;
+		const multiDepHead = 1322n;
+		const staleHead = multiDepHead - BigInt(staleBlocks);
+		const liveSource = createInMemoryReadSource(
+			createTestDataset(multiDepHead),
+		);
+		const staleSource = createInMemoryReadSource(createTestDataset(staleHead));
+		const multiDepReadModel: ReadModel = {
+			...liveSource,
+			async getHealth() {
+				const base = await liveSource.getHealth();
+				return {
+					...base,
+					headBlock: multiDepHead,
+					chainHeadBlock: multiDepHead,
+					lagBlocks: baseLag,
+				};
+			},
+			getSnapshotAt(blockNumber: bigint): ReadSource | null {
+				return blockNumber === staleHead ? staleSource : null;
+			},
+		};
+
+		const multiServer = await createIndexerServer({
+			readModel: multiDepReadModel,
+			port: 0,
+			enableFaultSwitches: true,
+		});
+		try {
+			const client = createIndexerClient({ baseUrl: multiServer.baseUrl });
+			const baseHealth = await client.getHealth();
+			assert.equal(baseHealth.headBlock, multiDepHead);
+			assert.equal(baseHealth.chainHeadBlock, multiDepHead);
+			assert.equal(baseHealth.lagBlocks, baseLag);
+
+			await client.setFaults({ serveStaleBlocks: staleBlocks });
+			const staleHealth = await client.getHealth();
+			assert.equal(staleHealth.headBlock, staleHead);
+			assert.equal(staleHealth.lagBlocks, baseLag + BigInt(staleBlocks));
+		} finally {
+			await multiServer.close();
+		}
+	});
+
 	it("enforces failRequests, stopFollowing, and serveStaleBlocks fault switches", async () => {
 		const client = createIndexerClient({ baseUrl: server.baseUrl });
 

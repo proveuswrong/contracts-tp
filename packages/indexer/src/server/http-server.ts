@@ -383,8 +383,13 @@ export async function createIndexerServer(
 			liveChainHead !== null && liveChainHead > base.chainHeadBlock
 				? liveChainHead
 				: base.chainHeadBlock;
-		const lagBlocks =
+		const staleDelta =
+			base.headBlock > effectiveHead ? base.headBlock - effectiveHead : 0n;
+		const computedLag =
 			chainHeadBlock > effectiveHead ? chainHeadBlock - effectiveHead : 0n;
+		const preservedBaseLag = base.lagBlocks + staleDelta;
+		const lagBlocks =
+			computedLag > preservedBaseLag ? computedLag : preservedBaseLag;
 		const deployments =
 			effectiveHead === base.headBlock
 				? base.deployments
