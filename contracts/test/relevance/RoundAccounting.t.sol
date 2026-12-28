@@ -10,7 +10,7 @@ import {CancelReason, RoundKind, RoundStatus, Timetable} from "../../src/core/re
 import {AppealJuryRequest} from "../../src/core/appeals/IAppealChains.sol";
 import {AssessmentTarget} from "../../src/core/interfaces/ICurationSubject.sol";
 import {IPoolBudgetCredit} from "../../src/core/interfaces/IPoolBudgetCredit.sol";
-import {RelevanceParams} from "../../src/core/PoolTypes.sol";
+import {RelevanceParams, REPORT_GRID} from "../../src/core/PoolTypes.sol";
 
 /// @notice Who a round pays and penalizes, for ordinary and appeal juries alike.
 contract RoundAccountingTest is RelevanceFixture {
@@ -24,6 +24,7 @@ contract RoundAccountingTest is RelevanceFixture {
     uint256 internal constant ALL_STEPS = 100;
     uint256 internal constant POOL_BUDGET = 1 ether;
     uint256 internal constant REVEALED_FEES = REVEALED_SEATS * FEE;
+    uint256 internal constant SUBSIDIZED_POOL = POOL + 1;
     address internal immutable absent = makeAddr("absent");
     address internal immutable outlier = dave;
 
@@ -46,9 +47,16 @@ contract RoundAccountingTest is RelevanceFixture {
     }
 
     function openAppeal(uint256 plannedSeats) internal returns (uint256 juryId, uint256 roundId) {
+        (juryId, roundId,) = openAppealIn(POOL, plannedSeats);
+    }
+
+    function openAppealIn(uint256 poolId, uint256 plannedSeats)
+        internal
+        returns (uint256 juryId, uint256 roundId, uint256 reserved)
+    {
         vm.roll(block.number + 1);
         AssessmentTarget memory target = AssessmentTarget(1, keccak256("target"));
-        (juryId,) = appeals.openJury(engine, AppealJuryRequest(POOL, ITEM, target, 1, plannedSeats));
+        (juryId, reserved) = appeals.openJury(engine, AppealJuryRequest(poolId, ITEM, target, 1, plannedSeats));
         roundId = engine.currentAttempt(juryId);
     }
 
@@ -344,5 +352,191 @@ contract RoundAccountingTest is RelevanceFixture {
         toProofCutoff(retry);
         engine.complete(retry);
         assertEq(uint8(engine.round(retry).status), uint8(RoundStatus.Finalized));
+    }
+
+    enum Failing {
+        Missing,
+        Late,
+        Invalid,
+        MissingAfterALeak
+    }
+
+    function test_AMissingLateOrInvalidRevealEarnsNothingAndForfeitsItsSurvivingLockAtOnce() public {
+        for (uint256 i; i <= uint256(type(Failing).max); ++i) {
+            uint256 clean = vm.snapshotState();
+            _settleARoundWithOneFailing(Failing(i));
+            vm.revertToState(clean);
+        }
+    }
+
+    function _settleARoundWithOneFailing(Failing failing) private {
+        stakeOneSeatEach();
+        uint256 roundId = openAndDraft();
+        commitAll(roundId);
+        uint256 survivingLock = L;
+        if (failing == Failing.MissingAfterALeak) {
+            survivingLock = L / 2;
+            stake(absent, LEAK_MULTIPLIER * L - survivingLock);
+            vm.prank(reporter);
+            engine.reportLeakOpenly(roundId, absent, MID, salt(absent));
+        }
+        revealFirst(roundId, REVEALED_SEATS);
+        if (failing == Failing.Invalid) {
+            vm.prank(absent);
+            vm.expectRevert(RelevanceEngine.OpeningMismatch.selector);
+            engine.reveal(roundId, MID + 1, salt(absent));
+        }
+        if (failing == Failing.Late) {
+            vm.warp(engine.round(roundId).timetable.revealDeadline);
+            vm.prank(absent);
+            vm.expectRevert(RelevanceEngine.OutsideWindow.selector);
+            engine.reveal(roundId, MID, salt(absent));
+        }
+        toProofCutoff(roundId);
+        engine.complete(roundId);
+        engine.settleSeats(roundId, engine.draftedCurators(roundId));
+        assertEq(budget.entitlement(absent) + budget.entitlement(reporter), 0);
+        assertEq(budget.totals().entitlements, REVEALED_FEES);
+        assertEq(budget.entitlement(alice), FEE);
+        assertEq(stakes.poolTokenBalance(POOL), survivingLock);
+        assertEq(stakes.roundLock(roundId, absent), 0);
+        vm.expectRevert(RelevanceEngine.ChainNotFinal.selector);
+        engine.settleCommittee(roundId, ALL_STEPS);
+    }
+
+    function test_AnAppealJuryReturnsItsUnusedReserveToItsOwnPoolOnly() public {
+        uint256 otherPool = POOL + 1;
+        pools.set(otherPool, params());
+        budget.credit{value: FEE}(otherPool, IPoolBudgetCredit.Inflow.TopUp);
+        bytes memory otherBudget = abi.encode(budget.budget(otherPool));
+        stakeOneSeatEach();
+        (uint256 juryId, uint256 roundId) = openAppeal(JURY_SEATS);
+        assertEq(budget.budget(POOL).unencumberedWei, POOL_BUDGET - JURY_SEATS * FEE);
+        draftNow(roundId);
+        commitAll(roundId);
+        revealFirst(roundId, REVEALED_SEATS);
+        toProofCutoff(roundId);
+        engine.complete(roundId);
+        (, uint256 reserved) = budget.reservation(juryId);
+        assertEq(reserved, 0);
+        assertEq(budget.budget(POOL).reservedWei, 0);
+        assertEq(budget.budget(POOL).unencumberedWei, POOL_BUDGET - REVEALED_FEES);
+        assertEq(abi.encode(budget.budget(otherPool)), otherBudget);
+    }
+
+    function test_ARedirectedFeeChangesNoChargeAndIsPaidOnce() public {
+        uint256 clean = vm.snapshotState();
+        bytes memory withoutALeak = _appealCharges(false);
+        assertEq(budget.entitlement(alice), FEE);
+        vm.revertToState(clean);
+        bytes memory withALeak = _appealCharges(true);
+        assertEq(withALeak, withoutALeak);
+        assertEq(budget.entitlement(alice), 0);
+        assertEq(budget.entitlement(reporter), FEE);
+        assertEq(budget.totals().entitlements, JURY_SEATS * FEE);
+        budget.collect(one(reporter));
+        budget.collect(one(reporter));
+        assertEq(reporter.balance, FEE);
+        assertEq(budget.totals().entitlements, (JURY_SEATS - 1) * FEE);
+        assertEq(budget.budget(SUBSIDIZED_POOL).unencumberedWei + budget.budget(SUBSIDIZED_POOL).reservedWei, 0);
+    }
+
+    function _appealCharges(bool leaked) private returns (bytes memory charges) {
+        uint256 subsidy = 2 * FEE;
+        pools.set(SUBSIDIZED_POOL, params());
+        budget.credit{value: subsidy}(SUBSIDIZED_POOL, IPoolBudgetCredit.Inflow.TopUp);
+        for (uint256 i; i < JURY_SEATS; ++i) {
+            stakeIn(SUBSIDIZED_POOL, jurors()[i], L);
+        }
+        (, uint256 roundId, uint256 reserved) = openAppealIn(SUBSIDIZED_POOL, JURY_SEATS);
+        assertEq(reserved, subsidy);
+        draftNow(roundId);
+        commitAll(roundId);
+        if (leaked) {
+            vm.prank(reporter);
+            engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
+        }
+        revealFirst(roundId, JURY_SEATS);
+        toProofCutoff(roundId);
+        engine.complete(roundId);
+        uint256 contestShare = appeals.contestShares(appeals.rulingCount() - 1);
+        assertEq(contestShare, JURY_SEATS * FEE - subsidy);
+        engine.settleSeats(roundId, engine.draftedCurators(roundId));
+        charges = abi.encode(budget.budget(SUBSIDIZED_POOL), contestShare, budget.totals());
+    }
+
+    function test_AnUnopenedLeakReportFreezesNeitherWithdrawalsNorNewLocks() public {
+        uint256 freeSeats = 2;
+        stakeOneSeatEach();
+        uint256 roundId = openAndDraft();
+        stake(alice, freeSeats * L);
+        commitAll(roundId);
+        bytes32 nonce = keccak256("nonce");
+        engine.registerSealedLeak(
+            roundId, alice, engine.leakSealHash(roundId, alice, reporter, MID, salt(alice), nonce)
+        );
+        stakeOneSeatEach();
+        vm.prank(alice);
+        stakes.withdraw(POOL, freeSeats * L);
+        assertEq(token.balanceOf(alice), freeSeats * L);
+        uint256 later = openIn(POOL, ITEM + 1);
+        draftNow(later);
+        assertEq(stakes.roundLock(later, alice), L);
+        engine.openSealedLeak(roundId, alice, reporter, MID, salt(alice), nonce);
+        assertEq(stakes.leakEscrow(roundId, alice), L);
+        assertEq(stakes.roundLock(roundId, alice), 0);
+        assertEq(stakes.roundLock(later, alice), L);
+    }
+
+    function test_ACommitteeRewardsOnlyItsOwnPenaltiesAndRecordsWhoWasCoherent() public {
+        stakeOneSeatEach();
+        uint256 roundId = openAndDraft();
+        stake(outlier, L);
+        finishWithOneAbsence(roundId);
+        assertEq(stakes.poolTokenBalance(POOL), L);
+        uint256 appealRound = issueUnanimousAppeal(MID);
+        appeals.setCommittee(roundId, true, appealRound);
+        appeals.setCommittee(appealRound, true, appealRound);
+        address[] memory drafted = engine.draftedCurators(roundId);
+        for (uint256 i; i < drafted.length; ++i) {
+            if (drafted[i] == absent) continue;
+            bool coherent = drafted[i] != outlier;
+            vm.expectEmit(address(engine));
+            emit IRelevanceEngine.CommitteeGraded(roundId, drafted[i], appealRound, coherent ? 0 : L, coherent);
+        }
+        engine.settleCommittee(roundId, ALL_STEPS);
+        uint256 share = L / COHERENT_CURATORS;
+        assertEq(stakes.rewardBalance(POOL, alice), share);
+        assertEq(stakes.poolTokenBalance(POOL), L + L % COHERENT_CURATORS);
+        assertEq(stakes.stakeOf(POOL, outlier).deposited, 2 * L);
+        engine.settleCommittee(appealRound, ALL_STEPS);
+        assertEq(stakes.rewardBalance(POOL, alice), share);
+        assertEq(stakes.available(POOL, outlier), 2 * L);
+    }
+
+    function test_AStakeOneUnitShortOfASeatIsNeitherDrawnNorSlashed() public {
+        stake(alice, L - 1);
+        uint256 roundId = openIn(POOL, ITEM);
+        stake(bob, L);
+        draftNow(roundId);
+        assertEq(uint8(engine.round(roundId).cancelReason), uint8(CancelReason.NoBackedSeat));
+        assertEq(stakes.available(POOL, alice), L - 1);
+        assertEq(stakes.available(POOL, bob), L);
+        assertEq(stakes.poolTokenBalance(POOL), 0);
+        stake(alice, 1);
+        roundId = openIn(POOL, ITEM + 1);
+        draftNow(roundId);
+        assertEq(engine.seat(roundId, alice).seats, 1);
+        assertEq(stakes.roundLock(roundId, alice), L);
+        assertEq(stakes.available(POOL, alice), 0);
+    }
+
+    function test_AnAppealJuryMayReportBothEndsAndTheMiddleOfTheScale() public {
+        uint16[3] memory scores = [0, MID, uint16(REPORT_GRID)];
+        for (uint256 i; i < scores.length; ++i) {
+            uint256 roundId = issueUnanimousAppeal(scores[i]);
+            assertEq(uint8(engine.round(roundId).kind), uint8(RoundKind.Appeal));
+            assertEq(appeals.ruling(i).weightedReportSum, uint256(scores[i]) * JURY_SEATS);
+        }
     }
 }
