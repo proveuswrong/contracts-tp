@@ -108,7 +108,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Wallet fixed at accrual | PG | CP L177 contradicts FP L507, so it stays public-goods-only |
 | Funding allocation: proportional shares, caps, holdback, accrual | PG | CP L163-177; news has no beneficiary funding |
 | Joint credit and recusal | PG | CP L79 |
-| Licence of this project | OPEN (O-9) | A decision for the user |
+| Licence of this project | AUTHOR | D-011 in `decisions.md` |
 
 ## Transfers from the public-goods work
 
@@ -137,4 +137,4 @@ Nothing is reusable verbatim.
 
 - [contracts-tp](https://github.com/proveuswrong/contracts-tp) (MIT, Prove Us Wrong 2022): this is the accuracy-only minimum viable product. It has admin-set challenge tax, treasury and dispute parameters, a publishing lock and permissionless categories, and no challenge queue or revision pinning (IR "What Is Implemented On-Chain" and "What Is Missing Relative To The Thesis"). Its appeal default-win logic is unreachable for `Debunked` (IR "Historical appeal-resolution bug and source repair"). Several payouts ignore a failed `send` after clearing the accounting, which breaks the retry rule at FP L509 (IR "ETH transfer reliability"). Its ERC-792 and ERC-1497 wiring and its appeal crowdfunding in the arbitrable contract are a pattern reference only, relevant to O-2.
 - [subgraph-tp](https://github.com/proveuswrong/subgraph-tp) and [webapp-tp](https://github.com/proveuswrong/webapp-tp): these index and render the minimum viable product's events and model, which this implementation does not share. Their LICENSE files are MIT. However, the subgraph's package manifest declares `UNLICENSED` and the web application's declares no licence, so the licence would need confirming before any reuse.
-- WS: a GPL-3.0 off-chain JavaScript game on a Cloudflare worker. It is not normative and is incompatible with this project's MIT files unless the user decides otherwise (O-9).
+- WS: a GPL-3.0 off-chain JavaScript game on a Cloudflare worker. It is not normative; D-011 in `decisions.md` covers reuse of its code.
