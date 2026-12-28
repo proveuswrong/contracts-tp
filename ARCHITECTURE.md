@@ -141,7 +141,9 @@ accounts; no private keys enter the application.
 
 `apps/web/src/actions` derives available actions from claim, queue, jury and appeal states plus
 chain time. It checks filing quotes against client-library pricing before review; the contracts
-remain authoritative at inclusion. It keeps curator openings in encrypted IndexedDB
+remain authoritative at inclusion. Publication stages a manifest, body, evidence and revision
+history locally, verifies the reviewed bytes before upload, and requires at least one matching
+gateway receipt per document before signing. It keeps curator openings in encrypted IndexedDB
 records scoped to deployment, round, signer and commitment. The browser key lives alongside the
 ciphertext and is usable by same-origin code; recovery after storage loss needs a separate
 [passphrase-protected backup](docs/decisions/actions.md).
