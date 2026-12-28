@@ -6,7 +6,7 @@ import {
 	SCORE_ORIGIN_LABEL,
 } from "../../copy/round.ts";
 import { Link } from "../../router/Router.tsx";
-import { roundPath } from "../../routes.ts";
+import { PATTERN, poolSubPath, roundPath } from "../../routes.ts";
 import {
 	DefinitionList,
 	Hash,
@@ -247,6 +247,40 @@ export function EvidenceSection({ detail }: { detail: ClaimDetail }) {
 					))}
 				</ul>
 			)}
+		</Section>
+	);
+}
+
+export function PinnedPoliciesSection({ detail }: { detail: ClaimDetail }) {
+	const { claim, pool } = detail;
+	return (
+		<Section title="Pinned policies">
+			<p>
+				A pool's policies are fixed when it is created. This claim was published
+				under, and is judged against, these versions.
+			</p>
+			<DefinitionList
+				compact
+				items={[
+					{
+						term: "Claim template",
+						detail: `Version ${claim.claimTemplateVersion}`,
+					},
+					{
+						term: "Evidence policy",
+						detail: `Version ${claim.evidencePolicyVersion}`,
+					},
+					{
+						term: "Relevance policy",
+						detail: `Version ${pool.relevancePolicy.version}`,
+					},
+				]}
+			/>
+			<p>
+				<Link to={poolSubPath(PATTERN.policies, pool.poolId)}>
+					Read the pool's policies
+				</Link>
+			</p>
 		</Section>
 	);
 }

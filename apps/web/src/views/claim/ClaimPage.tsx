@@ -16,6 +16,7 @@ import { Loading, NotFound, ReadFailure } from "../ReadFailure.tsx";
 import { ChallengesSection } from "./ChallengesSection.tsx";
 import {
 	EvidenceSection,
+	PinnedPoliciesSection,
 	RoundsSection,
 	VersionHistorySection,
 } from "./RecordSections.tsx";
@@ -158,6 +159,7 @@ function ClaimArticle({ detail }: { detail: ClaimDetail }) {
 			<RoundsSection detail={detail} />
 			<VersionHistorySection detail={detail} />
 			<EvidenceSection detail={detail} />
+			<PinnedPoliciesSection detail={detail} />
 			<Slot name="claim.actions" props={{ detail }} />
 		</article>
 	);
