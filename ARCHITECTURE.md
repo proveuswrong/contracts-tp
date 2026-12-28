@@ -103,11 +103,14 @@ generates, so one build reads any deployment and the app never imports the stack
 and is the only code that touches `window.history`. `apps/web/src/shell/theme.ts` owns the
 reader's light, dark or system theme choice: it alone reads and writes it in local storage and sets
 the document root's theme.
+
 Everything that needs a wallet lives in `apps/web/src/actions` and reaches the reading surfaces
 only through the `ActionExtension` that `apps/web/src/actions/index.ts` exports, typed in
 `apps/web/src/shell/extension.ts`: extra routes, a provider, and panels for named slots that
 receive the read model of the page around them. A slot with no panel renders nothing, so every
 reading page works with no wallet.
+Reading pages and actions both build on `apps/web/src/ui`, the shared accessible primitives; its
+`ToastProvider` owns the transient notifications and their expiry.
 
 The browser-safe `@truth-post/sdk` entry point exports the transaction and hash functions from
 `packages/sdk/src/write`. The ballot form verifies new and recovered openings against the chosen
