@@ -28,7 +28,7 @@ the implementation decisions taken where the specification leaves a choice.
 
 ## Requirements
 
-Node 24 or later, pnpm 10 and Foundry.
+pnpm 10 and Foundry. pnpm runs every script on the Node version pinned in the workspace file.
 
 ```sh
 pnpm install --frozen-lockfile
