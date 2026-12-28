@@ -31,6 +31,10 @@ The two assets never share a ledger. Ether funds author bonds, challenges, the p
 budget, appeal positions and service fees. The utility token backs curator seats and is the only
 asset slashed or redistributed for coherence, non-participation and leaks.
 
+`contracts/src/core/PullPayment.sol` is the capped transfer to a receiving address. A third-party
+trigger calls the receiver with a fixed gas operand and reverts before calling when that gas
+cannot be forwarded, so each receiver's gas use is bounded and a caller cannot fake a rejection.
+
 ### Accuracy
 
 The news pool registry fixes three policy references and pool economics. The claim registry owns
