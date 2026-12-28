@@ -46,6 +46,7 @@ export function createContractReads({
 		relevanceScore: (claimId: bigint) => claims.relevanceScore([claimId]),
 		challenge: (id: bigint) => challenge.challenge([id]),
 		quoteChallenge: (id: bigint) => challenge.quoteChallenge([id]),
+		cancellationWindowSeconds: () => challenge.cancellationWindowSeconds(),
 		refundAvailable: (id: bigint) => challenge.refundAvailable([id]),
 		dispute: (id: bigint) => challenge.dispute([id]),
 		creditOf: (account: Address) => challenge.creditOf([account]),

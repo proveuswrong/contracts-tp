@@ -138,8 +138,9 @@ the content client over the configured gateways, and each result names the sourc
 if it cannot, the reader sees why the record is unusable and how the stack provides it.
 
 `apps/web/src/actions/index.ts` connects the wallet and transaction provider through the
-`ActionExtension` in `apps/web/src/shell/extension.ts`. It supports extra routes and panels receiving the surrounding page's
-read model. Reading never requires a wallet. A shared review dialog shows the signer, network,
+`ActionExtension` in `apps/web/src/shell/extension.ts`. It registers the authoring route and
+claim and challenge panels. Panels receive the page’s read model; contract reads refresh
+prices and targets before signing. Reading never requires a wallet. A shared review dialog shows the signer, network,
 costs and consequences before publishing documents or asking the wallet to sign. It tracks
 submission and receipts independently of page navigation.
 Reading pages and actions both build on `apps/web/src/ui`, the shared accessible primitives; its

@@ -5,6 +5,17 @@ import {
 	quoteChallengePricing,
 } from "@truth-post/sdk";
 
+export function expectedPosition({
+	activeChallengeId,
+	queuedChallengeCount,
+}: {
+	activeChallengeId: bigint | null;
+	queuedChallengeCount: number | bigint;
+}) {
+	const queued = BigInt(queuedChallengeCount);
+	return activeChallengeId || queued ? queued + 1n : null;
+}
+
 export function filing(
 	quote: Omit<ChallengePricingQuote, "totalValueWei">,
 	policy: Pick<
