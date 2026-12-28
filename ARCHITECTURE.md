@@ -206,7 +206,10 @@ signalled; process groups are stopped with `SIGTERM`, escalating to `SIGKILL` if
 grace period, on `stop`, `stopAll`, unexpected child exit, and `SIGINT`/`SIGTERM`/`SIGHUP` or
 synchronous `exit` (`SIGKILL`) once `installSignalHandlers` is registered), port readiness probes,
 Anvil JSON-RPC time travel, atomic runtime-config generation validated through `@truth-post/sdk`'s
-`parseDeploymentConfig`, and pool policy-fixture hashing.
+`parseDeploymentConfig`, pool policy-fixture hashing, and reusable service launchers
+(`scripts/lib/services.ts`, exported as `@truth-post/stack/services`) for Anvil, Foundry contract
+deployment, SDK ABI generation, independent content gateways, independent indexers, Vite web app
+serving `/runtime-config.json`, and allowlist-bounded `.dev/` state resets.
 `fixtures/pools/` holds the synthetic pool policy documents (`truth-post-news`,
 `civic-infrastructure`, `legacy-wire`); `scripts/lib/policy-fixtures.ts` derives each pool's
 `pool-package.json` and `fixtures/policy-refs.json` (consumed by Foundry deployment) from those

@@ -3,7 +3,12 @@
 	"private": true,
 	"type": "module",
 	"exports": {
-		"./config": "./stack-config.ts"
+		"./config": "./stack-config.ts",
+		"./services": "./lib/services.ts",
+		"./process-manager": "./lib/process-manager.ts",
+		"./ports": "./lib/ports.ts",
+		"./rpc": "./lib/rpc.ts",
+		"./runtime-config": "./lib/runtime-config.ts"
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit",
