@@ -23,7 +23,6 @@
 	},
 	"dependencies": {
 		"@truth-post/content": "workspace:*",
-		"@truth-post/indexer": "workspace:*",
 		"@truth-post/sdk": "workspace:*",
 		"viem": "catalog:"
 	}

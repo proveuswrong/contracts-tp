@@ -99,9 +99,6 @@ importers:
       '@truth-post/content':
         specifier: workspace:*
         version: link:../packages/content
-      '@truth-post/indexer':
-        specifier: workspace:*
-        version: link:../packages/indexer
       '@truth-post/sdk':
         specifier: workspace:*
         version: link:../packages/sdk
