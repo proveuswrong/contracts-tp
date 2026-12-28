@@ -16,6 +16,8 @@ export type PreparedCall = Readonly<{
 	value: bigint;
 }>;
 
+const TIMESTAMP_ROLLOVER_RESERVE = 10_000n;
+
 export async function submitPreparedCall({
 	publicClient,
 	walletClient,
@@ -44,14 +46,16 @@ export async function submitPreparedCall({
 		chain.id === foundry.id &&
 		account.type === "json-rpc" &&
 		walletClient.transport.type === "http";
-	const gasLimit = httpRpcAccountOnFoundryChain
-		? {
-				gas: await publicClient.estimateGas({
-					...request,
-					blockTag: "pending",
-				}),
-			}
-		: {};
+	async function pendingGasLimit() {
+		const blockTag = "pending";
+		const [estimate, block] = await Promise.all([
+			publicClient.estimateGas({ ...request, blockTag }),
+			publicClient.getBlock({ blockTag }),
+		]);
+		const padded = estimate + TIMESTAMP_ROLLOVER_RESERVE;
+		return { gas: padded < block.gasLimit ? padded : block.gasLimit };
+	}
+	const gasLimit = httpRpcAccountOnFoundryChain ? await pendingGasLimit() : {};
 	const hash = await walletClient.sendTransaction({
 		...request,
 		...gasLimit,
