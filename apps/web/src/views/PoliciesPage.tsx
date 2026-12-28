@@ -1,26 +1,17 @@
-import {
-	type ClaimTemplate,
-	ClaimTemplateSchema,
-	type EvidencePolicy,
-	EvidencePolicySchema,
-	type RelevancePolicy,
-	RelevancePolicySchema,
-	type Schema,
+import type {
+	ClaimTemplate,
+	EvidencePolicy,
+	RelevancePolicy,
 } from "@truth-post/content";
-import {
-	BPS,
-	formatInteger,
-	type PolicyRef,
-	type Pool,
-	WAD,
-} from "@truth-post/sdk";
+import { BPS, formatInteger, type Pool, WAD } from "@truth-post/sdk";
 import type { ReactNode } from "react";
 import { formatDuration } from "../format/time.ts";
 import type { RouteProps } from "../router/Router.tsx";
 import { PARAM, parseId } from "../routes.ts";
 import { DataSources } from "../shell/DataSources.tsx";
+import type { PolicyDocuments, PolicyKind } from "../shell/policyDocument.ts";
 import { useShell } from "../shell/ShellContext.tsx";
-import { useContent } from "../shell/useContent.ts";
+import { usePolicyDocument } from "../shell/usePolicyDocument.ts";
 import { useRead } from "../shell/useRead.ts";
 import {
 	DefinitionList,
@@ -154,18 +145,19 @@ function RelevancePolicyDoc({ doc }: { doc: RelevancePolicy }) {
 	);
 }
 
-function PolicyDocument<T>({
+function PolicyDocument<K extends PolicyKind>({
 	title,
-	policy,
-	schema,
+	kind,
+	pool,
 	render,
 }: {
 	title: string;
-	policy: PolicyRef;
-	schema: Schema<T>;
-	render: (doc: T) => ReactNode;
+	kind: K;
+	pool: Pool;
+	render: (doc: PolicyDocuments[K]) => ReactNode;
 }) {
-	const doc = useContent(policy.cid, schema);
+	const policy = pool[kind];
+	const doc = usePolicyDocument(pool, kind);
 	return (
 		<Section title={`${title}, version ${policy.version}`}>
 			<p className="meta">
@@ -183,6 +175,22 @@ function PolicyDocument<T>({
 							No gateway returned a document matching the pinned identifier. The
 							identifier above is the on-chain commitment.
 						</p>
+					</Notice>
+				) : null}
+				{doc.state === "inconsistent" ? (
+					<Notice
+						tone="caution"
+						title={`${title} contradicts the pool's reference`}
+					>
+						<p>
+							It is not shown as this pool's policy. The identifiers above are
+							the on-chain commitment.
+						</p>
+						<ul>
+							{doc.problems.map((problem) => (
+								<li key={problem}>{problem}</li>
+							))}
+						</ul>
 					</Notice>
 				) : null}
 				{doc.state === "ok" ? render(doc.value) : null}
@@ -328,20 +336,20 @@ export function PoliciesPage({ params }: RouteProps) {
 			<DataSources answer={record} />
 			<PolicyDocument
 				title="Claim template"
-				policy={pool.claimTemplate}
-				schema={ClaimTemplateSchema}
+				pool={pool}
+				kind="claimTemplate"
 				render={(doc) => <ClaimTemplateDoc doc={doc} />}
 			/>
 			<PolicyDocument
 				title="Evidence policy"
-				policy={pool.evidencePolicy}
-				schema={EvidencePolicySchema}
+				pool={pool}
+				kind="evidencePolicy"
 				render={(doc) => <EvidencePolicyDoc doc={doc} />}
 			/>
 			<PolicyDocument
 				title="Relevance policy"
-				policy={pool.relevancePolicy}
-				schema={RelevancePolicySchema}
+				pool={pool}
+				kind="relevancePolicy"
 				render={(doc) => <RelevancePolicyDoc doc={doc} />}
 			/>
 			<Parameters pool={pool} />
