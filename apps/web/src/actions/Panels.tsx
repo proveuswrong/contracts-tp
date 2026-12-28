@@ -2,6 +2,7 @@ import { PARAM, PATTERN } from "../routes.ts";
 import { type ActionExtension, Link } from "../shell/index.ts";
 import { WalletMenu } from "../wallet/Wallet.tsx";
 import { ClaimActions } from "./Accuracy.tsx";
+import { AppealActions, PositionActions } from "./Appeals.tsx";
 import { AuthorPage } from "./Author.tsx";
 import { ChallengeActions } from "./Challenges.tsx";
 import { CuratePage, curatePath } from "./Curator.tsx";
@@ -42,5 +43,7 @@ export const actionExtension: ActionExtension = {
 		),
 		"challenge.actions": ChallengeActions,
 		"round.actions": RoundActions,
+		"appeal.actions": AppealActions,
+		"appeal.position": PositionActions,
 	},
 };

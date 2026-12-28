@@ -140,7 +140,7 @@ Feeds are indexer-only reads: when no indexer answers, the page says so rather t
 partial view from the chain.
 
 `apps/web/src/actions/index.ts` registers wallet and transaction providers, author and curator
-routes, and claim, challenge and round panels via `ActionExtension`. Panels receive page data
+routes, and claim, challenge, round and appeal panels via `ActionExtension`. Panels receive page data
 and check targets on chain. Reading requires no wallet. A shared dialog shows signer, network,
 costs and consequences before upload or signature and tracks receipts across navigation.
 Reading pages and actions both build on `apps/web/src/ui`, the shared accessible primitives; its
