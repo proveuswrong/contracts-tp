@@ -1,16 +1,24 @@
+import { FEED_VIEWS, type FeedView } from "@truth-post/sdk";
 import type { ReactNode } from "react";
 import {
 	type RouteDefinition,
 	RouterProvider,
 	useMatchedRoute,
 } from "./router/Router.tsx";
-import { PAGE_TITLE, PATTERN, type ReadingPage, SITE_NAME } from "./routes.ts";
+import {
+	FEED_PAGE,
+	PAGE_TITLE,
+	PATTERN,
+	type ReadingPage,
+	SITE_NAME,
+} from "./routes.ts";
 import { RUNTIME_CONFIG_HINT, RUNTIME_CONFIG_PATH } from "./runtimeConfig.ts";
 import { ActionProvider, withActionRoutes } from "./shell/actionMount.tsx";
 import { Layout } from "./shell/Layout.tsx";
 import { type ConfigState, ShellProvider } from "./shell/ShellContext.tsx";
 import { Notice, ToastProvider } from "./ui/index.ts";
 import { DirectoryPage } from "./views/DirectoryPage.tsx";
+import { FeedPage } from "./views/FeedPage.tsx";
 
 function readingRoute(
 	id: ReadingPage,
@@ -19,10 +27,21 @@ function readingRoute(
 	return { id, pattern: PATTERN[id], title: PAGE_TITLE[id], Component };
 }
 
-const READING_ROUTES: readonly RouteDefinition[] = [];
-const DIRECTORY_ROUTE = readingRoute("directory", DirectoryPage);
+const MAIN_FEED: FeedView = "main";
 
-const ROUTES = withActionRoutes(READING_ROUTES, DIRECTORY_ROUTE);
+function feedRoute(view: FeedView): RouteDefinition {
+	return readingRoute(FEED_PAGE[view], (props) => (
+		<FeedPage view={view} {...props} />
+	));
+}
+
+const READING_ROUTES: readonly RouteDefinition[] = [
+	readingRoute("directory", DirectoryPage),
+	...FEED_VIEWS.filter((view) => view !== MAIN_FEED).map(feedRoute),
+];
+const FEED_ROUTE = feedRoute(MAIN_FEED);
+
+const ROUTES = withActionRoutes(READING_ROUTES, FEED_ROUTE);
 const NAV_ROUTES = ROUTES.filter((route) => route.nav);
 
 const NOT_FOUND_TITLE = "Page not found";

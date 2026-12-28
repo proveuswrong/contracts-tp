@@ -136,6 +136,8 @@ the document root's theme.
 the content client over the configured gateways, and each result names the source that answered.
 `apps/web/src/App.tsx` composes them: no page renders until that record has loaded and validated;
 if it cannot, the reader sees why the record is unusable and how the stack provides it.
+Feeds are indexer-only reads: when no indexer answers, the page says so rather than assembling a
+partial view from the chain.
 
 `apps/web/src/actions/index.ts` connects the wallet and transaction provider through the
 `ActionExtension` in `apps/web/src/shell/extension.ts`. It registers the authoring route and

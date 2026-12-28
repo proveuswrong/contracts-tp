@@ -1,3 +1,4 @@
+import type { FeedView } from "@truth-post/sdk";
 import { buildPath } from "./router/path.ts";
 
 export const SITE_NAME = "Truth Post";
@@ -48,7 +49,15 @@ export const PAGE_TITLE: Readonly<Record<ReadingPage, string>> = {
 	status: "System status",
 };
 
-export const RELEVANCE_ONLY_QUERY = "relevance";
+/** The reading page that shows each feed view. */
+export const FEED_PAGE = {
+	main: "feed",
+	dispute: "dispute",
+	archive: "archive",
+	pending: "pending",
+} as const satisfies Readonly<Record<FeedView, ReadingPage>>;
+
+export const ORDER_PARAM = "order";
 
 const id = (value: bigint) => value.toString();
 
