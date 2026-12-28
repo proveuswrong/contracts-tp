@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {RelevanceFixture} from "./RelevanceFixture.sol";
+import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {Vm} from "forge-std/Vm.sol";
 import {RelevanceEngine} from "../../src/core/relevance/RelevanceEngine.sol";
 import {IRelevanceEngine} from "../../src/core/relevance/IRelevanceEngine.sol";
@@ -112,6 +113,14 @@ contract RelevanceEngineTest is RelevanceFixture {
         assertEq(uint8(engine.round(roundId).cancelReason), uint8(CancelReason.DraftCapExhausted));
         assertEq(stakes.totals().locked, 0);
         assertEq(uint8(engine.seat(roundId, bob).outcome), uint8(SeatOutcome.ReturnedAfterFailedRound));
+    }
+
+    function test_DraftVisitsTheLesserOfAllTicketsAndThreePerSeatThenCancels() public {
+        uint256 visitCap = RelevanceRules.DRAFT_VISIT_MULTIPLE * TARGET;
+        _expectLockAttemptsAfterTheSoleCuratorWithdraws(POOL, visitCap + TARGET, visitCap);
+        uint256 smallPool = POOL + 1;
+        pools.set(smallPool, params());
+        _expectLockAttemptsAfterTheSoleCuratorWithdraws(smallPool, TARGET - 1, TARGET - 1);
     }
 
     function test_DraftWaitsForRandomnessOfTheBlockAfterTheSnapshot() public {
@@ -810,6 +819,17 @@ contract RelevanceEngineTest is RelevanceFixture {
 
     function _five() internal view returns (address[5] memory) {
         return [alice, bob, carol, dave, reporter];
+    }
+
+    function _expectLockAttemptsAfterTheSoleCuratorWithdraws(uint256 poolId, uint256 tickets, uint256 visits) internal {
+        stakeIn(poolId, alice, tickets * L);
+        budget.credit{value: 1 ether}(poolId, IPoolBudgetCredit.Inflow.TopUp);
+        uint256 roundId = openIn(poolId, ITEM);
+        vm.prank(alice);
+        stakes.withdraw(poolId, tickets * L);
+        vm.expectCall(address(stakes), abi.encodeCall(stakes.lockSeat, (poolId, roundId, alice, L)), uint64(visits));
+        draftNow(roundId);
+        assertEq(uint8(engine.round(roundId).cancelReason), uint8(CancelReason.DraftCapExhausted));
     }
 
     function _openDraftIn(uint256 poolId) internal returns (uint256 roundId) {
