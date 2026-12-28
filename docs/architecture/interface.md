@@ -10,7 +10,8 @@ and is the only code that touches `window.history`. `apps/web/src/shell/theme.ts
 reader's light, dark or system theme choice: it alone reads and writes it in local storage and sets
 the document root's theme.
 `apps/web/src/shell/ShellContext.tsx` loads the deployment record once:
-`useRead` goes through `readWithFailover` over the configured indexers, and `useContent` through
+`useRead` goes through `readWithFailover` over the configured indexers and then, when the
+deployment names an RPC endpoint, the chain itself; `useContent` goes through
 the content client over the configured gateways, and each result names the source that answered.
 `apps/web/src/App.tsx` composes them: no page renders until that record has loaded and validated;
 otherwise the reader sees why and how the stack provides it. With no indexer

@@ -1,7 +1,13 @@
 import type { GatewayHealthReport } from "@truth-post/content";
 import type { IndexerHealth } from "@truth-post/sdk";
 import { formatInteger } from "@truth-post/sdk";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useState,
+} from "react";
 import { formatDuration, formatIsoTimestamp } from "../format/time.ts";
 import type { RouteProps } from "../router/Router.tsx";
 import { PARAM, parseId } from "../routes.ts";
@@ -145,7 +151,11 @@ function HealthTable({
 }
 
 function IndexerTable() {
-	const { sources, refreshed } = useShell();
+	const { sources: all, refreshed } = useShell();
+	const sources = useMemo(
+		() => all.filter((handle) => handle.kind === "indexer"),
+		[all],
+	);
 	const probe = useCallback(
 		() =>
 			refreshed(() =>

@@ -21,7 +21,7 @@ import {
 	contentClient,
 	type GatewayInfo,
 	gateways,
-	indexerHandles,
+	readHandles,
 } from "../data/sources.ts";
 import { RUNTIME_CONFIG_PATH } from "../runtimeConfig.ts";
 
@@ -48,7 +48,7 @@ function createShell(
 	config: DeploymentConfig,
 	refresh: () => void,
 ): Omit<Shell, "read" | "refreshed"> {
-	const sources = indexerHandles(config);
+	const sources = readHandles(config);
 	const gatewayList = gateways(config);
 	return {
 		gateways: gatewayList,
