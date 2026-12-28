@@ -1,0 +1,11 @@
+.sources/
+node_modules/
+out/
+cache/
+broadcast/
+dist/
+.dev/
+test-results/
+playwright-report/
+.DS_Store
+*.log
