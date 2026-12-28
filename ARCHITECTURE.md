@@ -134,6 +134,8 @@ the document root's theme.
 `apps/web/src/shell/ShellContext.tsx` loads the deployment once for indexed and document reads:
 `useRead` goes through `readWithFailover` over the configured indexers, and `useContent` through
 the content client over the configured gateways, and each result names the source that answered.
+`apps/web/src/App.tsx` composes them: no page renders until that record has loaded and validated;
+if it cannot, the reader sees why the record is unusable and how the stack provides it.
 
 `apps/web/src/actions/index.ts` connects the wallet and transaction provider through the
 `ActionExtension` in `apps/web/src/shell/extension.ts`. It supports extra routes and panels receiving the surrounding page's

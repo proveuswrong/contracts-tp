@@ -1,5 +1,7 @@
 import { buildPath } from "./router/path.ts";
 
+export const SITE_NAME = "Truth Post";
+
 /** Names of the route parameters; patterns, builders and views all read them from here. */
 export const PARAM = {
 	pool: "poolId",
@@ -26,6 +28,25 @@ export const PATTERN = {
 	author: "/author",
 	createPool: `${POOLS}/new`,
 } as const;
+
+export type ReadingPage = Exclude<
+	keyof typeof PATTERN,
+	"author" | "createPool"
+>;
+
+/** The title of each reading page: its heading, document title and navigation label. */
+export const PAGE_TITLE: Readonly<Record<ReadingPage, string>> = {
+	directory: "Pools",
+	feed: "Main Feed",
+	dispute: "Under Dispute",
+	archive: "Archive",
+	pending: "Awaiting relevance",
+	policies: "Policies",
+	health: "Pool health",
+	claim: "Claim",
+	round: "Relevance round",
+	status: "System status",
+};
 
 export const RELEVANCE_ONLY_QUERY = "relevance";
 

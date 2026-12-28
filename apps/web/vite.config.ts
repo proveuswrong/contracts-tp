@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { SITE_NAME } from "./src/routes.ts";
 import {
 	RUNTIME_CONFIG_ENV,
 	RUNTIME_CONFIG_PATH,
@@ -46,6 +47,15 @@ function runtimeConfig(): Plugin {
 	};
 }
 
+function documentTitle(): Plugin {
+	return {
+		name: "truth-post-document-title",
+		transformIndexHtml: () => [
+			{ tag: "title", children: SITE_NAME, injectTo: "head" },
+		],
+	};
+}
+
 export default defineConfig({
-	plugins: [react(), runtimeConfig()],
+	plugins: [react(), runtimeConfig(), documentTitle()],
 });

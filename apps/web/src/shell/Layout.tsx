@@ -1,12 +1,11 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { Link, type RouteDefinition, useRouter } from "../router/Router.tsx";
-import { PATTERN } from "../routes.ts";
+import { PAGE_TITLE, PATTERN, SITE_NAME } from "../routes.ts";
 import { Notice } from "../ui/index.ts";
 import { Slot } from "./actionMount.tsx";
 import { useShell } from "./ShellContext.tsx";
 import { ThemeSwitch } from "./ThemeSwitch.tsx";
 
-export const SITE_NAME = "Truth Post";
 const MAIN_ID = "main";
 
 function SimulationNotices() {
@@ -99,7 +98,7 @@ export function Layout({
 									to={PATTERN.directory}
 									current={location.pathname === PATTERN.directory}
 								>
-									Pools
+									{PAGE_TITLE.directory}
 								</Link>
 							</li>
 							{nav.map((route) => (
@@ -117,7 +116,7 @@ export function Layout({
 									to={PATTERN.status}
 									current={location.pathname === PATTERN.status}
 								>
-									System status
+									{PAGE_TITLE.status}
 								</Link>
 							</li>
 						</ul>
