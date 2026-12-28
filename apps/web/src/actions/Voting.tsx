@@ -13,11 +13,13 @@ import { Input } from "./Fields.tsx";
 import { fieldNames, problem, value } from "./input.ts";
 import {
 	createOpening,
+	exportNonce,
 	exportOpening,
 	importOpening,
 	type Opening,
 	type OpeningRef,
 	readOpening,
+	type SealRef,
 	saveOpening,
 } from "./openings.ts";
 import { Action } from "./Transaction.tsx";
@@ -273,13 +275,14 @@ function Recovery({
 	);
 }
 
-function Backup({
-	openingRef,
-	vote,
-}: {
-	openingRef: OpeningRef;
-	vote: Opening;
-}) {
+export function Backup(
+	props:
+		| {
+				openingRef: OpeningRef;
+				vote: Opening;
+		  }
+		| { sealRef: SealRef },
+) {
 	const [error, setError] = useState("");
 	const [saving, setSaving] = useState(false);
 	async function download(event: FormEvent<HTMLFormElement>) {
@@ -289,13 +292,19 @@ function Backup({
 		const form = event.currentTarget;
 		const passphrase = String(new FormData(form).get(formNames.passphrase));
 		try {
-			const data = await exportOpening(openingRef, vote, passphrase);
+			const data =
+				"sealRef" in props
+					? await exportNonce(props.sealRef, passphrase)
+					: await exportOpening(props.openingRef, props.vote, passphrase);
 			const href = URL.createObjectURL(
 				new Blob([data], { type: "application/json" }),
 			);
 			const anchor = document.createElement("a");
 			anchor.href = href;
-			anchor.download = `opening-${openingRef.roundId}-${openingRef.account}.json`;
+			anchor.download =
+				"sealRef" in props
+					? `seal-${props.sealRef.roundId}-${props.sealRef.seal}.json`
+					: `opening-${props.openingRef.roundId}-${props.openingRef.account}.json`;
 			anchor.click();
 			window.setTimeout(() => URL.revokeObjectURL(href));
 			form.reset();

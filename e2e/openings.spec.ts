@@ -1,13 +1,83 @@
 import { expect, test } from "@playwright/test";
+import { computeLeakSealHash, parseDeploymentConfig } from "@truth-post/sdk";
+import { relevanceEngineAbi } from "@truth-post/sdk/abis";
+import { decodeFunctionData, keccak256, stringToHex } from "viem";
+
+type Vault = typeof import("../apps/web/src/actions/openings.ts");
+const modulePath = "/src/actions/openings.ts";
+
+test("a seal is ready for signing only with its reporter nonce readable and recoverable", async ({
+	page,
+	request,
+}) => {
+	const deployment = parseDeploymentConfig(
+		await (await request.get("/runtime-config.json")).json(),
+	);
+	const report = {
+		roundId: 1n,
+		accused: deployment.addresses.poolRegistry,
+		reporter: deployment.addresses.arbitrator,
+		reportThousandths: 480,
+		salt: keccak256(stringToHex("synthetic leaked opening")),
+	};
+	await page.goto("/");
+	const prepared = await page.evaluate(
+		async ({ deployment, report, path }) => {
+			const vault: Vault = await import(path);
+			const { call, ref } = await vault.prepareSealedReport({
+				...report,
+				deployment,
+			});
+			const saved = await vault.readNonce(ref);
+			if (!saved) throw new Error("Missing nonce at signing boundary");
+			const passphrase = crypto.randomUUID();
+			const backup = await vault.exportNonce(ref, passphrase);
+			const sources = { selected: "", manual: "", backup, passphrase };
+			const input = { ...report, deployment };
+			const { sealNonce: restored } = await vault.recoverNonce(input, sources);
+			const conflict = await vault
+				.recoverNonce(input, { ...sources, selected: ref.seal })
+				.catch((e) => e.message);
+			const missing = await vault
+				.readNonce({ ...ref, accused: report.reporter })
+				.catch((e) => e.message);
+			const local = await vault.localSeals({
+				deploymentId: ref.deploymentId,
+				roundId: ref.roundId,
+			});
+			return { call, saved, restored, backup, ref, conflict, missing, local };
+		},
+		{ deployment, report, path: modulePath },
+	);
+	expect(prepared.restored).toEqual(prepared.saved);
+	expect(prepared.conflict).toMatch(/exactly one/);
+	expect(prepared.missing).toMatch(/No nonce found/);
+	expect(prepared.local).toEqual([
+		{ ...prepared.ref, accused: report.accused.toLowerCase() },
+	]);
+	expect(prepared.backup).not.toContain(report.salt);
+	expect(prepared.backup).not.toContain(prepared.saved);
+	const seal = computeLeakSealHash({
+		...report,
+		engine: deployment.addresses.relevanceEngine,
+		chainId: deployment.chainId,
+		sealNonce: prepared.saved,
+	});
+	expect(prepared.ref.seal).toBe(seal);
+	expect(
+		decodeFunctionData({ abi: relevanceEngineAbi, data: prepared.call.data }),
+	).toEqual({
+		functionName: "registerSealedLeak",
+		args: [report.roundId, report.accused, seal],
+	});
+});
 
 test("curator openings survive reload and conflicting saves in this browser profile", async ({
 	page,
 }) => {
 	await page.goto("/");
-	const modulePath = "/src/actions/openings.ts";
 	const record = await page.evaluate(async (path) => {
-		const vault: typeof import("../apps/web/src/actions/openings.ts") =
-			await import(path);
+		const vault: Vault = await import(path);
 		const vote = vault.createOpening("0.735");
 		const id = {
 			deploymentId: crypto.randomUUID(),
@@ -30,8 +100,7 @@ test("curator openings survive reload and conflicting saves in this browser prof
 	await page.reload();
 	const persisted = await page.evaluate(
 		async ({ path, id, vote }) => {
-			const vault: typeof import("../apps/web/src/actions/openings.ts") =
-				await import(path);
+			const vault: Vault = await import(path);
 			const afterReload = await vault.readOpening(id);
 			await vault.saveOpening(id, vote);
 			let rejected = false;

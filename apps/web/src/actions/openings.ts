@@ -1,4 +1,9 @@
 import {
+	computeLeakSealHash,
+	type DeploymentConfig,
+	prepareRegisterSealedLeak,
+} from "@truth-post/sdk";
+import {
 	type Address,
 	bytesToHex,
 	formatUnits,
@@ -50,13 +55,18 @@ function parameters(id: string, iv: Uint8Array<ArrayBuffer>) {
 	return { ...cipher, iv, additionalData: encoder.encode(id) };
 }
 
-async function encrypt(id: string, vote: Opening, key: CryptoKey) {
-	const iv = random(ivBytes);
+function serialized(vote: Opening) {
 	const value = {
 		score: formatUnits(BigInt(vote.score), reportDigits),
 		salt: vote.salt,
 	};
 	opening(value.score, value.salt);
+	return value;
+}
+
+type Secret = ReturnType<typeof serialized> | { nonce: Hex };
+async function encrypt(id: string, value: Secret, key: CryptoKey) {
+	const iv = random(ivBytes);
 	const ciphertext = await crypto.subtle.encrypt(
 		parameters(id, iv),
 		key,
@@ -74,13 +84,17 @@ async function decrypt(
 	id: string,
 	{ iv, ciphertext }: Envelope,
 	key: CryptoKey,
-): Promise<Opening> {
+) {
 	const bytes = await crypto.subtle.decrypt(
 		parameters(id, new Uint8Array(hexToBytes(iv))),
 		key,
 		new Uint8Array(hexToBytes(ciphertext)),
 	);
-	const value = JSON.parse(new TextDecoder().decode(bytes));
+	return JSON.parse(new TextDecoder().decode(bytes)) as Secret;
+}
+
+function asVote(value: Secret) {
+	if (!("score" in value)) throw new Error("Invalid ballot backup.");
 	return opening(value.score, value.salt);
 }
 
@@ -110,27 +124,20 @@ async function backupKey(passphrase: string, salt: Uint8Array<ArrayBuffer>) {
 	);
 }
 
-export async function exportOpening(
-	ref: OpeningRef,
-	vote: Opening,
-	passphrase: string,
-) {
+async function exportSecret(id: string, secret: Secret, passphrase: string) {
 	const salt = random(backupSaltBytes);
-	const envelope = await encrypt(
-		openingId(ref),
-		vote,
-		await backupKey(passphrase, salt),
-	);
+	const envelope = await encrypt(id, secret, await backupKey(passphrase, salt));
 	return JSON.stringify({
 		format: databaseName,
 		salt: bytesToHex(salt),
 		...envelope,
 	});
 }
-export async function importOpening(
-	ref: OpeningRef,
+async function importSecret<T>(
+	id: string,
 	backup: string,
 	passphrase: string,
+	parse: (value: Secret) => T,
 ) {
 	try {
 		const envelope = JSON.parse(backup);
@@ -140,12 +147,28 @@ export async function importOpening(
 			passphrase,
 			new Uint8Array(hexToBytes(envelope.salt)),
 		);
-		return await decrypt(openingId(ref), envelope, key);
+		return parse(await decrypt(id, envelope, key));
 	} catch {
 		throw new Error(
 			"Cannot open this backup. Check the file, passphrase, account and round.",
 		);
 	}
+}
+
+export async function exportOpening(
+	ref: OpeningRef,
+	vote: Opening,
+	passphrase: string,
+) {
+	return exportSecret(openingId(ref), serialized(vote), passphrase);
+}
+
+export async function importOpening(
+	ref: OpeningRef,
+	backup: string,
+	passphrase: string,
+) {
+	return importSecret(openingId(ref), backup, passphrase, asVote);
 }
 
 type RecordValue = Envelope & { key: CryptoKey };
@@ -182,20 +205,154 @@ async function storage(id: string, write?: RecordValue) {
 	}
 }
 
-export async function readOpening(ref: OpeningRef) {
-	const id = openingId(ref);
+async function readSecret(id: string) {
 	const record = await storage(id);
 	if (record) return decrypt(id, record, record.key);
 }
 
-export async function saveOpening(ref: OpeningRef, vote: Opening) {
-	const id = openingId(ref);
+async function saveSecret(id: string, value: Secret) {
 	const key = await crypto.subtle.generateKey(cipher, false, keyUsage);
-	const envelope = await encrypt(id, vote, key);
+	const envelope = await encrypt(id, value, key);
 	await storage(id, { ...envelope, key });
+}
+
+export async function readOpening(ref: OpeningRef) {
+	const stored = await readSecret(openingId(ref));
+	if (stored) return asVote(stored);
+}
+
+export async function saveOpening(ref: OpeningRef, vote: Opening) {
+	await saveSecret(openingId(ref), serialized(vote));
 	const stored = await readOpening(ref);
 	if (stored?.salt !== vote.salt || stored.score !== vote.score)
 		throw new Error(
 			"The opening could not be saved on this device. Do not commit.",
 		);
+}
+
+type SealRound = Pick<OpeningRef, "deploymentId" | "roundId">;
+type SealIdentifier = { accused: Address; seal: Hex };
+export type SealRef = SealRound & SealIdentifier;
+
+function sealPrefix({ deploymentId, roundId }: SealRound) {
+	return `${JSON.stringify(["seal", deploymentId, String(roundId)])}:`;
+}
+
+function nonceId(ref: SealRef) {
+	const id: SealIdentifier = {
+		accused: ref.accused.toLowerCase() as Address,
+		seal: ref.seal.toLowerCase() as Hex,
+	};
+	return sealPrefix(ref) + JSON.stringify(id);
+}
+
+export async function localSeals(round: SealRound): Promise<SealRef[]> {
+	const prefix = sealPrefix(round);
+	const db = await openStore();
+	try {
+		const store = db.transaction(recordStore).objectStore(recordStore);
+		const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
+		const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
+			const request = store.getAllKeys(range);
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		return keys.map((key) => {
+			const id: SealIdentifier = JSON.parse(String(key).slice(prefix.length));
+			return { ...id, ...round };
+		});
+	} finally {
+		db.close();
+	}
+}
+
+function asNonce(value: Secret) {
+	if (!("nonce" in value) || !isHashInput(value.nonce))
+		throw new Error("Invalid seal nonce.");
+	return value.nonce;
+}
+export async function readNonce(ref: SealRef) {
+	const stored = await readSecret(nonceId(ref));
+	if (stored) return asNonce(stored);
+	throw new Error(
+		"No nonce found for that seal and curator. Check the address or restore a backup.",
+	);
+}
+type SealBackup = Pick<SealRef, "seal"> & { backup: string };
+export async function exportNonce(ref: SealRef, passphrase: string) {
+	const backup = await exportSecret(
+		nonceId(ref),
+		{ nonce: await readNonce(ref) },
+		passphrase,
+	);
+	return JSON.stringify({ seal: ref.seal, backup } satisfies SealBackup);
+}
+
+type SealInput = {
+	deployment: DeploymentConfig;
+	roundId: bigint;
+	accused: Address;
+	reporter: Address;
+	reportThousandths: number;
+	salt: Hex;
+};
+function sealFor(input: SealInput, sealNonce: Hex) {
+	const { deployment, roundId, accused } = input;
+	const seal = computeLeakSealHash({
+		...input,
+		chainId: deployment.chainId,
+		engine: deployment.addresses.relevanceEngine,
+		sealNonce,
+	});
+	return { deploymentId: deployment.deploymentId, roundId, accused, seal };
+}
+
+export async function recoverNonce(
+	input: SealInput,
+	{
+		selected,
+		manual,
+		backup,
+		passphrase,
+	}: { selected: string; manual: string; backup: string; passphrase: string },
+) {
+	const requiredSources = 1;
+	if ([selected, manual, backup].filter(Boolean).length !== requiredSources)
+		throw new Error(
+			"Choose exactly one local seal, backup file or manual nonce.",
+		);
+	if (manual) {
+		const sealNonce = asNonce({ nonce: manual as Hex });
+		return { sealNonce, ref: sealFor(input, sealNonce) };
+	}
+	const file: SealBackup | undefined = backup ? JSON.parse(backup) : undefined;
+	const seal = file?.seal ?? selected;
+	if (!isHashInput(seal))
+		throw new Error("Invalid seal. Check the selected file.");
+	const ref = {
+		deploymentId: input.deployment.deploymentId,
+		roundId: input.roundId,
+		accused: input.accused,
+		seal,
+	};
+	const sealNonce = file
+		? await importSecret(nonceId(ref), file.backup, passphrase, asNonce)
+		: await readNonce(ref);
+	if (sealFor(input, sealNonce).seal !== seal)
+		throw new Error("The reporter and leaked opening do not match this seal.");
+	return { sealNonce, ref };
+}
+export async function prepareSealedReport(input: SealInput) {
+	const nonce = bytesToHex(random(hashBytes));
+	const ref = sealFor(input, nonce);
+	await saveSecret(nonceId(ref), { nonce });
+	if ((await readNonce(ref)) !== nonce)
+		throw new Error(
+			"Cannot save the secret nonce. Do not register this report.",
+		);
+	const call = prepareRegisterSealedLeak({
+		deployment: input.deployment,
+		...ref,
+	});
+	return { call, ref };
 }

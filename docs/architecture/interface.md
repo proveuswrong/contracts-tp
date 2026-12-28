@@ -62,6 +62,9 @@ Actions derive from page state and chain time. They check claim targets on chain
 quotes against client pricing; contracts decide at inclusion. Pool packages and claim documents
 are staged locally, checked against reviewed bytes and pinned by at least one gateway per
 document before signing. Before requesting a commitment signature, the browser stores the
-encrypted opening in IndexedDB by deployment, round, signer and commitment. The key lives beside the
+encrypted opening in IndexedDB by deployment, round, signer and commitment. For sealed leak
+registrations the same store saves and verifies the reporter’s random nonce before review,
+keyed by deployment, round, accused curator and seal. Neither the store nor the nonce backup
+includes the other curator’s opening; proof requires it again. The key lives beside the
 ciphertext and is usable by same-origin code; recovery after storage loss needs a separate
 [passphrase-protected backup](../decisions/actions.md).
