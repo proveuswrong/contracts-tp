@@ -2,6 +2,7 @@ import { test as base, expect, type Page } from "@playwright/test";
 import type { GatewayFaultPatch } from "@truth-post/content/gateway";
 import {
 	type DeploymentConfig,
+	decodeWireJson,
 	type FaultConfig,
 	INDEXER_ROUTES,
 } from "@truth-post/sdk";
@@ -217,7 +218,7 @@ function createChainHelper(urls: StackUrls): ChainFixture {
 							};
 						}
 						const health = INDEXER_ROUTES.health.validateResponse(
-							await response.json(),
+							decodeWireJson(await response.text()),
 						);
 						const synced = health.healthy && health.headBlock >= targetBlock;
 						return {

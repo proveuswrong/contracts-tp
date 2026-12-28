@@ -5,6 +5,7 @@ test("Main Feed renders seeded claims without a wallet and synthetic wallet fixt
 	deployment,
 	seed,
 	wallet,
+	chain,
 }) => {
 	const pageErrors: Error[] = [];
 	page.on("pageerror", (error) => {
@@ -12,6 +13,7 @@ test("Main Feed renders seeded claims without a wallet and synthetic wallet fixt
 	});
 
 	expect(seed.deploymentId).toBe(deployment.deploymentId);
+	await chain.waitForIndexers();
 
 	const newsPoolId = seed.poolIds["truth-post-news"];
 	const frontPageClaimId = seed.claimIds.frontPage;
