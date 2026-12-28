@@ -3,6 +3,7 @@ pragma solidity ^0.8.30;
 
 import {RelevanceFixture} from "./RelevanceFixture.sol";
 import {AdjudicationOutcome} from "../../src/core/challenge/IChallengeSubject.sol";
+import {OperationalState} from "../../src/truthpost/ClaimRegistryApi.sol";
 import {StakeStatus} from "../../src/core/relevance/ICuratorStakeLedger.sol";
 import {CancelReason} from "../../src/core/relevance/RelevanceTypes.sol";
 import {
@@ -138,5 +139,37 @@ contract ParticipantJourneysTest is RelevanceFixture {
         assertEq(abi.encode(appeals.adoptedScore(pool, item, assessedRevision)), score);
         assertEq(uint256(claims.relevanceScore(item).origin), uint256(ScoreOrigin.None));
         assertEq(_payout(partialFunding), contributed);
+    }
+
+    function test_exitDuringAnAppealKeepsItsDrawnRetryDeadlinesFeeAndReturnedBond() public {
+        (uint256 item,, uint256 level) = ordinaryRuling();
+        contest(level);
+        uint256 failing = startJury(level);
+        LevelRecord memory committed = appeals.level(level);
+        draw(failing);
+        complete(failing);
+        assertEq(uint256(engine.round(failing).cancelReason), uint256(CancelReason.QuorumFailed));
+        (LevelStatus status,) = appeals.levelStatus(level);
+        assertEq(uint256(status), uint256(LevelStatus.JuryActive));
+        vm.prank(author);
+        claims.initiateWithdrawal(item);
+        uint256 exitAt = current(item).withdrawalAvailableAt;
+        assertEq(exitAt, vm.getBlockTimestamp() + config.withdrawalCooldownSeconds);
+        uint256 retryAt = engine.retryAvailableAt(committed.juryId);
+        vm.warp(exitAt > retryAt ? exitAt : retryAt);
+        uint256 retry = engine.retryJury(committed.juryId);
+        draw(retry);
+        bytes memory timetable = abi.encode(engine.round(retry).timetable);
+        vm.prank(author);
+        claims.completeWithdrawal(item);
+        assertEq(uint256(current(item).operationalState), uint256(OperationalState.Withdrawn));
+        assertEq(abi.encode(engine.round(retry).timetable), timetable);
+        assertEq(abi.encode(appeals.level(level)), abi.encode(committed));
+        vote(retry, APPEAL_REPORT);
+        complete(retry);
+        assertNotEq(appeals.levelReferencing(retry), 0);
+        assertEq(budget.entitlement(curator), ordinaryReserve + committed.feeCeilingWei);
+        assertEq(challenges.creditOf(author), BOND);
+        assertEq(current(item).authorBondWei, 0);
     }
 }
