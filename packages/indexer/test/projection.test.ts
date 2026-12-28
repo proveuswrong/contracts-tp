@@ -11,7 +11,6 @@ import {
 	adjudicationOutcomeCode,
 	adjudicationSourceCode,
 	challengeStatusCode,
-	contracts,
 	disputePhaseCode,
 	inflowCode,
 	operationalStateCode,
@@ -20,16 +19,7 @@ import {
 	scheduleStateCode,
 	seatOutcomeCode,
 } from "@truth-post/sdk/abis";
-import {
-	type Abi,
-	type AbiEvent,
-	type Address,
-	encodeAbiParameters,
-	encodeEventTopics,
-	type Hex,
-	type Log,
-	zeroHash,
-} from "viem";
+import { type Address, type Hex, type Log, zeroHash } from "viem";
 import {
 	bigintSqrtFloor,
 	createProjectionStore,
@@ -39,6 +29,13 @@ import {
 	projectDeploymentEvents,
 } from "../src/projection/index.ts";
 import { createIndexerServer } from "../src/server/index.ts";
+import {
+	buildFixtureDeploymentAddresses,
+	buildFixtureDevelopmentAdapters,
+	buildPoolConfig,
+	encodeContractEventPayload,
+	LOCAL_ANVIL_CHAIN_ID,
+} from "./helpers/rpc-fixtures.ts";
 
 const ADDRESSES = {
 	author: "0x1000000000000000000000000000000000000001" as Address,
@@ -50,19 +47,14 @@ const ADDRESSES = {
 	receiver1: "0x1000000000000000000000000000000000000007" as Address,
 } as const;
 
-const HEX_RADIX = 16;
-const HEX_ADDRESS_WIDTH = 40;
 const BASE_DEPLOYMENT_ADDRESS_PREFIX = 0x2000;
 const DEPLOYMENT_ADDRESS_STRIDE = 0x100;
-const LOCAL_ANVIL_CHAIN_ID = 31337;
 
 function makeDeployment(
 	deploymentId: string,
 	offset: number,
 	deploymentBlock = 10,
 ): DeploymentConfig {
-	const addr = (index: number): Address =>
-		`0x${(BASE_DEPLOYMENT_ADDRESS_PREFIX + offset * DEPLOYMENT_ADDRESS_STRIDE + index).toString(HEX_RADIX).padStart(HEX_ADDRESS_WIDTH, "0")}`;
 	return parseDeploymentConfig({
 		deploymentId,
 		label: `Test ${deploymentId}`,
@@ -70,25 +62,10 @@ function makeDeployment(
 		chainId: LOCAL_ANVIL_CHAIN_ID,
 		deploymentBlock,
 		newsPoolId: 1,
-		developmentAdapters: {
-			arbitrator: true,
-			randomness: true,
-			utilityToken: true,
-		},
-		addresses: {
-			utilityToken: addr(1),
-			randomness: addr(2),
-			arbitrator: addr(3),
-			poolRegistry: addr(4),
-			reputationLedger: addr(5),
-			claimRegistry: addr(6),
-			challengeManager: addr(7),
-			stakeLedger: addr(8),
-			poolBudgetLedger: addr(9),
-			ordinaryRoundScheduler: addr(10),
-			relevanceEngine: addr(11),
-			appealChains: addr(12),
-		},
+		developmentAdapters: buildFixtureDevelopmentAdapters(),
+		addresses: buildFixtureDeploymentAddresses(
+			BASE_DEPLOYMENT_ADDRESS_PREFIX + offset * DEPLOYMENT_ADDRESS_STRIDE,
+		),
 	});
 }
 
@@ -100,23 +77,10 @@ function makeRawLog(
 	blockNumber: bigint,
 	logIndex: number,
 ): Log {
-	const abi = contracts[contract] as Abi;
-	const eventAbi = abi.find(
-		(item): item is AbiEvent =>
-			item.type === "event" && item.name === eventName,
-	);
-	if (eventAbi === undefined) {
-		throw new Error(`Missing event ${contract}.${eventName}`);
-	}
-	const topics = encodeEventTopics({
-		abi: [eventAbi],
+	const { topics, data } = encodeContractEventPayload(
+		contract,
 		eventName,
 		args,
-	}) as [Hex, ...Hex[]];
-	const nonIndexed = eventAbi.inputs.filter((input) => !input.indexed);
-	const data = encodeAbiParameters(
-		nonIndexed,
-		nonIndexed.map((input) => args[input.name ?? ""]),
 	);
 	return {
 		address: deployment.addresses[contract],
@@ -131,56 +95,7 @@ function makeRawLog(
 	};
 }
 
-function makePoolConfig(arbitrator: Address) {
-	const d = DEVELOPMENT_NEWS_POOL_DEFAULTS;
-	const policy = (cid: string) => ({
-		version: 1,
-		contentHash: zeroHash,
-		cid,
-	});
-	return {
-		slug: "truth-post-news",
-		name: "Truth Post News",
-		topicDescription: "Reference news pool",
-		packageHash: zeroHash,
-		claimTemplate: policy("bafkreitemplate"),
-		evidencePolicy: policy("bafkreievidence"),
-		relevancePolicy: policy("bafkreirelevance"),
-		withdrawalCooldownSeconds: d.withdrawalCooldownSeconds,
-		protocolGracePeriodSeconds: d.protocolGracePeriodSeconds,
-		challenge: {
-			minChallengeStakeWei: d.minChallengeStakeWei,
-			challengeTaxBps: d.challengeTaxBps,
-			counterStakeAuthorSplitBps: d.counterStakeAuthorSplitBps,
-			ddrTimeoutSeconds: d.ddrTimeoutSeconds,
-			arbitrator,
-			arbitratorExtraData: "0x" as Hex,
-			ddrProviderId: zeroHash,
-		},
-		relevance: {
-			seatSize: d.seatSize,
-			roundTargetSize: d.roundTargetSize,
-			cadenceSeconds: d.cadenceSeconds,
-			commitWindowSeconds: d.commitWindowSeconds,
-			revealWindowSeconds: d.revealWindowSeconds,
-			proofWindowSeconds: d.proofWindowSeconds,
-			randomnessDeadlineSeconds: d.randomnessDeadlineSeconds,
-			coherenceKWad: d.coherenceKWad,
-			epsilonSigmaWad: d.epsilonSigmaWad,
-			leakSlashMultiplier: d.leakSlashMultiplier,
-			ethFeePerSeatWei: d.ethFeePerSeatWei,
-			appealAdmissionSeconds: d.appealAdmissionSeconds,
-			appealFundingSeconds: d.appealFundingSeconds,
-			appealContributionMultiplierWad: d.appealContributionMultiplierWad,
-		},
-		reputation: {
-			authorReputationDecayBpsPerEpoch: d.authorReputationDecayBpsPerEpoch,
-			authorReputationDecayEpochSeconds: d.authorReputationDecayEpochSeconds,
-			authorBustSlashBps: d.authorBustSlashBps,
-			authorChallengeFailedRepReward: d.authorChallengeFailedRepReward,
-		},
-	};
-}
+const makePoolConfig = buildPoolConfig;
 
 function decodeOrThrow(
 	deployment: DeploymentConfig,

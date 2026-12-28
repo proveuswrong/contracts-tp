@@ -9,6 +9,7 @@ import {
 	type AppealLevelStatus,
 	type AppealPosition,
 	type AuthorReputation,
+	appealEntitlementIds,
 	type Challenge,
 	type ChallengeReasonType,
 	type ChallengeStatus,
@@ -26,6 +27,7 @@ import {
 	evaluateConfidenceAtBlock,
 	type FinalDisputeRuling,
 	type InMemoryDataset,
+	juryFeeEntitlementIds,
 	type OperationalState,
 	type Pool,
 	type PoolBudget,
@@ -2291,7 +2293,7 @@ export function materializeDeploymentDataset(
 							contribution.backer;
 						entitlements.push({
 							deploymentId,
-							entitlementId: `appeal-contribution:${contribution.contributionId.toString()}`,
+							...appealEntitlementIds(contribution.contributionId),
 							kind: entitlementKind,
 							asset: "ETH",
 							owner: contribution.backer,
@@ -2299,7 +2301,6 @@ export function materializeDeploymentDataset(
 							amount: entitlementWei,
 							claimable: !contribution.claimed,
 							claimed: contribution.claimed,
-							sourceId: `contribution:${contribution.contributionId.toString()}`,
 						});
 					}
 				}
@@ -2371,7 +2372,7 @@ export function materializeDeploymentDataset(
 		const receiver = state.budgetReceivers.get(lower) ?? entry.owner;
 		entitlements.push({
 			deploymentId,
-			entitlementId: `eth-jury-fee:${lower}`,
+			...juryFeeEntitlementIds(entry.owner),
 			kind: "EthJuryFee",
 			asset: "ETH",
 			owner: entry.owner,
@@ -2379,7 +2380,6 @@ export function materializeDeploymentDataset(
 			amount: entry.amount,
 			claimable: true,
 			claimed: false,
-			sourceId: `budget:${lower}`,
 		});
 	}
 

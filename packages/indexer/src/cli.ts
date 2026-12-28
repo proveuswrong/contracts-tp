@@ -3,14 +3,18 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createContentClient } from "@truth-post/content";
 import {
-	createInMemoryReadSource,
 	type DeploymentConfig,
 	INDEXER_ROUTES,
-	type InMemoryDataset,
 	parseDeploymentConfig,
-	type ReadSource,
 } from "@truth-post/sdk";
 import { createPublicClient, http } from "viem";
+import {
+	type ChainFollower,
+	createChainFollower,
+	createProjectionStore,
+	createRpcBlockTimestampResolver,
+	NO_BLOCK_NUMBER_CACHE_MS,
+} from "./projection/index.ts";
 import { createContentSearchResolver } from "./server/content-search.ts";
 import {
 	createIndexerServer,
@@ -155,6 +159,8 @@ export interface StartIndexerCliOptions {
 		ctx: IndexerCliReadModelContext,
 	) => Promise<ReadModel> | ReadModel;
 	readonly getChainHeadBlock?: () => Promise<bigint | null>;
+	readonly pollIntervalMs?: number;
+	readonly maxBlockRange?: bigint;
 }
 
 function parsePort(raw: string): number {
@@ -305,61 +311,6 @@ export function parseIndexerCliArgs(
 	};
 }
 
-function buildEmptyDeploymentDataset(
-	deployment: DeploymentConfig,
-	indexerId: string,
-	headBlock: bigint,
-): InMemoryDataset {
-	return {
-		indexerId,
-		currentBlock: headBlock,
-		deployments: [
-			{
-				deploymentId: deployment.deploymentId,
-				chainId: deployment.chainId,
-				label: deployment.label ?? deployment.profile,
-				deprecated: deployment.deprecated ?? false,
-				headBlock,
-				deploymentBlock: deployment.deploymentBlock,
-			},
-		],
-		pools: [],
-		budgets: [],
-		claims: [],
-		evidence: [],
-		challenges: [],
-		disputes: [],
-		stakes: [],
-		rounds: [],
-		appealChains: [],
-		reputations: [],
-		entitlements: [],
-		manifests: [],
-	};
-}
-
-function createEmptyDeploymentReadModel(
-	deployment: DeploymentConfig,
-	indexerId: string,
-): ReadModel {
-	const initialBlock = BigInt(deployment.deploymentBlock);
-	const source = createInMemoryReadSource(
-		buildEmptyDeploymentDataset(deployment, indexerId, initialBlock),
-	);
-	return {
-		...source,
-		async listClaims() {
-			return [];
-		},
-		setFollowPaused() {},
-		getSnapshotAt(block: bigint): ReadSource {
-			return createInMemoryReadSource(
-				buildEmptyDeploymentDataset(deployment, indexerId, block),
-			);
-		},
-	};
-}
-
 async function loadDeploymentRecord(path: string): Promise<DeploymentConfig> {
 	const rawText = await readFile(path, "utf8");
 	let parsed: unknown;
@@ -386,23 +337,63 @@ export async function startIndexerFromCli(
 			? config.gatewayUrls
 			: (deployment.gatewayUrls ?? []);
 
-	const readModel =
-		options.createReadModel !== undefined
-			? await options.createReadModel({
-					deployment,
-					indexerId: config.indexerId,
-					...(resolvedRpcUrl !== undefined ? { rpcUrl: resolvedRpcUrl } : {}),
-					...(config.dataDir !== undefined ? { dataDir: config.dataDir } : {}),
+	const rpcClient =
+		resolvedRpcUrl !== undefined
+			? createPublicClient({
+					transport: http(resolvedRpcUrl, { timeout: DEFAULT_RPC_TIMEOUT_MS }),
+					cacheTime: NO_BLOCK_NUMBER_CACHE_MS,
 				})
-			: createEmptyDeploymentReadModel(deployment, config.indexerId);
+			: undefined;
 
-	let getChainHeadBlock = options.getChainHeadBlock;
-	if (getChainHeadBlock === undefined && resolvedRpcUrl !== undefined) {
-		const rpcClient = createPublicClient({
-			transport: http(resolvedRpcUrl, { timeout: DEFAULT_RPC_TIMEOUT_MS }),
+	let follower: ChainFollower | undefined;
+	let readModel: ReadModel;
+	if (options.createReadModel !== undefined) {
+		readModel = await options.createReadModel({
+			deployment,
+			indexerId: config.indexerId,
+			...(resolvedRpcUrl !== undefined ? { rpcUrl: resolvedRpcUrl } : {}),
+			...(config.dataDir !== undefined ? { dataDir: config.dataDir } : {}),
 		});
-		getChainHeadBlock = () => rpcClient.getBlockNumber();
+	} else {
+		const resolveBlockTimestamp =
+			rpcClient !== undefined
+				? createRpcBlockTimestampResolver(rpcClient)
+				: undefined;
+		const store = createProjectionStore({
+			indexerId: config.indexerId,
+			deployments: [deployment],
+			...(resolveBlockTimestamp !== undefined ? { resolveBlockTimestamp } : {}),
+			onFollowPausedChanged: async (paused) => {
+				if (!paused && follower !== undefined) {
+					await follower.syncOnce();
+				}
+			},
+		});
+		if (rpcClient !== undefined) {
+			follower = createChainFollower({
+				deployment,
+				store,
+				client: rpcClient,
+				...(options.pollIntervalMs !== undefined
+					? { pollIntervalMs: options.pollIntervalMs }
+					: {}),
+				...(options.maxBlockRange !== undefined
+					? { maxBlockRange: options.maxBlockRange }
+					: {}),
+				...(resolveBlockTimestamp !== undefined
+					? { resolveBlockTimestamp }
+					: {}),
+			});
+			await follower.syncOnce();
+		}
+		readModel = store;
 	}
+
+	const getChainHeadBlock =
+		options.getChainHeadBlock ??
+		(rpcClient !== undefined
+			? () => rpcClient.getBlockNumber({ cacheTime: NO_BLOCK_NUMBER_CACHE_MS })
+			: undefined);
 
 	const contentSearch =
 		resolvedGateways.length > 0
@@ -416,7 +407,7 @@ export async function startIndexerFromCli(
 				)
 			: undefined;
 
-	return createIndexerServer({
+	const serverHandle = await createIndexerServer({
 		readModel,
 		host: config.host,
 		port: config.port,
@@ -426,6 +417,24 @@ export async function startIndexerFromCli(
 		...(contentSearch !== undefined ? { contentSearch } : {}),
 		...(getChainHeadBlock !== undefined ? { getChainHeadBlock } : {}),
 	});
+
+	if (follower === undefined) {
+		return serverHandle;
+	}
+
+	const activeFollower = follower;
+	activeFollower.start();
+
+	return {
+		...serverHandle,
+		async close() {
+			try {
+				await activeFollower.stop();
+			} finally {
+				await serverHandle.close();
+			}
+		},
+	};
 }
 
 async function runMain(): Promise<void> {

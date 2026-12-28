@@ -11,7 +11,10 @@ Historical snapshots (`getSnapshotAt(block)`) replay `projectDeploymentEvents` o
 each deployment's clamped snapshot block (`min(block, headBlock)`) and return `null` when an exact
 timestamp for that block is unavailable from the store or its configured block-timestamp resolver. Unclaimed contested appeal payouts and refunds are
 evaluated from emitted contribution and ruling logs in exact `bigint` arithmetic so replay needs no
-archive-node RPC calls.
+archive-node RPC calls. `createChainFollower` polls a JSON-RPC endpoint with uncached
+`eth_blockNumber`, bounded `eth_getLogs` block ranges, and cached `eth_getBlockByNumber` timestamps,
+serializing concurrent syncs, recording RPC errors into store health, honoring `stopFollowing` pauses
+without discarding chain-head lag tracking, and supporting deterministic `resetAndReplay()`.
 
 `packages/indexer/src/server` serves the versioned JSON read API derived from `INDEXER_ROUTES` in
 `@truth-post/sdk` (validating outgoing payloads against each route's declared schema and encoding
@@ -26,7 +29,9 @@ per-resolver memory.
 
 `packages/indexer/src/cli.ts` (`@truth-post/indexer/cli`) is the runnable process entry point. It
 parses CLI flags and environment-variable fallbacks from one option table, validates the deployment
-record with `parseDeploymentConfig`, creates an optional instance state directory, probes live
-chain head via JSON-RPC `eth_blockNumber` for lag reporting, wires gateway-backed manifest search
-when gateways are supplied, and exposes a `createReadModel` hook (defaulting to an empty
-deployment-scoped in-memory `ReadModel` until the chain-following projection plugs in).
+record with `parseDeploymentConfig`, creates an optional instance state directory, wires
+gateway-backed manifest search when gateways are supplied, and defaults to a live `ProjectionStore`
+backed by `createChainFollower` when an RPC URL is configured (performing an initial sync before
+advertising readiness, polling in the background, catching up immediately when `stopFollowing` clears,
+and stopping the follower on server shutdown). Callers can override the read model through the
+`createReadModel` option.
