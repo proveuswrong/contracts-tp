@@ -1,4 +1,9 @@
-import type { ClaimDetail, ClaimRevision, EvidenceItem } from "@truth-post/sdk";
+import {
+	type ClaimDetail,
+	type ClaimRevision,
+	type EvidenceItem,
+	isArchiveEligible,
+} from "@truth-post/sdk";
 import { useId } from "react";
 import {
 	describeCancelReason,
@@ -8,9 +13,10 @@ import {
 import { Link } from "../../router/Router.tsx";
 import { PATTERN, poolSubPath, roundPath } from "../../routes.ts";
 import {
+	ClaimScore,
 	DefinitionList,
 	Hash,
-	RelevanceScore,
+	RoundScore,
 	Section,
 	StatusBadge,
 	Time,
@@ -65,7 +71,11 @@ function RevisionCard({
 						term: "Relevance",
 						detail: (
 							<>
-								<RelevanceScore score={revision.adoptedScore} />
+								<ClaimScore
+									claim={claim}
+									score={revision.adoptedScore}
+									revision={revision.revision}
+								/>
 								{revision.adoptedScoreOrigin ? (
 									<span className="meta">
 										{" "}
@@ -129,7 +139,11 @@ export function RoundsSection({ detail }: { detail: ClaimDetail }) {
 	return (
 		<Section title="Relevance rounds">
 			{rounds.length === 0 ? (
-				<p>No relevance round has been scheduled for this claim yet.</p>
+				<p>
+					{isArchiveEligible(claim)
+						? "No relevance round was held for this claim."
+						: "No relevance round has been scheduled for this claim yet."}
+				</p>
 			) : (
 				<ul className="card-list">
 					{rounds.map((round) => {
@@ -148,10 +162,7 @@ export function RoundsSection({ detail }: { detail: ClaimDetail }) {
 									<StatusBadge tone={status.tone} label={status.label} />
 								</p>
 								<p className="meta">
-									<RelevanceScore
-										score={round.relevanceScore}
-										label="Issued score"
-									/>
+									<RoundScore round={round} label="Issued score" />
 									{round.cancelReason
 										? ` Cancelled: ${describeCancelReason(round.cancelReason)}.`
 										: null}

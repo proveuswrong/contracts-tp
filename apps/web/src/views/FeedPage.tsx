@@ -24,10 +24,10 @@ import { useShell } from "../shell/ShellContext.tsx";
 import { INDEXER_ONLY, useRead } from "../shell/useRead.ts";
 import { classes } from "../ui/classes.ts";
 import {
+	ClaimScore,
 	ConfidenceValue,
 	EthAmount,
 	FractionValue,
-	RelevanceScore,
 	StatusBadge,
 } from "../ui/index.ts";
 import { fallbackHeadline, useClaimManifest } from "./ClaimHeadline.tsx";
@@ -147,7 +147,9 @@ function FeedEntry({
 						label={status.label}
 						detail={status.explanation}
 					/>
-					{showScore ? <RelevanceScore score={item.relevanceScore} /> : null}
+					{showScore ? (
+						<ClaimScore claim={item.claim} score={item.relevanceScore} />
+					) : null}
 					<span>
 						Bond <EthAmount wei={item.claim.authorBondWei} />
 					</span>

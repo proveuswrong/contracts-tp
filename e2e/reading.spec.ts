@@ -6,6 +6,7 @@ const NEWS_POOL = "truth-post-news";
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 900 };
 const NO_ASSESSMENT = "No relevance assessment yet";
+const UNIX_EPOCH_YEAR = "1970";
 
 type Story = keyof SeedManifest["claimIds"];
 
@@ -112,6 +113,19 @@ test("the archive keeps debunked, forfeited and withdrawn claims as records, unr
 	}
 	await expect(entry(archive, seed, "frontPage")).toHaveCount(0);
 	await expect(page.getByRole("group", { name: "Order" })).toHaveCount(0);
+});
+
+test("a historical record without an assessment says none will come and prints no unset time as a date", async ({
+	page,
+	seed,
+}) => {
+	await page.goto(claimPath(seed, "debunked"));
+	const main = page.getByRole("main");
+	await expect(main.getByRole("region", { name: "Challenges" })).toBeVisible();
+	await expect(main).not.toContainText(UNIX_EPOCH_YEAR);
+	const scores = main.getByRole("region", { name: "Scores" });
+	await expect(scores).toContainText("none will be");
+	await expect(scores).not.toContainText(NO_ASSESSMENT);
 });
 
 test("a new revision does not inherit the previous revision's score", async ({

@@ -1,13 +1,17 @@
 import {
+	type Claim,
 	type ExactFraction,
 	formatFraction,
 	formatFractionParts,
+	isArchiveEligible,
+	type RelevanceRound,
 } from "@truth-post/sdk";
 import { etherUnits } from "viem";
 import {
 	CONFIDENCE_BASE_UNIT,
 	CONFIDENCE_UNIT,
 	NO_RELEVANCE_ASSESSMENT,
+	NO_RELEVANCE_ASSESSMENT_FINAL,
 } from "../copy/score.ts";
 import { UnitAmount } from "./Amount.tsx";
 
@@ -31,16 +35,24 @@ export function FractionValue({ value }: { value: ExactFraction }) {
 	);
 }
 
+/**
+ * A relevance score, an exact zero included. A missing one reads differently from any score, and
+ * as final when `final` says the record can no longer be assessed.
+ */
 export function RelevanceScore({
 	score,
 	label = "Relevance",
+	final = false,
 }: {
 	score: ExactFraction | null;
 	label?: string;
+	final?: boolean;
 }) {
 	if (score === null) {
 		return (
-			<span className="score score--absent">{NO_RELEVANCE_ASSESSMENT}</span>
+			<span className="score score--absent">
+				{final ? NO_RELEVANCE_ASSESSMENT_FINAL : NO_RELEVANCE_ASSESSMENT}
+			</span>
 		);
 	}
 	return (
@@ -48,6 +60,40 @@ export function RelevanceScore({
 			<span className="score__label">{label} </span>
 			<FractionValue value={score} />
 		</span>
+	);
+}
+
+/**
+ * A score of `claim` at `revision`, the current one by default. A missing score is final once the
+ * claim is archived or the revision is superseded.
+ */
+export function ClaimScore({
+	claim,
+	score,
+	revision = claim.currentRevision,
+}: {
+	claim: Claim;
+	score: ExactFraction | null;
+	revision?: Claim["currentRevision"];
+}) {
+	const final = isArchiveEligible(claim) || revision !== claim.currentRevision;
+	return <RelevanceScore score={score} final={final} />;
+}
+
+/** The score a relevance round issued; a cancelled round's missing score is final. */
+export function RoundScore({
+	round,
+	label,
+}: {
+	round: RelevanceRound;
+	label: string;
+}) {
+	return (
+		<RelevanceScore
+			score={round.relevanceScore}
+			label={label}
+			final={round.status === "Cancelled"}
+		/>
 	);
 }
 

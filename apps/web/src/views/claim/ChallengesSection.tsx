@@ -1,8 +1,9 @@
-import type {
-	Challenge,
-	ChallengeStatus,
-	ClaimDetail,
-	Dispute,
+import {
+	type Challenge,
+	type ChallengeStatus,
+	type ClaimDetail,
+	type Dispute,
+	optionalTime,
 } from "@truth-post/sdk";
 import { useId } from "react";
 import { CHALLENGE_STATUS_LABEL, DISPUTE_PHASES } from "../../copy/round.ts";
@@ -19,6 +20,9 @@ import {
 	Timeline,
 	type TimelineStep,
 } from "../../ui/index.ts";
+
+const filedAt = (challenge: Challenge) =>
+	optionalTime(challenge.queuedAt) ?? challenge.activatedAt;
 
 const OUTCOME_TEXT = {
 	Unchallenged: "Not yet resolved",
@@ -168,7 +172,7 @@ function ChallengeCard({
 						term: "Bond at challenge",
 						detail: <EthAmount wei={challenge.bondAtChallengeOpenWei} />,
 					},
-					{ term: "Filed", detail: <Time seconds={challenge.queuedAt} /> },
+					{ term: "Filed", detail: <Time seconds={filedAt(challenge)} /> },
 					...(cancellableUntil === null
 						? []
 						: [

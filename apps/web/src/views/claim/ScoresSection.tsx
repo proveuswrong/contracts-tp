@@ -4,11 +4,11 @@ import { CONFIDENCE_DISCLAIMER, CONFIDENCE_SCORE } from "../../copy/score.ts";
 import { Link } from "../../router/Router.tsx";
 import { roundPath } from "../../routes.ts";
 import {
+	ClaimScore,
 	ConfidenceValue,
 	DefinitionList,
 	EthAmount,
 	FractionValue,
-	RelevanceScore,
 	Section,
 	Time,
 } from "../../ui/index.ts";
@@ -34,7 +34,7 @@ export function ScoresSection({ detail }: { detail: ClaimDetail }) {
 				<div>
 					<h3>Relevance of revision {claim.currentRevision}</h3>
 					<p className="figure-big">
-						<RelevanceScore score={claim.relevanceScore} />
+						<ClaimScore claim={claim} score={claim.relevanceScore} />
 					</p>
 					{current?.adoptedScoreOrigin ? (
 						<p className="figure-caption">

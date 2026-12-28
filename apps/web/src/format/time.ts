@@ -1,4 +1,8 @@
-import { SECONDS_PER_DAY, SECONDS_PER_HOUR } from "@truth-post/sdk";
+import {
+	optionalTime,
+	SECONDS_PER_DAY,
+	SECONDS_PER_HOUR,
+} from "@truth-post/sdk";
 
 const MS_PER_SECOND = 1000n;
 
@@ -13,18 +17,22 @@ const DATE_TIME = new Intl.DateTimeFormat(undefined, {
 
 const dateOf = (seconds: bigint) => new Date(Number(seconds * MS_PER_SECOND));
 
-/** Formats a chain timestamp (seconds since the Unix epoch) in the reader's locale and time zone. */
-export function formatTimestamp(seconds: bigint): string {
-	return DATE_TIME.format(dateOf(seconds));
+export type ChainTime = { readonly iso: string; readonly text: string };
+
+/**
+ * A chain timestamp (seconds since the Unix epoch) as an ISO instant and in the reader's locale and
+ * time zone, or null where the time is unset, which contracts store as zero.
+ */
+export function chainTime(seconds: bigint | null): ChainTime | null {
+	const set = seconds === null ? null : optionalTime(seconds);
+	if (set === null) return null;
+	const date = dateOf(set);
+	return { iso: date.toISOString(), text: DATE_TIME.format(date) };
 }
 
 /** Formats an ISO 8601 instant, such as an indexer's last sync time, like other timestamps. */
 export function formatIsoTimestamp(iso: string): string {
 	return DATE_TIME.format(new Date(iso));
-}
-
-export function toIso(seconds: bigint): string {
-	return dateOf(seconds).toISOString();
 }
 
 const SECONDS_PER_MINUTE = 60n;

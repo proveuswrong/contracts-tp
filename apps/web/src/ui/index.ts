@@ -6,7 +6,13 @@ export { Dialog } from "./Dialog.tsx";
 export { Field, type FieldControlProps } from "./Field.tsx";
 export { Hash } from "./Hash.tsx";
 export { Notice } from "./Notice.tsx";
-export { ConfidenceValue, FractionValue, RelevanceScore } from "./Score.tsx";
+export {
+	ClaimScore,
+	ConfidenceValue,
+	FractionValue,
+	RelevanceScore,
+	RoundScore,
+} from "./Score.tsx";
 export { Section } from "./Section.tsx";
 export { StatusBadge } from "./StatusBadge.tsx";
 export { Time } from "./Time.tsx";

@@ -36,6 +36,7 @@ import {
 	EthAmount,
 	FractionValue,
 	RelevanceScore,
+	RoundScore,
 	Section,
 	StatusBadge,
 	Time,
@@ -138,7 +139,7 @@ function RoundBreakdown({ round }: { round: RelevanceRound }) {
 			items={[
 				{
 					term: "Issued score",
-					detail: <RelevanceScore score={round.relevanceScore} label="Score" />,
+					detail: <RoundScore round={round} label="Score" />,
 				},
 				{
 					term: "Seat-weighted mean of reveals",
@@ -373,7 +374,11 @@ function AppealChainSection({
 								"Not settled while the appeal chain is open"
 							) : (
 								<>
-									<RelevanceScore score={chain.terminalScore} label="Score" />
+									<RelevanceScore
+										score={chain.terminalScore}
+										label="Score"
+										final={chain.status !== "Open"}
+									/>
 									{chain.terminalScoreOrigin ? (
 										<span className="meta">
 											{" "}
