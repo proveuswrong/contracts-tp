@@ -51,3 +51,27 @@ test("action forms read pool rules and assignments from the deployment used to s
 	expect.soft(await assignments).toBe(deploymentId);
 	expect(await pastRound).toBe(deploymentId);
 });
+
+test("the pool queue belongs to pool actions, not a debunked claim's record", async ({
+	page,
+	deployment,
+	seed,
+	wallet,
+}) => {
+	const pool = `/pools/${deployment.newsPoolId}`;
+	const schedule = page.getByRole("button", { name: /schedule due round/i });
+	await page.goto(pool);
+	await page.locator("summary").filter({ hasText: "Pool actions" }).click();
+	await expect(schedule).toBeVisible();
+
+	await page.goto(`${pool}/claims/${seed.claimIds.debunked}`);
+	await expect(
+		page.getByRole("heading", { name: "Claim actions" }),
+	).toBeAttached();
+	await wallet.connectSynthetic("authorAlice");
+	await expect(
+		page.getByRole("button", { name: "Withdraw accuracy credit" }),
+	).toBeVisible();
+	await expect(schedule).toHaveCount(0);
+	await expect(page.getByText(/^Next in /)).toHaveCount(0);
+});

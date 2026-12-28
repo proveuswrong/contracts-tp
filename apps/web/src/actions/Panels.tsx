@@ -7,7 +7,7 @@ import { AuthorPage } from "./Author.tsx";
 import { ChallengeActions } from "./Challenges.tsx";
 import { CuratePage, curatePath } from "./Curator.tsx";
 import { CreatePoolPage, createPoolTitle, PoolActions } from "./Pools.tsx";
-import { RoundActions, Schedule } from "./Rounds.tsx";
+import { RequeueClaim, RoundActions, Schedule } from "./Rounds.tsx";
 import { ActionsProvider } from "./Transaction.tsx";
 
 export const actionExtension: ActionExtension = {
@@ -52,7 +52,7 @@ export const actionExtension: ActionExtension = {
 		"claim.actions": ({ detail }) => (
 			<>
 				<ClaimActions detail={detail} />
-				<Schedule pool={detail.pool} claimId={detail.claim.claimId} />
+				<RequeueClaim detail={detail} />
 			</>
 		),
 		"challenge.actions": ChallengeActions,

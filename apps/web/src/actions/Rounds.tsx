@@ -1,5 +1,4 @@
 import {
-	type Pool,
 	prepareComplete,
 	prepareDraft,
 	prepareProcessDue,
@@ -79,72 +78,76 @@ const outcome =
 const queueBatch = 1n;
 const noRetry = 0n;
 
-export function Schedule({ pool, claimId }: { pool: Pool; claimId?: bigint }) {
+export function RequeueClaim({ detail }: SlotProps["claim.actions"]) {
+	const { poolId, claimId } = detail.claim;
+	const state = useContract(`wake:${poolId}:${claimId}`, (reads) =>
+		reads.canWake(poolId, claimId),
+	);
+	if (state?.error)
+		return <p role="alert">Cannot check claim eligibility. {state.error}</p>;
+	if (!state?.data) return null;
+	return (
+		<Section title="Claim eligibility" level={3}>
+			<Action
+				label="Requeue claim"
+				build={({ deployment }) => ({
+					call: prepareWake({ deployment, poolId, itemId: claimId }),
+					review: (
+						<p>
+							Return claim #{String(claimId)} to the queue at its original due
+							time if it is still eligible. This reserves no fees. An appeal
+							hold can delay the next round.
+						</p>
+					),
+					result:
+						"Eligibility checked. If still eligible, the claim is back in the due queue.",
+				})}
+			/>
+		</Section>
+	);
+}
+
+export function Schedule({ pool }: SlotProps["pool.actions"]) {
 	const { poolId } = pool;
 	const { now } = useActions();
-	const state = useContract(`schedule:${poolId}:${claimId}`, async (reads) => {
-		const [[exists, itemId, at], canWake] = await Promise.all([
-			reads.dueHead(poolId),
-			claimId === undefined ? false : reads.canWake(poolId, claimId),
-		]);
-		return { exists, itemId, at, canWake };
-	});
+	const state = useContract(`schedule:${poolId}`, (reads) =>
+		reads.dueHead(poolId),
+	);
 	if (state?.error)
 		return <p role="alert">Cannot check the round queue. {state.error}</p>;
 	if (!state?.data || now === undefined) return null;
-	const { exists, itemId, at, canWake } = state.data;
-	if (!canWake && !exists) return null;
+	const [exists, itemId, at] = state.data;
+	if (!exists) return null;
 	return (
 		<Section title="Ordinary rounds" level={3}>
-			{canWake && claimId !== undefined && (
+			<p>
+				Next in {pool.name}:{" "}
+				<Link to={claimPath(poolId, itemId)}>claim #{String(itemId)}</Link>, due{" "}
+				<Time seconds={at} />.
+			</p>
+			{now >= at && (
 				<Action
-					label="Requeue claim"
+					label="Schedule due round"
 					build={({ deployment }) => ({
-						call: prepareWake({ deployment, poolId, itemId: claimId }),
+						call: prepareProcessDue({
+							deployment,
+							poolId,
+							maxItems: queueBatch,
+						}),
 						review: (
 							<p>
-								Return claim #{String(claimId)} to the due queue if eligibility
-								or the appeal hold permits. This reserves no fees. A new hold
-								can defer it again.
+								Process up to {String(queueBatch)} item(s) at the front of{" "}
+								{pool.name}’s queue at inclusion, currently claim #
+								{String(itemId)}. An eligible claim reserves{" "}
+								<EthAmount wei={pool.roundRewardFloorWei} /> from the pool for
+								jury service. If the budget falls short, ordinary rounds pause
+								until a credit covers it. Later items cannot skip ahead.
+								Ineligible or held claims can be deferred.
 							</p>
 						),
-						result:
-							"Eligibility checked. If still eligible, the claim is back in the due queue.",
+						result: outcome(deployment),
 					})}
 				/>
-			)}
-			{exists && (
-				<>
-					<p>
-						Next in {pool.name}:{" "}
-						<Link to={claimPath(poolId, itemId)}>claim #{String(itemId)}</Link>,
-						due <Time seconds={at} />.
-					</p>
-					{now >= at && (
-						<Action
-							label="Schedule due round"
-							build={({ deployment }) => ({
-								call: prepareProcessDue({
-									deployment,
-									poolId,
-									maxItems: queueBatch,
-								}),
-								review: (
-									<p>
-										Process up to {String(queueBatch)} item(s) at the front of{" "}
-										{pool.name}’s queue at inclusion, currently claim #
-										{String(itemId)}. An eligible claim reserves{" "}
-										<EthAmount wei={pool.roundRewardFloorWei} /> from the pool
-										for jury service. If the budget falls short, ordinary rounds
-										pause until a credit covers it. Later items cannot skip
-										ahead. Ineligible or held claims can be deferred.
-									</p>
-								),
-								result: outcome(deployment),
-							})}
-						/>
-					)}
-				</>
 			)}
 		</Section>
 	);
