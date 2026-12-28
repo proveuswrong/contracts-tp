@@ -52,7 +52,7 @@ test("news protocol on Anvil", { timeout: SUITE_TIMEOUT_MS }, async (t) => {
 	await t.test(
 		"publication and next-block withdrawal stay distinguishable by block",
 		async () => {
-			const { claimId, blockNumber } = await stack.publish();
+			const { claimId, author, blockNumber } = await stack.publish();
 			const withdrawn = await stack.withdraw(claimId);
 			assert.equal(withdrawn.blockNumber, blockNumber + 1n);
 			assert.equal(await sdk.readClaim(source, claimId, initial), null);
@@ -63,8 +63,18 @@ test("news protocol on Anvil", { timeout: SUITE_TIMEOUT_MS }, async (t) => {
 				withdrawn.blockNumber,
 			);
 			assert(posted && pending);
-			assert.equal(posted.operationalState, "Live");
-			assert.equal(pending.operationalState, "WithdrawPending");
+			assert.partialDeepStrictEqual(posted, {
+				author,
+				createdAtBlock: blockNumber,
+				updatedAtBlock: blockNumber,
+				operationalState: "Live",
+			});
+			assert.partialDeepStrictEqual(pending, {
+				author,
+				createdAtBlock: blockNumber,
+				updatedAtBlock: withdrawn.blockNumber,
+				operationalState: "WithdrawPending",
+			});
 			await contractViews(source, blockNumber).checkClaim(posted);
 			await contractViews(source, withdrawn.blockNumber).checkClaim(pending);
 		},

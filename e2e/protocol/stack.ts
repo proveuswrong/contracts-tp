@@ -119,7 +119,12 @@ export async function protocolStack(t: TestContext) {
 			);
 			const claimId = sdk.publishedClaimId(config, receipt);
 			assert(claimId);
-			return { claimId, poolId, blockNumber: receipt.blockNumber };
+			return {
+				claimId,
+				poolId,
+				author: walletClient.account.address,
+				blockNumber: receipt.blockNumber,
+			};
 		},
 		withdraw: (claimId: bigint) =>
 			send(sdk.prepareInitiateWithdrawal({ deployment: config, claimId })),
