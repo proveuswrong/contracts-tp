@@ -72,6 +72,9 @@ struct RoundView {
     uint256 seatSize;
     uint256 feePerSeatWei;
     RevealAggregate aggregate;
+    /// Committee settlement progress out of two passes over the drafted curators.
+    uint256 committeeCursor;
+    bool committeeDone;
 }
 
 struct SeatView {

@@ -20,21 +20,48 @@ library RelevanceRules {
         return drawnSeats > 0 && QUORUM_DENOMINATOR * validSeats >= QUORUM_NUMERATOR * drawnSeats;
     }
 
+    error SeatFeesUnrepresentable();
+
+    /// @notice The ETH fee owed for `seats` seats; every reservation, issuance and seat fee derives from it.
+    /// Reverts with `SeatFeesUnrepresentable` when it exceeds `uint256`.
+    function seatFeesWei(RelevanceParams memory params, uint256 seats) internal pure returns (uint256 fee) {
+        bool fits;
+        (fits, fee) = trySeatFeesWei(params, seats);
+        if (!fits) revert SeatFeesUnrepresentable();
+    }
+
+    /// @notice `seatFeesWei` without the revert: `fits` is false when the fee exceeds `uint256`.
+    function trySeatFeesWei(RelevanceParams memory params, uint256 seats)
+        internal
+        pure
+        returns (bool fits, uint256 fee)
+    {
+        unchecked {
+            fee = seats * params.ethFeePerSeatWei;
+        }
+        fits = seats == 0 || fee / seats == params.ethFeePerSeatWei;
+    }
+
+    /// @notice The token weight of `seats` seats, used for drawn-seat totals, grades, leak penalties and coherent totals.
+    function seatWeight(uint256 seats, uint256 seatSize) internal pure returns (uint256) {
+        return seats * seatSize;
+    }
+
     function ordinaryReservationWei(RelevanceParams memory params) internal pure returns (uint256) {
-        return uint256(params.roundTargetSize) * params.ethFeePerSeatWei;
+        return seatFeesWei(params, params.roundTargetSize);
     }
 
     /// @notice Whether each duration sequence added to one anchor (randomness deadline; commit, reveal, proof;
-    /// appeal admission, funding, then cadence) fits `MAX_DURATION_SECONDS` and the reservation fits `uint256`.
+    /// appeal admission, funding, then cadence) fits `MAX_DURATION_SECONDS`, the reservation fits `uint256` and
+    /// one seat fits the pool stake bound, so a ticket can exist.
     function representable(RelevanceParams memory params) internal pure returns (bool) {
         uint256 roundSequence =
             uint256(params.commitWindowSeconds) + params.revealWindowSeconds + params.proofWindowSeconds;
         uint256 appealSequence =
             uint256(params.appealAdmissionSeconds) + params.appealFundingSeconds + params.cadenceSeconds;
-        bool reservationFits =
-            params.roundTargetSize == 0 || params.ethFeePerSeatWei <= type(uint256).max / params.roundTargetSize;
+        (bool reservationFits,) = trySeatFeesWei(params, params.roundTargetSize);
         return params.randomnessDeadlineSeconds <= MAX_DURATION_SECONDS && roundSequence <= MAX_DURATION_SECONDS
-            && appealSequence <= MAX_DURATION_SECONDS && reservationFits;
+            && appealSequence <= MAX_DURATION_SECONDS && reservationFits && params.seatSize <= MAX_POOL_STAKE;
     }
 
     /// @notice Next ordinary eligibility after a hold ends; provisionally also the retry after a failure, a rule

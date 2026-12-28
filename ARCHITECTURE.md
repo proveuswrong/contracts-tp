@@ -62,13 +62,24 @@ marks an entire queue refundable at once, with individual collection independent
 
 `contracts/src/core/relevance` knows items only through `ICurationSubject` and pools through
 `IPoolParams`. `CuratorStakeLedger` holds utility-token deposits, per-round seat locks, the pool's
-accrue-only token balance and coherence rewards; it checkpoints seat tickets per block so a draft
-reads the snapshot set. `PoolBudgetLedger` holds only ETH: each pool's jury-service budget, fee
+accrue-only token balance, coherence rewards and leak escrows; it checkpoints seat tickets per
+block so a draft reads the snapshot set. A leak penalty is confiscated into a per-(round, curator)
+escrow when the first qualifying proof is included and paid, once the proof window has closed, to the
+reporter of the earliest registration with an accepted proof. `PoolBudgetLedger` holds only ETH: each pool's jury-service budget, fee
 reservations per jury, earned fees and the recipients' entitlements, paid to each recipient's
 current receiving address by anyone. `RelevanceEngine` runs every jury, ordinary or appeal, from
 draft to issuance and committee settlement, and calls the appeal module at each issuance.
-`OrdinaryRoundScheduler` is the item registry's lifecycle listener and owns ordinary-round
-exclusivity, the due order and the appeal-hold resumption it reads from the appeal module.
+Issuance fixes each fee's recipient and amount; permissionless settlement of a listed drafted
+curator moves the fee for all of its seats into the recipient's entitlement, so no loop over a
+whole jury is needed. A failed ordinary round keeps its scheduling slot until every drafted
+curator is settled. `OrdinaryRoundScheduler`
+is the item registry's lifecycle listener and owns ordinary-round exclusivity, the due order
+and appeal-hold resumption. A held item stays queued under a key that never exceeds its true
+eligibility (the later of one cadence after it was last seen held and the appeal module's
+bound; once the hold has ended, the later of its key and `t_clear + cadence`), so rounds start in `(nextRelevanceRoundAt, itemId)` order without a wake call.
+`RelevanceRules` is the single definition of the quorum test, of "one cadence after an
+anchor" (hold resumption, ordinary replacement, appeal retry) and of which pool parameters
+are representable.
 
 ### Appeals
 

@@ -35,6 +35,7 @@ interface IRelevanceEngine {
         uint64 revealDeadline,
         uint64 proofCutoff
     );
+    /// @notice One more seat drawn; `seats` and `lockedWeight` are the curator's running totals in the round.
     event SeatsDrawn(uint256 indexed roundId, address indexed curator, uint64 seats, uint256 lockedWeight);
     event RoundCancelled(uint256 indexed roundId, uint256 indexed juryId, CancelReason reason);
     event Committed(uint256 indexed roundId, address indexed curator, bytes32 commitment);
@@ -69,7 +70,9 @@ interface IRelevanceEngine {
         address feeRecipient,
         uint256 feeWei
     );
-    event NonParticipation(uint256 indexed poolId, address indexed curator, uint256 indexed roundId, uint64 revealDeadline);
+    event NonParticipation(
+        uint256 indexed poolId, address indexed curator, uint256 indexed roundId, uint64 revealDeadline
+    );
     event CommitteeGraded(
         uint256 indexed roundId, address indexed curator, uint256 referenceRoundId, uint256 assessed, bool coherent
     );
@@ -111,7 +114,8 @@ interface IRelevanceEngine {
     function seat(uint256 roundId, address curator) external view returns (SeatView memory);
     function draftedCurators(uint256 roundId) external view returns (address[] memory);
     function currentAttempt(uint256 juryId) external view returns (uint256 roundId);
-    function nextAttemptAt(uint256 juryId) external view returns (uint64);
+    /// @notice When a failed appeal attempt may be retried; zero while no failed attempt awaits a retry.
+    function retryAvailableAt(uint256 juryId) external view returns (uint64);
     function commitmentHash(uint256 roundId, address curator, uint16 reportThousandths, bytes32 salt)
         external
         view

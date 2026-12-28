@@ -11,7 +11,8 @@ library RelevanceHashes {
         view
         returns (bytes32)
     {
-        return keccak256(abi.encode(COMMITMENT_DOMAIN, block.chainid, engine, roundId, curator, reportThousandths, salt));
+        return
+            keccak256(abi.encode(COMMITMENT_DOMAIN, block.chainid, engine, roundId, curator, reportThousandths, salt));
     }
 
     function leakSeal(

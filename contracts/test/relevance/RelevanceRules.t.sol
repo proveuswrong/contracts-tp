@@ -12,6 +12,7 @@ contract RelevanceRulesTest is Test {
     /// The largest representable parameters: every sequence at the bound, split across its durations.
     function largest() internal pure returns (RelevanceParams memory p) {
         p.roundTargetSize = TARGET;
+        p.seatSize = RelevanceRules.MAX_POOL_STAKE;
         p.ethFeePerSeatWei = type(uint256).max / TARGET;
         p.cadenceSeconds = MAX - 2;
         p.randomnessDeadlineSeconds = MAX;
@@ -45,6 +46,9 @@ contract RelevanceRulesTest is Test {
         assertFalse(RelevanceRules.representable(p));
         p = largest();
         p.ethFeePerSeatWei += 1;
+        assertFalse(RelevanceRules.representable(p));
+        p = largest();
+        p.seatSize += 1;
         assertFalse(RelevanceRules.representable(p));
     }
 

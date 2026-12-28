@@ -27,10 +27,7 @@ interface IOrdinaryRoundScheduler is IItemLifecycleListener {
     function onOrdinaryRoundCompleted(uint256 poolId, uint256 itemId, uint256 roundId, bool issued) external;
 
     function appeals() external view returns (IAppealChains);
-    function nextRelevanceRoundAt(uint256 poolId, uint256 itemId)
-        external
-        view
-        returns (ScheduleState state, uint64 at);
+    function nextRelevanceRoundAt(uint256 poolId, uint256 itemId) external view returns (ScheduleState state, uint64 at);
     function activeOrdinaryRound(uint256 poolId, uint256 itemId) external view returns (uint256 roundId);
     function itemExited(uint256 poolId, uint256 itemId) external view returns (bool);
     function dueHead(uint256 poolId) external view returns (bool exists, uint256 itemId, uint64 at);

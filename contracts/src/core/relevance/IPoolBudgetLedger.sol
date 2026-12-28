@@ -37,10 +37,13 @@ interface IPoolBudgetLedger is IPoolBudgetCredit {
     event FeeReserved(uint256 indexed poolId, uint256 indexed juryId, uint256 amount, uint256 unencumberedAfter);
     event OrdinaryReservationUnfunded(uint256 indexed poolId, uint256 required, uint256 unencumbered);
     event FundingPauseCleared(uint256 indexed poolId);
-    event ReservationReleased(uint256 indexed poolId, uint256 indexed juryId, uint256 amount, uint256 unencumberedAfter);
-    event FeesEarned(
-        uint256 indexed poolId, uint256 indexed juryId, uint256 indexed roundId, uint256 fromPool, uint256 fromContest
+    event ReservationReleased(
+        uint256 indexed poolId, uint256 indexed juryId, uint256 amount, uint256 unencumberedAfter
     );
+    /// @notice The part of an issued round's fee drawn from its jury's pool reservation.
+    event ReservationEarned(uint256 indexed poolId, uint256 indexed juryId, uint256 indexed roundId, uint256 amount);
+    /// @notice An appeal contest's share of an issued round's fee; the round's `RulingIssued` names its jury.
+    event ContestFeeShareReceived(uint256 indexed roundId, uint256 amount);
     event FeeAssigned(uint256 indexed roundId, address indexed recipient, address indexed seatHolder, uint256 amount);
     event ReceivingAddressSet(address indexed owner, address indexed receiver);
     event EntitlementCollected(address indexed owner, address indexed receiver, address indexed caller, uint256 amount);

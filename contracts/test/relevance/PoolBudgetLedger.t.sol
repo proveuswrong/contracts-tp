@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.30;
+
+import {RelevanceFixture} from "./RelevanceFixture.sol";
+import {PoolBudgetLedger} from "../../src/core/relevance/PoolBudgetLedger.sol";
+import {IPoolBudgetCredit} from "../../src/core/interfaces/IPoolBudgetCredit.sol";
+import {CollectionResult} from "../../src/core/relevance/IPoolBudgetLedger.sol";
+
+/// Receiver that burns every unit of gas it is given.
+contract GasBurner {
+    receive() external payable {
+        while (true) {}
+    }
+}
+
+contract PoolBudgetLedgerTest is RelevanceFixture {
+    uint256 internal constant BATCH_GAS = 3_000_000;
+    uint256 internal constant JURY = 1;
+    uint256 internal constant ROUND = 1;
+
+    function test_CreditRejectsZeroValueAndAnUnregisteredPool() public {
+        vm.expectRevert(PoolBudgetLedger.ZeroAmount.selector);
+        budget.credit(POOL, IPoolBudgetCredit.Inflow.TopUp);
+        vm.expectRevert(PoolBudgetLedger.UnknownPool.selector);
+        budget.credit{value: 1}(UNREGISTERED_POOL, IPoolBudgetCredit.Inflow.TopUp);
+    }
+
+    function test_OnlyTheEngineOrAppealModuleMovesReservedOrEarnedEth() public {
+        fund(1 ether);
+        vm.expectRevert(PoolBudgetLedger.NotEngine.selector);
+        budget.reserveOrdinary(POOL, JURY, 1);
+        vm.expectRevert(PoolBudgetLedger.NotEngine.selector);
+        budget.reserveUpTo(POOL, JURY, 1);
+        vm.expectRevert(PoolBudgetLedger.NotEngine.selector);
+        budget.earnFromReservation(JURY, ROUND, 1);
+        vm.expectRevert(PoolBudgetLedger.NotEngine.selector);
+        budget.assignFee(ROUND, alice, alice, 1);
+        vm.expectRevert(PoolBudgetLedger.NotAppeals.selector);
+        budget.receiveContestFeeShare{value: 1}(ROUND);
+    }
+
+    /// One issued round paying alice, bob and carol one fee each.
+    function threeEntitlements() internal {
+        stake(alice, L);
+        stake(bob, L);
+        stake(carol, L);
+        fund(1 ether);
+        uint256 roundId = openAndDraft();
+        address[] memory curators = new address[](3);
+        curators[0] = alice;
+        curators[1] = bob;
+        curators[2] = carol;
+        for (uint256 i; i < curators.length; ++i) {
+            commitAs(roundId, curators[i], MID);
+        }
+        toReveal(roundId);
+        for (uint256 i; i < curators.length; ++i) {
+            revealAs(roundId, curators[i], MID);
+        }
+        toProofCutoff(roundId);
+        engine.complete(roundId);
+        engine.settleSeats(roundId, curators);
+    }
+
+    function test_AnOwnerInAMultiEntryBatchIsCappedSoLaterEntriesStillCollect() public {
+        threeEntitlements();
+        address burner = address(new GasBurner());
+        vm.prank(bob);
+        budget.setReceivingAddress(burner);
+        address[] memory owners = new address[](3);
+        owners[0] = alice;
+        owners[1] = bob;
+        owners[2] = carol;
+        vm.prank(bob);
+        CollectionResult[] memory results = budget.collect{gas: BATCH_GAS}(owners);
+        assertEq(uint8(results[0]), uint8(CollectionResult.Paid));
+        assertEq(uint8(results[1]), uint8(CollectionResult.TransferRejected));
+        assertEq(uint8(results[2]), uint8(CollectionResult.Paid));
+        assertEq(carol.balance, FEE);
+        assertEq(budget.entitlement(bob), FEE);
+    }
+}

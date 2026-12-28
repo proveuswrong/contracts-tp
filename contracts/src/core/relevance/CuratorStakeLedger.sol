@@ -1,0 +1,325 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.30;
+
+import {IPoolParams} from "../interfaces/IPoolParams.sol";
+import {ICuratorStakeLedger, CuratorStake, StakeStatus, TokenTotals} from "./ICuratorStakeLedger.sol";
+import {ITransferToken, CheckedTransfer} from "./ITransferToken.sol";
+import {SeatTicketTree} from "./SeatTicketTree.sol";
+import {RelevanceRules} from "./RelevanceRules.sol";
+import {NonReentrant} from "./NonReentrant.sol";
+
+/// @notice Curator utility-token stakes per pool. Only the wired round engine may lock, release, confiscate or
+/// assign; curators deposit, withdraw unlocked balance at any time and exit once no round lock remains.
+/// The pool utility-token balance only accrues: no rule spends it, so this contract has no outflow from it.
+/// A pool ticket tree holds `SeatTicketTree.CAPACITY` curators over its lifetime, counted at each one's first
+/// ticket; a change that would give one more curator a ticket reverts `SlotCapacityExceeded` (O-15).
+contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant {
+    using CheckedTransfer for ITransferToken;
+    using SeatTicketTree for SeatTicketTree.Tree;
+
+    ITransferToken public immutable token;
+    IPoolParams public immutable pools;
+    address public immutable engine;
+
+    struct Pool {
+        uint256 deposited;
+        uint256 balance;
+        uint256 nextSlot;
+        SeatTicketTree.Tree tickets;
+        mapping(uint256 slot => address curator) curatorOfSlot;
+        mapping(address curator => uint256 slot) slotOf;
+        mapping(address curator => CuratorStake stake) stakes;
+        mapping(address curator => uint256 amount) rewards;
+    }
+
+    mapping(uint256 poolId => Pool) private _pools;
+    mapping(uint256 roundId => mapping(address curator => uint256 amount)) private _roundLocks;
+    mapping(uint256 roundId => mapping(address curator => uint256 amount)) private _leakEscrows;
+    mapping(uint256 roundId => uint256 amount) private _committeeEscrows;
+    uint256 private _nextStakeId;
+    TokenTotals private _totals;
+
+    error NotEngine();
+    error UnknownPool();
+    error ZeroAmount();
+    error NotActive();
+    error ExceedsUnlocked();
+    error LocksOutstanding();
+    error PoolStakeBoundExceeded();
+    error ExceedsCommitteeEscrow();
+
+    modifier onlyEngine() {
+        if (msg.sender != engine) revert NotEngine();
+        _;
+    }
+
+    constructor(ITransferToken token_, IPoolParams pools_, address engine_) {
+        token = token_;
+        pools = pools_;
+        engine = engine_;
+    }
+
+    function deposit(uint256 poolId, uint256 amount) external nonReentrant {
+        if (amount == 0) revert ZeroAmount();
+        if (!pools.poolExists(poolId)) revert UnknownPool();
+        Pool storage pool = _pools[poolId];
+        if (pool.deposited + amount > RelevanceRules.MAX_POOL_STAKE) revert PoolStakeBoundExceeded();
+        CuratorStake storage stake = pool.stakes[msg.sender];
+        if (stake.status != StakeStatus.Active) {
+            stake.stakeId = ++_nextStakeId;
+            stake.status = StakeStatus.Active;
+            stake.joinedAt = uint64(block.timestamp);
+            stake.lastSlashedAt = 0;
+        }
+        token.pull(msg.sender, address(this), amount);
+        _totals.received += amount;
+        _setDeposited(poolId, msg.sender, stake.deposited + amount);
+        emit StakeDeposited(poolId, msg.sender, stake.stakeId, amount, stake.deposited);
+    }
+
+    function withdraw(uint256 poolId, uint256 amount) external nonReentrant {
+        if (amount == 0) revert ZeroAmount();
+        CuratorStake storage stake = _activeStake(poolId, msg.sender);
+        if (amount > _unlocked(stake)) revert ExceedsUnlocked();
+        _setDeposited(poolId, msg.sender, stake.deposited - amount);
+        _payOut(msg.sender, amount);
+        emit StakeWithdrawn(poolId, msg.sender, stake.stakeId, amount, stake.deposited);
+    }
+
+    function exit(uint256 poolId) external nonReentrant {
+        CuratorStake storage stake = _activeStake(poolId, msg.sender);
+        if (stake.locked != 0) revert LocksOutstanding();
+        uint256 amount = stake.deposited;
+        _setDeposited(poolId, msg.sender, 0);
+        stake.status = StakeStatus.Exited;
+        if (amount > 0) {
+            _payOut(msg.sender, amount);
+            emit StakeWithdrawn(poolId, msg.sender, stake.stakeId, amount, 0);
+        }
+        emit StakeExited(poolId, msg.sender, stake.stakeId);
+    }
+
+    function claimRewards(uint256 poolId) external nonReentrant {
+        Pool storage pool = _pools[poolId];
+        uint256 amount = pool.rewards[msg.sender];
+        if (amount == 0) revert ZeroAmount();
+        pool.rewards[msg.sender] = 0;
+        _totals.unclaimedRewards -= amount;
+        _payOut(msg.sender, amount);
+        emit RewardsClaimed(poolId, msg.sender, amount);
+    }
+
+    function lockSeat(uint256 poolId, uint256 roundId, address curator, uint256 seatSize)
+        external
+        onlyEngine
+        returns (bool)
+    {
+        CuratorStake storage stake = _pools[poolId].stakes[curator];
+        bool fundable = stake.status == StakeStatus.Active && _unlocked(stake) >= seatSize;
+        if (!fundable) return false;
+        stake.locked += seatSize;
+        _roundLocks[roundId][curator] += seatSize;
+        _totals.locked += seatSize;
+        emit SeatLocked(poolId, roundId, curator, seatSize);
+        return true;
+    }
+
+    function releaseLock(uint256 poolId, uint256 roundId, address curator)
+        external
+        onlyEngine
+        returns (uint256 amount)
+    {
+        amount = _takeRoundLock(poolId, roundId, curator);
+        emit LockReleased(poolId, roundId, curator, amount);
+    }
+
+    /// @notice FP Leak reports: debits unlocked deposit first, then this round's lock, never another round's lock,
+    /// against the single balance state at this call; any shortfall is waived.
+    function confiscateForLeak(uint256 poolId, uint256 roundId, address curator, uint256 requested)
+        external
+        onlyEngine
+        returns (uint256 confiscated)
+    {
+        CuratorStake storage stake = _pools[poolId].stakes[curator];
+        uint256 fromUnlocked = _min(requested, _unlocked(stake));
+        uint256 fromRoundLock = _min(requested - fromUnlocked, _roundLocks[roundId][curator]);
+        _debitRoundLock(poolId, roundId, curator, fromRoundLock);
+        confiscated = fromUnlocked + fromRoundLock;
+        _slash(poolId, curator, confiscated);
+        _leakEscrows[roundId][curator] += confiscated;
+        _totals.leakEscrows += confiscated;
+        emit LeakPenaltyConfiscated(poolId, roundId, curator, fromUnlocked, fromRoundLock);
+    }
+
+    function payLeakPenalty(uint256 poolId, uint256 roundId, address curator, address reporter)
+        external
+        onlyEngine
+        returns (uint256 paid)
+    {
+        paid = _leakEscrows[roundId][curator];
+        _leakEscrows[roundId][curator] = 0;
+        _totals.leakEscrows -= paid;
+        _credit(poolId, reporter, paid);
+        emit LeakPenaltyPaid(poolId, roundId, curator, reporter, paid);
+    }
+
+    function forfeitLockToPool(uint256 poolId, uint256 roundId, address curator)
+        external
+        onlyEngine
+        returns (uint256 amount)
+    {
+        amount = _takeRoundLock(poolId, roundId, curator);
+        _slash(poolId, curator, amount);
+        _toPoolBalance(poolId, amount);
+        emit LockForfeitedToPool(poolId, roundId, curator, amount);
+    }
+
+    /// @notice Takes `delta_i = min(r_i, assessed)` from the surviving round lock into the committee escrow and
+    /// returns the rest of the lock to unlocked deposit.
+    function collectCoherencePenalty(uint256 poolId, uint256 roundId, address curator, uint256 assessed)
+        external
+        onlyEngine
+        returns (uint256 slashed)
+    {
+        uint256 lock = _takeRoundLock(poolId, roundId, curator);
+        slashed = _min(lock, assessed);
+        _slash(poolId, curator, slashed);
+        _committeeEscrows[roundId] += slashed;
+        _totals.committeeEscrows += slashed;
+        emit CoherencePenaltyCollected(poolId, roundId, curator, slashed, lock - slashed);
+    }
+
+    function assignCoherenceReward(uint256 poolId, uint256 roundId, address curator, uint256 amount)
+        external
+        onlyEngine
+    {
+        if (amount > _committeeEscrows[roundId]) revert ExceedsCommitteeEscrow();
+        _committeeEscrows[roundId] -= amount;
+        _totals.committeeEscrows -= amount;
+        _credit(poolId, curator, amount);
+        emit CoherenceRewardAssigned(poolId, roundId, curator, amount);
+    }
+
+    function creditCommitteeRemainder(uint256 poolId, uint256 roundId) external onlyEngine returns (uint256 amount) {
+        amount = _committeeEscrows[roundId];
+        _committeeEscrows[roundId] = 0;
+        _totals.committeeEscrows -= amount;
+        _toPoolBalance(poolId, amount);
+        emit CommitteeRemainderCredited(poolId, roundId, amount);
+    }
+
+    function totals() external view returns (TokenTotals memory) {
+        return _totals;
+    }
+
+    function stakeOf(uint256 poolId, address curator) external view returns (CuratorStake memory) {
+        return _pools[poolId].stakes[curator];
+    }
+
+    function available(uint256 poolId, address curator) external view returns (uint256) {
+        return _unlocked(_pools[poolId].stakes[curator]);
+    }
+
+    function roundLock(uint256 roundId, address curator) external view returns (uint256) {
+        return _roundLocks[roundId][curator];
+    }
+
+    function rewardBalance(uint256 poolId, address curator) external view returns (uint256) {
+        return _pools[poolId].rewards[curator];
+    }
+
+    function poolTokenBalance(uint256 poolId) external view returns (uint256) {
+        return _pools[poolId].balance;
+    }
+
+    function committeeEscrow(uint256 roundId) external view returns (uint256) {
+        return _committeeEscrows[roundId];
+    }
+
+    function leakEscrow(uint256 roundId, address curator) external view returns (uint256) {
+        return _leakEscrows[roundId][curator];
+    }
+
+    function ticketsAt(uint256 poolId, address curator, uint256 blockNumber) external view returns (uint256) {
+        Pool storage pool = _pools[poolId];
+        uint256 slot = pool.slotOf[curator];
+        return slot == 0 ? 0 : pool.tickets.slotAt(slot, blockNumber);
+    }
+
+    function totalTicketsAt(uint256 poolId, uint256 blockNumber) external view returns (uint256) {
+        return _pools[poolId].tickets.totalAt(blockNumber);
+    }
+
+    /// @notice The curator holding zero-based `ticket` among the pool's tickets as of `blockNumber`; tickets are
+    /// ordered by the curator's first ticket in the pool. Callers keep `ticket` below `totalTicketsAt`.
+    function ticketOwnerAt(uint256 poolId, uint256 ticket, uint256 blockNumber) external view returns (address) {
+        Pool storage pool = _pools[poolId];
+        return pool.curatorOfSlot[pool.tickets.findSlot(ticket, blockNumber)];
+    }
+
+    function _activeStake(uint256 poolId, address curator) private view returns (CuratorStake storage stake) {
+        stake = _pools[poolId].stakes[curator];
+        if (stake.status != StakeStatus.Active) revert NotActive();
+    }
+
+    function _takeRoundLock(uint256 poolId, uint256 roundId, address curator) private returns (uint256 amount) {
+        amount = _roundLocks[roundId][curator];
+        _debitRoundLock(poolId, roundId, curator, amount);
+    }
+
+    function _debitRoundLock(uint256 poolId, uint256 roundId, address curator, uint256 amount) private {
+        _roundLocks[roundId][curator] -= amount;
+        _pools[poolId].stakes[curator].locked -= amount;
+        _totals.locked -= amount;
+    }
+
+    function _slash(uint256 poolId, address curator, uint256 amount) private {
+        if (amount == 0) return;
+        CuratorStake storage stake = _pools[poolId].stakes[curator];
+        stake.lastSlashedAt = uint64(block.timestamp);
+        _setDeposited(poolId, curator, stake.deposited - amount);
+    }
+
+    function _setDeposited(uint256 poolId, address curator, uint256 deposited) private {
+        Pool storage pool = _pools[poolId];
+        CuratorStake storage stake = pool.stakes[curator];
+        pool.deposited = pool.deposited + deposited - stake.deposited;
+        _totals.deposited = _totals.deposited + deposited - stake.deposited;
+        stake.deposited = deposited;
+        uint256 tickets = deposited / pools.relevanceParams(poolId).seatSize;
+        uint256 slot = pool.slotOf[curator];
+        if (slot == 0) {
+            if (tickets == 0) return;
+            slot = ++pool.nextSlot;
+            pool.slotOf[curator] = slot;
+            pool.curatorOfSlot[slot] = curator;
+        }
+        if (tickets != pool.tickets.slotAt(slot, block.number)) {
+            pool.tickets.set(slot, tickets);
+            emit TicketsChanged(poolId, curator, tickets, pool.tickets.totalAt(block.number));
+        }
+    }
+
+    function _credit(uint256 poolId, address curator, uint256 amount) private {
+        _pools[poolId].rewards[curator] += amount;
+        _totals.unclaimedRewards += amount;
+    }
+
+    function _toPoolBalance(uint256 poolId, uint256 amount) private {
+        _pools[poolId].balance += amount;
+        _totals.poolBalances += amount;
+    }
+
+    function _payOut(address to, uint256 amount) private {
+        _totals.paidOut += amount;
+        token.pay(to, amount);
+    }
+
+    function _unlocked(CuratorStake storage stake) private view returns (uint256) {
+        return stake.deposited - stake.locked;
+    }
+
+    function _min(uint256 a, uint256 b) private pure returns (uint256) {
+        return a < b ? a : b;
+    }
+}

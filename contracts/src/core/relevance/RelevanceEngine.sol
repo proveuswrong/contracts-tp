@@ -1,0 +1,694 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.30;
+
+import {IPoolParams} from "../interfaces/IPoolParams.sol";
+import {IRandomnessSource} from "../interfaces/IRandomnessSource.sol";
+import {AssessmentTarget} from "../interfaces/ICurationSubject.sol";
+import {RelevanceParams, REPORT_GRID} from "../PoolTypes.sol";
+import {IAppealChains, IAppealJuryProvider, AppealJuryRequest, IssuedRuling} from "../appeals/IAppealChains.sol";
+import {IRelevanceEngine} from "./IRelevanceEngine.sol";
+import {ICuratorStakeLedger} from "./ICuratorStakeLedger.sol";
+import {IPoolBudgetLedger} from "./IPoolBudgetLedger.sol";
+import {IOrdinaryRoundScheduler} from "./IOrdinaryRoundScheduler.sol";
+import {
+    CancelReason,
+    RevealAggregate,
+    RoundKind,
+    RoundStatus,
+    RoundView,
+    SeatOutcome,
+    SeatView,
+    Timetable
+} from "./RelevanceTypes.sol";
+import {RelevanceHashes} from "./RelevanceHashes.sol";
+import {RelevanceRules} from "./RelevanceRules.sol";
+import {ProvisionalLeakRule} from "./ProvisionalLeakRule.sol";
+import {CoherenceMath} from "./CoherenceMath.sol";
+import {NonReentrant} from "./NonReentrant.sol";
+
+/// @notice Runs every relevance jury, ordinary or appeal, from draft to issuance and committee settlement.
+/// Only the wired scheduler opens ordinary rounds or cancels one before its draft, and only the wired appeal
+/// module opens appeal juries; commits and reveals come from the drafted curator itself, and every other step,
+/// including the cancellation of a round whose draft or quorum fails, is permissionless. A state-changing
+/// call's work is bounded by its arguments, except that `draft` visits up to
+/// `DRAFT_VISIT_MULTIPLE * min(T, plannedSeats)` tickets in one call; a large enough jury exceeds a block
+/// (open question O-15). Windows are half-open: commits in `[draftedAt, commitDeadline)`, reveals in
+/// `[commitDeadline, revealDeadline)`, proofs before `proofCutoff`.
+contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant {
+    IPoolParams public immutable pools;
+    IRandomnessSource public immutable randomness;
+    ICuratorStakeLedger public immutable stakes;
+    IPoolBudgetLedger public immutable budget;
+    address public immutable scheduler;
+    IAppealChains public immutable appeals;
+
+    bytes32 private constant DRAFT_SWAP_DOMAIN = keccak256("DecentralizedCuration.DraftSwap.v1");
+    uint256 private constant ORDINARY_LEVEL = 0;
+
+    struct Jury {
+        uint256 poolId;
+        uint256 itemId;
+        AssessmentTarget target;
+        RoundKind kind;
+        uint256 levelId;
+        uint64 plannedSeats;
+        uint64 retryAvailableAt;
+        uint256 currentRoundId;
+    }
+
+    struct Round {
+        uint256 juryId;
+        RoundStatus status;
+        CancelReason cancelReason;
+        Timetable timetable;
+        uint64 drawnSeats;
+        RevealAggregate aggregate;
+        uint256 committeeCursor;
+        uint256 coherentSeats;
+        uint256 slashedTotal;
+        uint256 pendingFailureSettlements;
+    }
+
+    struct Seat {
+        uint64 seats;
+        bool revealed;
+        bool coherent;
+        uint16 report;
+        SeatOutcome outcome;
+        bytes32 commitment;
+        uint64 bestLeakSeq;
+        address leakReporter;
+    }
+
+    struct SealedLeak {
+        address accused;
+        uint64 seq;
+        bool opened;
+    }
+
+    uint256 private _nextJuryId;
+    uint256 private _nextRoundId;
+    uint64 private _inclusionSeq;
+    mapping(uint256 juryId => Jury) private _juries;
+    mapping(uint256 roundId => Round) private _rounds;
+    mapping(uint256 roundId => mapping(address curator => Seat)) private _seats;
+    mapping(uint256 roundId => address[]) private _drafted;
+    mapping(uint256 roundId => mapping(bytes32 seal => SealedLeak)) private _sealedLeaks;
+
+    error NotScheduler();
+    error NotAppeals();
+    error UnknownRound();
+    error WrongStatus();
+    error OutsideWindow();
+    error NotDrafted();
+    error AlreadyCommitted();
+    error NotCommitted();
+    error AlreadyRevealed();
+    error InvalidReport();
+    error OpeningMismatch();
+    error LeakRegistrationClosed();
+    error SealAlreadyRegistered();
+    error UnknownSeal();
+    error SealAlreadyOpened();
+    error RandomnessUnavailable();
+    error NotRetryable();
+    error ContestFeeShareMismatch();
+    error ChainNotFinal();
+    error SeatBoundExceeded();
+    error ZeroReporter();
+
+    modifier onlyScheduler() {
+        if (msg.sender != scheduler) revert NotScheduler();
+        _;
+    }
+
+    constructor(
+        IPoolParams pools_,
+        IRandomnessSource randomness_,
+        ICuratorStakeLedger stakes_,
+        IPoolBudgetLedger budget_,
+        address scheduler_,
+        IAppealChains appeals_
+    ) {
+        pools = pools_;
+        randomness = randomness_;
+        stakes = stakes_;
+        budget = budget_;
+        scheduler = scheduler_;
+        appeals = appeals_;
+    }
+
+    /// @notice Opens an ordinary attempt in `Scheduled` and reserves `roundTargetSize * ethFeePerSeatWei` in the
+    /// same step; returns zero, reserving nothing, when the unencumbered budget cannot cover it.
+    function openOrdinaryRound(uint256 poolId, uint256 itemId, AssessmentTarget calldata target)
+        external
+        nonReentrant
+        onlyScheduler
+        returns (uint256 roundId)
+    {
+        RelevanceParams memory params = pools.relevanceParams(poolId);
+        uint256 juryId = ++_nextJuryId;
+        uint256 reserved = RelevanceRules.ordinaryReservationWei(params);
+        if (!budget.reserveOrdinary(poolId, juryId, reserved)) {
+            --_nextJuryId;
+            return 0;
+        }
+        _juries[juryId] = _newJury(poolId, itemId, target, RoundKind.Ordinary, ORDINARY_LEVEL, params.roundTargetSize);
+        emit JuryOpened(juryId, poolId, itemId, RoundKind.Ordinary, ORDINARY_LEVEL, params.roundTargetSize, reserved);
+        roundId = _openRound(juryId, params);
+    }
+
+    /// @notice Reserves `min(unencumbered, plannedSeats * ethFeePerSeatWei)` and opens the jury's first attempt.
+    function openAppealJury(AppealJuryRequest calldata request)
+        external
+        nonReentrant
+        returns (uint256 juryId, uint256 poolReservedWei)
+    {
+        if (msg.sender != address(appeals)) revert NotAppeals();
+        RelevanceParams memory params = pools.relevanceParams(request.poolId);
+        if (request.plannedSeats > RelevanceRules.MAX_ROUND_SEATS) revert SeatBoundExceeded();
+        juryId = ++_nextJuryId;
+        uint64 plannedSeats = uint64(request.plannedSeats);
+        poolReservedWei =
+            budget.reserveUpTo(request.poolId, juryId, RelevanceRules.seatFeesWei(params, request.plannedSeats));
+        Jury storage jury = _juries[juryId];
+        jury.poolId = request.poolId;
+        jury.itemId = request.itemId;
+        jury.target = request.target;
+        jury.kind = RoundKind.Appeal;
+        jury.levelId = request.levelId;
+        jury.plannedSeats = plannedSeats;
+        emit JuryOpened(
+            juryId, request.poolId, request.itemId, RoundKind.Appeal, request.levelId, plannedSeats, poolReservedWei
+        );
+        _openRound(juryId, params);
+    }
+
+    /// @notice Cancels an ordinary attempt that has not drafted yet and returns its reservation.
+    function cancelScheduledOrdinaryRound(uint256 roundId)
+        external
+        nonReentrant
+        onlyScheduler
+        returns (bool cancelled)
+    {
+        if (_rounds[roundId].status != RoundStatus.Scheduled) return false;
+        _cancel(roundId, CancelReason.ItemExitedBeforeDraw, false);
+        return true;
+    }
+
+    /// @notice Opens the next attempt of an appeal jury whose last attempt failed, one cadence after the failure;
+    /// the jury keeps its reservation, hold and positions (open questions O-3 and O-4).
+    function retryJury(uint256 juryId) external nonReentrant returns (uint256 roundId) {
+        Jury storage jury = _juries[juryId];
+        bool failed = jury.kind == RoundKind.Appeal && _rounds[jury.currentRoundId].status == RoundStatus.Cancelled;
+        if (!failed || block.timestamp < jury.retryAvailableAt) revert NotRetryable();
+        jury.retryAvailableAt = 0;
+        roundId = _openRound(juryId, pools.relevanceParams(jury.poolId));
+    }
+
+    /// @notice Draws seats from the snapshot ticket pool in a pseudorandom order seeded by
+    /// `H(poolId, itemId, roundId, snapshotBlock, randomness(snapshotBlock + 1))`, visiting at most
+    /// `min(totalTickets, 3n)` tickets and skipping any whose curator cannot lock one more seat.
+    function draft(uint256 roundId) external nonReentrant {
+        Round storage r = _rounds[roundId];
+        if (r.status != RoundStatus.Scheduled) revert WrongStatus();
+        Jury storage jury = _juries[r.juryId];
+        if (block.timestamp >= r.timetable.randomnessDeadline) {
+            return _cancel(roundId, CancelReason.RandomnessMissed, true);
+        }
+        uint256 snapshotBlock = r.timetable.snapshotBlock;
+        (bool available, bytes32 value) = randomness.randomness(snapshotBlock + 1);
+        if (!available) revert RandomnessUnavailable();
+        uint256 totalTickets = stakes.totalTicketsAt(jury.poolId, snapshotBlock);
+        uint256 needed = totalTickets < jury.plannedSeats ? totalTickets : jury.plannedSeats;
+        if (needed == 0) return _cancel(roundId, CancelReason.NoBackedSeat, true);
+        bytes32 seed = keccak256(abi.encode(jury.poolId, jury.itemId, roundId, snapshotBlock, value));
+        (uint256 drawn, uint256 visited) = _drawSeats(roundId, jury.poolId, seed, totalTickets, needed);
+        if (drawn < needed) {
+            _releaseDraft(roundId, jury.poolId);
+            return _cancel(roundId, CancelReason.DraftCapExhausted, true);
+        }
+        RelevanceParams memory params = pools.relevanceParams(jury.poolId);
+        Timetable storage t = r.timetable;
+        t.draftedAt = uint64(block.timestamp);
+        t.commitDeadline = t.draftedAt + params.commitWindowSeconds;
+        t.revealDeadline = t.commitDeadline + params.revealWindowSeconds;
+        t.proofCutoff = t.revealDeadline + params.proofWindowSeconds;
+        r.drawnSeats = uint64(drawn);
+        r.status = RoundStatus.CommitOpen;
+        emit RoundDrafted(roundId, seed, uint64(drawn), visited, t.commitDeadline, t.revealDeadline, t.proofCutoff);
+    }
+
+    function commit(uint256 roundId, bytes32 commitment) external {
+        if (_status(_roundInProgress(roundId)) != RoundStatus.CommitOpen) revert OutsideWindow();
+        Seat storage s = _seats[roundId][msg.sender];
+        if (s.seats == 0) revert NotDrafted();
+        if (s.commitment != bytes32(0)) revert AlreadyCommitted();
+        if (commitment == bytes32(0)) revert NotCommitted();
+        s.commitment = commitment;
+        emit Committed(roundId, msg.sender, commitment);
+    }
+
+    function reveal(uint256 roundId, uint16 reportThousandths, bytes32 salt) external {
+        Round storage r = _roundInProgress(roundId);
+        if (_status(r) != RoundStatus.RevealOpen) revert OutsideWindow();
+        Seat storage s = _seats[roundId][msg.sender];
+        if (s.revealed) revert AlreadyRevealed();
+        _checkOpening(roundId, msg.sender, s, reportThousandths, salt);
+        s.revealed = true;
+        s.report = reportThousandths;
+        RevealAggregate storage a = r.aggregate;
+        a.validSeats += s.seats;
+        a.weightedReportSum += uint256(s.seats) * reportThousandths;
+        a.weightedSquareSum += uint256(s.seats) * reportThousandths * reportThousandths;
+        emit Revealed(roundId, msg.sender, reportThousandths, s.seats);
+    }
+
+    /// @notice Registers a sealed leak report; `seal` is `leakSealHash(roundId, accused, reporter, ...)`, so the
+    /// registrant may relay it for any reporter.
+    function registerSealedLeak(uint256 roundId, address accused, bytes32 seal)
+        external
+        nonReentrant
+        returns (uint256 seq)
+    {
+        Round storage r = _roundInProgress(roundId);
+        Seat storage s = _seats[roundId][accused];
+        if (s.seats == 0) revert NotDrafted();
+        if (!ProvisionalLeakRule.mayRegister(block.timestamp, r.timetable.revealDeadline, _disclosed(s))) {
+            revert LeakRegistrationClosed();
+        }
+        SealedLeak storage registration = _sealedLeaks[roundId][seal];
+        if (ProvisionalLeakRule.isRecorded(registration.seq)) revert SealAlreadyRegistered();
+        seq = ++_inclusionSeq;
+        _sealedLeaks[roundId][seal] = SealedLeak(accused, uint64(seq), false);
+        emit LeakRegistered(roundId, accused, seq, msg.sender, seal, false);
+    }
+
+    function openSealedLeak(
+        uint256 roundId,
+        address accused,
+        address reporter,
+        uint16 reportThousandths,
+        bytes32 salt,
+        bytes32 sealNonce
+    ) external nonReentrant {
+        Round storage r = _roundInProgress(roundId);
+        if (reporter == address(0)) revert ZeroReporter();
+        bytes32 seal =
+            RelevanceHashes.leakSeal(address(this), roundId, accused, reporter, reportThousandths, salt, sealNonce);
+        SealedLeak storage registration = _sealedLeaks[roundId][seal];
+        bool registered = ProvisionalLeakRule.isRecorded(registration.seq) && registration.accused == accused;
+        if (!registered) revert UnknownSeal();
+        if (registration.opened) revert SealAlreadyOpened();
+        if (!ProvisionalLeakRule.mayProve(block.timestamp, r.timetable.proofCutoff)) revert OutsideWindow();
+        Seat storage s = _seats[roundId][accused];
+        _checkOpening(roundId, accused, s, reportThousandths, salt);
+        registration.opened = true;
+        _acceptProof(roundId, accused, s, registration.seq, reporter);
+    }
+
+    function reportLeakOpenly(uint256 roundId, address accused, uint16 reportThousandths, bytes32 salt)
+        external
+        nonReentrant
+        returns (uint256 seq)
+    {
+        Round storage r = _roundInProgress(roundId);
+        Seat storage s = _seats[roundId][accused];
+        if (!ProvisionalLeakRule.mayRegister(block.timestamp, r.timetable.revealDeadline, _disclosed(s))) {
+            revert LeakRegistrationClosed();
+        }
+        _checkOpening(roundId, accused, s, reportThousandths, salt);
+        seq = ++_inclusionSeq;
+        emit LeakRegistered(roundId, accused, seq, msg.sender, bytes32(0), true);
+        _acceptProof(roundId, accused, s, uint64(seq), msg.sender);
+    }
+
+    /// @notice At or after the proof cutoff: issues the ruling when `5 W >= 4 W_draw`, else fails the attempt.
+    function complete(uint256 roundId) external nonReentrant {
+        Round storage r = _roundInProgress(roundId);
+        if (ProvisionalLeakRule.mayProve(block.timestamp, r.timetable.proofCutoff)) revert OutsideWindow();
+        if (!RelevanceRules.meetsQuorum(r.aggregate.validSeats, r.drawnSeats)) {
+            return _cancel(roundId, CancelReason.QuorumFailed, true);
+        }
+        _issue(roundId, r);
+    }
+
+    /// @notice Settles each listed curator's seat independently: pays a confiscated leak penalty to the
+    /// selected reporter, forfeits a non-revealer's surviving lock to the pool token balance, returns locks
+    /// after a failed attempt, and assigns each timely valid revealer's fee (to the reporter if one proved a
+    /// leak). Locks of revealers in an issued round stay until committee settlement.
+    function settleSeats(uint256 roundId, address[] calldata curators) external nonReentrant {
+        Round storage r = _rounds[roundId];
+        bool completed = r.status == RoundStatus.Finalized || r.cancelReason == CancelReason.QuorumFailed;
+        if (!completed) revert WrongStatus();
+        for (uint256 i; i < curators.length; ++i) {
+            _settleSeat(roundId, r, curators[i]);
+        }
+    }
+
+    /// @notice Once the appeal chain referencing this round is final, takes up to `maxCurators` steps per call,
+    /// each handling one drafted curator and all of its seats: a first pass collects `delta_i = min(r_i, floor(p_i w_i))` and sums coherent weight, a second pass pays
+    /// `T_i = floor(S w_i / W_H)`, and the rounding remainder (all of `S` when `W_H = 0`) goes to the pool.
+    function settleCommittee(uint256 roundId, uint256 maxCurators) external nonReentrant returns (bool done) {
+        Round storage r = _rounds[roundId];
+        if (r.status != RoundStatus.Finalized) revert WrongStatus();
+        (bool chainFinal, uint256 referenceRoundId) = appeals.committeeReference(roundId);
+        if (!chainFinal) revert ChainNotFinal();
+        Jury storage jury = _juries[r.juryId];
+        address[] storage drafted = _drafted[roundId];
+        uint256 passLength = drafted.length;
+        uint256 committeeEnd = _committeeEnd(roundId);
+        if (r.committeeCursor == committeeEnd) return true;
+        uint256 end = maxCurators < committeeEnd - r.committeeCursor ? r.committeeCursor + maxCurators : committeeEnd;
+        for (uint256 i = r.committeeCursor; i < end; ++i) {
+            if (i < passLength) _grade(roundId, r, drafted[i], referenceRoundId);
+            else _reward(roundId, r, jury.poolId, drafted[i - passLength]);
+        }
+        r.committeeCursor = end;
+        if (end < committeeEnd) return false;
+        _finishCommittee(roundId, r, jury.poolId, referenceRoundId);
+        return true;
+    }
+
+    function _committeeEnd(uint256 roundId) private view returns (uint256) {
+        uint256 gradingSteps = _drafted[roundId].length;
+        uint256 rewardSteps = gradingSteps;
+        return gradingSteps + rewardSteps;
+    }
+
+    function _finishCommittee(uint256 roundId, Round storage r, uint256 poolId, uint256 referenceRoundId) private {
+        uint256 remainder = stakes.creditCommitteeRemainder(poolId, roundId);
+        uint256 coherentWeight = RelevanceRules.seatWeight(r.coherentSeats, pools.relevanceParams(poolId).seatSize);
+        emit CommitteeSettled(
+            roundId, referenceRoundId, r.slashedTotal, coherentWeight, r.slashedTotal - remainder, remainder
+        );
+    }
+
+    function round(uint256 roundId) external view returns (RoundView memory v) {
+        Round storage r = _rounds[roundId];
+        if (r.juryId == 0) revert UnknownRound();
+        Jury storage jury = _juries[r.juryId];
+        RelevanceParams memory params = pools.relevanceParams(jury.poolId);
+        v.poolId = jury.poolId;
+        v.itemId = jury.itemId;
+        v.juryId = r.juryId;
+        v.kind = jury.kind;
+        v.levelId = jury.levelId;
+        v.target = jury.target;
+        v.status = _status(r);
+        v.cancelReason = r.cancelReason;
+        v.timetable = r.timetable;
+        v.plannedSeats = jury.plannedSeats;
+        v.drawnSeats = r.drawnSeats;
+        v.seatSize = params.seatSize;
+        v.feePerSeatWei = params.ethFeePerSeatWei;
+        v.aggregate = r.aggregate;
+        v.committeeCursor = r.committeeCursor;
+        v.committeeDone = r.committeeCursor != 0 && r.committeeCursor == _committeeEnd(roundId);
+    }
+
+    function seat(uint256 roundId, address curator) external view returns (SeatView memory) {
+        Seat storage s = _seats[roundId][curator];
+        return SeatView(s.seats, s.commitment, s.revealed, s.report, s.outcome, s.leakReporter, s.bestLeakSeq);
+    }
+
+    function draftedCurators(uint256 roundId) external view returns (address[] memory) {
+        return _drafted[roundId];
+    }
+
+    function currentAttempt(uint256 juryId) external view returns (uint256) {
+        return _juries[juryId].currentRoundId;
+    }
+
+    function retryAvailableAt(uint256 juryId) external view returns (uint64) {
+        return _juries[juryId].retryAvailableAt;
+    }
+
+    function commitmentHash(uint256 roundId, address curator, uint16 reportThousandths, bytes32 salt)
+        external
+        view
+        returns (bytes32)
+    {
+        return RelevanceHashes.commitment(address(this), roundId, curator, reportThousandths, salt);
+    }
+
+    function leakSealHash(
+        uint256 roundId,
+        address accused,
+        address reporter,
+        uint16 reportThousandths,
+        bytes32 salt,
+        bytes32 sealNonce
+    ) external view returns (bytes32) {
+        return RelevanceHashes.leakSeal(address(this), roundId, accused, reporter, reportThousandths, salt, sealNonce);
+    }
+
+    function _newJury(
+        uint256 poolId,
+        uint256 itemId,
+        AssessmentTarget calldata target,
+        RoundKind kind,
+        uint256 levelId,
+        uint64 plannedSeats
+    ) private pure returns (Jury memory jury) {
+        jury.poolId = poolId;
+        jury.itemId = itemId;
+        jury.target = target;
+        jury.kind = kind;
+        jury.levelId = levelId;
+        jury.plannedSeats = plannedSeats;
+    }
+
+    /// @dev The snapshot is the previous block, whose successor's randomness nobody knows yet.
+    function _openRound(uint256 juryId, RelevanceParams memory params) private returns (uint256 roundId) {
+        roundId = ++_nextRoundId;
+        Jury storage jury = _juries[juryId];
+        jury.currentRoundId = roundId;
+        Round storage r = _rounds[roundId];
+        r.juryId = juryId;
+        r.status = RoundStatus.Scheduled;
+        r.timetable.createdAt = uint64(block.timestamp);
+        r.timetable.snapshotBlock = uint64(block.number - 1);
+        r.timetable.randomnessDeadline = uint64(block.timestamp) + params.randomnessDeadlineSeconds;
+        emit RoundOpened(
+            roundId,
+            juryId,
+            jury.poolId,
+            jury.itemId,
+            jury.target,
+            r.timetable.snapshotBlock,
+            r.timetable.randomnessDeadline
+        );
+    }
+
+    /// @dev Lazy Fisher-Yates shuffle (Durstenfeld, https://doi.org/10.1145/364520.364540) over `[0, totalTickets)`; displaced indices
+    /// live in transient storage keyed by round, so no permutation is ever materialized.
+    function _drawSeats(uint256 roundId, uint256 poolId, bytes32 seed, uint256 totalTickets, uint256 needed)
+        private
+        returns (uint256 drawn, uint256 visited)
+    {
+        uint256 cap = RelevanceRules.DRAFT_VISIT_MULTIPLE * needed;
+        if (cap > totalTickets) cap = totalTickets;
+        uint256 seatSize = pools.relevanceParams(poolId).seatSize;
+        uint256 snapshotBlock = _rounds[roundId].timetable.snapshotBlock;
+        while (visited < cap && drawn < needed) {
+            uint256 j = visited + uint256(keccak256(abi.encode(seed, visited))) % (totalTickets - visited);
+            uint256 ticket = _swapRead(roundId, j);
+            _swapWrite(roundId, j, _swapRead(roundId, visited));
+            ++visited;
+            address curator = stakes.ticketOwnerAt(poolId, ticket, snapshotBlock);
+            if (!stakes.lockSeat(poolId, roundId, curator, seatSize)) continue;
+            Seat storage s = _seats[roundId][curator];
+            if (s.seats == 0) _drafted[roundId].push(curator);
+            ++s.seats;
+            ++drawn;
+            emit SeatsDrawn(roundId, curator, s.seats, RelevanceRules.seatWeight(s.seats, seatSize));
+        }
+    }
+
+    function _swapRead(uint256 roundId, uint256 index) private view returns (uint256 value) {
+        bytes32 slot = _swapSlot(roundId, index);
+        uint256 stored;
+        assembly ("memory-safe") {
+            stored := tload(slot)
+        }
+        value = stored == 0 ? index : stored - 1;
+    }
+
+    function _swapSlot(uint256 roundId, uint256 index) private pure returns (bytes32) {
+        return keccak256(abi.encode(DRAFT_SWAP_DOMAIN, roundId, index));
+    }
+
+    function _swapWrite(uint256 roundId, uint256 index, uint256 value) private {
+        bytes32 slot = _swapSlot(roundId, index);
+        assembly ("memory-safe") {
+            tstore(slot, add(value, 1))
+        }
+    }
+
+    function _releaseDraft(uint256 roundId, uint256 poolId) private {
+        address[] storage drafted = _drafted[roundId];
+        for (uint256 i; i < drafted.length; ++i) {
+            stakes.releaseLock(poolId, roundId, drafted[i]);
+            _seats[roundId][drafted[i]].outcome = SeatOutcome.ReturnedAfterFailedRound;
+        }
+    }
+
+    function _cancel(uint256 roundId, CancelReason reason, bool notifyScheduler) private {
+        Round storage r = _rounds[roundId];
+        Jury storage jury = _juries[r.juryId];
+        r.status = RoundStatus.Cancelled;
+        r.cancelReason = reason;
+        r.timetable.completedAt = uint64(block.timestamp);
+        emit RoundCancelled(roundId, r.juryId, reason);
+        if (jury.kind == RoundKind.Appeal) {
+            uint64 cadence = pools.relevanceParams(jury.poolId).cadenceSeconds;
+            jury.retryAvailableAt = RelevanceRules.oneCadenceAfter(uint64(block.timestamp), cadence);
+            return;
+        }
+        budget.releaseReservation(r.juryId);
+        if (reason == CancelReason.QuorumFailed) {
+            r.pendingFailureSettlements = _drafted[roundId].length;
+        } else if (notifyScheduler) {
+            _notifyFailedOrdinary(roundId, jury);
+        }
+    }
+
+    function _notifyFailedOrdinary(uint256 roundId, Jury storage jury) private {
+        IOrdinaryRoundScheduler(scheduler).onOrdinaryRoundCompleted(jury.poolId, jury.itemId, roundId, false);
+    }
+
+    function _issue(uint256 roundId, Round storage r) private {
+        Jury storage jury = _juries[r.juryId];
+        r.status = RoundStatus.Finalized;
+        r.timetable.completedAt = uint64(block.timestamp);
+        uint256 feeWei = RelevanceRules.seatFeesWei(pools.relevanceParams(jury.poolId), r.aggregate.validSeats);
+        (, uint256 reservedWei) = budget.reservation(r.juryId);
+        uint256 poolFeeWei = feeWei < reservedWei || jury.kind == RoundKind.Ordinary ? feeWei : reservedWei;
+        uint256 contestFeeWei = feeWei - poolFeeWei;
+        budget.earnFromReservation(r.juryId, roundId, poolFeeWei);
+        budget.releaseReservation(r.juryId);
+        emit RulingIssued(
+            roundId,
+            r.juryId,
+            r.aggregate.validSeats,
+            r.drawnSeats,
+            r.aggregate.weightedReportSum,
+            r.aggregate.weightedSquareSum,
+            feeWei,
+            poolFeeWei,
+            contestFeeWei
+        );
+        appeals.onRulingIssued(
+            IssuedRuling(
+                jury.poolId,
+                jury.itemId,
+                jury.target,
+                roundId,
+                r.juryId,
+                jury.levelId,
+                r.aggregate.weightedReportSum,
+                r.aggregate.validSeats,
+                jury.plannedSeats,
+                r.aggregate.weightedSquareSum
+            ),
+            contestFeeWei
+        );
+        if (budget.earnedUnassigned(roundId) != feeWei) revert ContestFeeShareMismatch();
+        if (jury.kind == RoundKind.Ordinary) {
+            IOrdinaryRoundScheduler(scheduler).onOrdinaryRoundCompleted(jury.poolId, jury.itemId, roundId, true);
+        }
+    }
+
+    function _settleSeat(uint256 roundId, Round storage r, address curator) private {
+        Seat storage s = _seats[roundId][curator];
+        if (s.seats == 0 || s.outcome != SeatOutcome.Unsettled) return;
+        Jury storage jury = _juries[r.juryId];
+        uint256 leakPaid;
+        if (ProvisionalLeakRule.isRecorded(s.bestLeakSeq)) {
+            leakPaid = stakes.payLeakPenalty(jury.poolId, roundId, curator, s.leakReporter);
+        }
+        address feeRecipient;
+        uint256 feeWei;
+        if (!s.revealed) {
+            s.outcome = SeatOutcome.NonParticipant;
+            stakes.forfeitLockToPool(jury.poolId, roundId, curator);
+            emit NonParticipation(jury.poolId, curator, roundId, r.timetable.revealDeadline);
+        } else if (r.status == RoundStatus.Cancelled) {
+            s.outcome = SeatOutcome.ReturnedAfterFailedRound;
+            stakes.releaseLock(jury.poolId, roundId, curator);
+        } else {
+            s.outcome = SeatOutcome.AwaitingChainFinality;
+            feeRecipient = ProvisionalLeakRule.isRecorded(s.bestLeakSeq) ? s.leakReporter : curator;
+            feeWei = RelevanceRules.seatFeesWei(pools.relevanceParams(jury.poolId), s.seats);
+            budget.assignFee(roundId, feeRecipient, curator, feeWei);
+        }
+        emit SeatSettled(roundId, curator, s.outcome, leakPaid, feeRecipient, feeWei);
+        bool failedOrdinary = r.status == RoundStatus.Cancelled && jury.kind == RoundKind.Ordinary;
+        if (failedOrdinary && --r.pendingFailureSettlements == 0) _notifyFailedOrdinary(roundId, jury);
+    }
+
+    function _grade(uint256 roundId, Round storage r, address curator, uint256 referenceRoundId) private {
+        _settleSeat(roundId, r, curator);
+        Seat storage s = _seats[roundId][curator];
+        if (!s.revealed) return;
+        uint256 poolId = _juries[r.juryId].poolId;
+        RelevanceParams memory params = pools.relevanceParams(poolId);
+        uint256 weight = RelevanceRules.seatWeight(s.seats, params.seatSize);
+        CoherenceMath.Assessment memory a = CoherenceMath.assess(
+            weight, s.report, _rounds[referenceRoundId].aggregate, params.coherenceKWad, params.epsilonSigmaWad
+        );
+        r.slashedTotal += stakes.collectCoherencePenalty(poolId, roundId, curator, a.assessed);
+        s.coherent = a.coherent;
+        if (a.coherent) r.coherentSeats += s.seats;
+        emit CommitteeGraded(roundId, curator, referenceRoundId, a.assessed, a.coherent);
+    }
+
+    /// @dev `T_i = floor(S w_i / W_H)` with `w_i = n_i L` and `W_H = N_H L`; the seat size cancels exactly.
+    function _reward(uint256 roundId, Round storage r, uint256 poolId, address curator) private {
+        Seat storage s = _seats[roundId][curator];
+        if (!s.revealed) return;
+        s.outcome = SeatOutcome.CommitteeSettled;
+        if (!s.coherent) return;
+        uint256 amount = r.slashedTotal * s.seats / r.coherentSeats;
+        if (amount > 0) stakes.assignCoherenceReward(poolId, roundId, curator, amount);
+    }
+
+    function _acceptProof(uint256 roundId, address accused, Seat storage s, uint64 seq, address reporter) private {
+        emit LeakProofAccepted(roundId, accused, seq, reporter);
+        bool firstProof = !ProvisionalLeakRule.isRecorded(s.bestLeakSeq);
+        if (ProvisionalLeakRule.supersedes(seq, s.bestLeakSeq)) {
+            s.bestLeakSeq = seq;
+            s.leakReporter = reporter;
+        }
+        if (!firstProof) return;
+        Jury storage jury = _juries[_rounds[roundId].juryId];
+        RelevanceParams memory params = pools.relevanceParams(jury.poolId);
+        uint256 penalty = params.leakSlashMultiplier * RelevanceRules.seatWeight(s.seats, params.seatSize);
+        stakes.confiscateForLeak(jury.poolId, roundId, accused, penalty);
+    }
+
+    function _checkOpening(uint256 roundId, address curator, Seat storage s, uint16 report, bytes32 salt) private view {
+        if (s.commitment == bytes32(0)) revert NotCommitted();
+        if (report > REPORT_GRID) revert InvalidReport();
+        if (RelevanceHashes.commitment(address(this), roundId, curator, report, salt) != s.commitment) {
+            revert OpeningMismatch();
+        }
+    }
+
+    function _roundInProgress(uint256 roundId) private view returns (Round storage r) {
+        r = _rounds[roundId];
+        if (r.status != RoundStatus.CommitOpen) revert WrongStatus();
+    }
+
+    function _disclosed(Seat storage s) private view returns (bool) {
+        return s.revealed || ProvisionalLeakRule.isRecorded(s.bestLeakSeq);
+    }
+
+    function _status(Round storage r) private view returns (RoundStatus) {
+        if (r.status != RoundStatus.CommitOpen) return r.status;
+        if (block.timestamp < r.timetable.commitDeadline) return RoundStatus.CommitOpen;
+        if (block.timestamp < r.timetable.revealDeadline) return RoundStatus.RevealOpen;
+        return RoundStatus.Scoring;
+    }
+}

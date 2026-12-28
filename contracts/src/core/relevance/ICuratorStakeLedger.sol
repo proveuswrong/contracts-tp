@@ -16,7 +16,8 @@ struct CuratorStake {
     uint64 lastSlashedAt;
 }
 
-/// @notice Token conservation: `received == deposited + poolBalances + unclaimedRewards + committeeEscrows + paidOut`.
+/// @notice Token conservation:
+/// `received == deposited + poolBalances + unclaimedRewards + committeeEscrows + leakEscrows + paidOut`.
 struct TokenTotals {
     uint256 received;
     uint256 deposited;
@@ -24,6 +25,7 @@ struct TokenTotals {
     uint256 poolBalances;
     uint256 unclaimedRewards;
     uint256 committeeEscrows;
+    uint256 leakEscrows;
     uint256 paidOut;
 }
 
@@ -40,13 +42,15 @@ interface ICuratorStakeLedger {
     event TicketsChanged(uint256 indexed poolId, address indexed curator, uint256 tickets, uint256 poolTickets);
     event SeatLocked(uint256 indexed poolId, uint256 indexed roundId, address indexed curator, uint256 amount);
     event LockReleased(uint256 indexed poolId, uint256 indexed roundId, address indexed curator, uint256 amount);
-    event LeakPenaltyTransferred(
+    event LeakPenaltyConfiscated(
         uint256 indexed poolId,
         uint256 indexed roundId,
         address indexed curator,
-        address reporter,
         uint256 fromUnlocked,
         uint256 fromRoundLock
+    );
+    event LeakPenaltyPaid(
+        uint256 indexed poolId, uint256 indexed roundId, address indexed curator, address reporter, uint256 amount
     );
     event LockForfeitedToPool(uint256 indexed poolId, uint256 indexed roundId, address indexed curator, uint256 amount);
     event CoherencePenaltyCollected(
@@ -70,15 +74,19 @@ interface ICuratorStakeLedger {
     function rewardBalance(uint256 poolId, address curator) external view returns (uint256);
     function poolTokenBalance(uint256 poolId) external view returns (uint256);
     function committeeEscrow(uint256 roundId) external view returns (uint256);
+    function leakEscrow(uint256 roundId, address curator) external view returns (uint256);
     function ticketsAt(uint256 poolId, address curator, uint256 blockNumber) external view returns (uint256);
     function totalTicketsAt(uint256 poolId, uint256 blockNumber) external view returns (uint256);
     function ticketOwnerAt(uint256 poolId, uint256 ticket, uint256 blockNumber) external view returns (address);
 
     function lockSeat(uint256 poolId, uint256 roundId, address curator, uint256 seatSize) external returns (bool);
     function releaseLock(uint256 poolId, uint256 roundId, address curator) external returns (uint256);
-    function transferLeakPenalty(uint256 poolId, uint256 roundId, address curator, address reporter, uint256 requested)
+    function confiscateForLeak(uint256 poolId, uint256 roundId, address curator, uint256 requested)
         external
         returns (uint256 confiscated);
+    function payLeakPenalty(uint256 poolId, uint256 roundId, address curator, address reporter)
+        external
+        returns (uint256 paid);
     function forfeitLockToPool(uint256 poolId, uint256 roundId, address curator) external returns (uint256);
     function collectCoherencePenalty(uint256 poolId, uint256 roundId, address curator, uint256 assessed)
         external
