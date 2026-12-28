@@ -6,6 +6,7 @@ import { AppealActions, PositionActions } from "./Appeals.tsx";
 import { AuthorPage } from "./Author.tsx";
 import { ChallengeActions } from "./Challenges.tsx";
 import { CuratePage, curatePath } from "./Curator.tsx";
+import { CreatePoolPage, createPoolTitle, PoolActions } from "./Pools.tsx";
 import { RoundActions, Schedule } from "./Rounds.tsx";
 import { ActionsProvider } from "./Transaction.tsx";
 
@@ -26,6 +27,13 @@ export const actionExtension: ActionExtension = {
 			nav: { label: "Curate" },
 			Component: CuratePage,
 		},
+		{
+			id: "create-pool",
+			pattern: PATTERN.createPool,
+			title: createPoolTitle,
+			nav: { label: createPoolTitle },
+			Component: CreatePoolPage,
+		},
 	],
 	panels: {
 		"header.wallet": WalletMenu,
@@ -34,7 +42,13 @@ export const actionExtension: ActionExtension = {
 				Manage stake and assignments in {pool.name}
 			</Link>
 		),
-		"pool.actions": ({ pool }) => <Schedule pool={pool} />,
+		"pool.actions": ({ pool }) => (
+			<details>
+				<summary>Pool actions</summary>
+				<PoolActions pool={pool} />
+				<Schedule pool={pool} />
+			</details>
+		),
 		"claim.actions": ({ detail }) => (
 			<>
 				<ClaimActions detail={detail} />

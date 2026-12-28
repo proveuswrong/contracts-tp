@@ -18,10 +18,10 @@ answering, a feed page says so instead of assembling a partial chain view. Docum
 fetched by the identifiers on the chain record; one that cannot be fetched and verified is
 reported in place and never hides that record.
 
-`apps/web/src/actions/index.ts` registers wallet and transaction providers, author and curator
-routes, and claim, challenge, round and appeal panels via `ActionExtension`. Panels receive page data
-and check targets on chain.  A shared dialog shows signer, network,
-costs and consequences before upload or signature and tracks receipts across navigation.
+`apps/web/src/actions/index.ts` registers wallet and transaction providers, pool creation,
+authoring and curation routes, and contextual pool, claim, challenge, round and appeal panels
+via `ActionExtension`. A shared dialog shows signer, network, costs
+and consequences before upload or signature and tracks receipts across navigation.
 Reading pages and actions both build on `apps/web/src/ui`, the shared accessible primitives; its
 `ToastProvider` owns the transient notifications and their expiry.
 Article bodies fetched from gateways are untrusted: `apps/web/src/format/markdown.ts` parses a
@@ -46,11 +46,10 @@ simulates the reviewed destination, value and data on the configured network bef
 injected wallets or, only on a verified loopback development chain, the node's unlocked synthetic
 accounts; no private keys enter the application.
 
-`apps/web/src/actions` derives available actions from claim, queue, jury and appeal states plus
-chain time. It checks filing quotes against client-library pricing before review; the contracts
-remain authoritative at inclusion. Publication stages a manifest, body, evidence and revision
-history locally, verifies the reviewed bytes before upload, and requires at least one matching
-gateway receipt per document before signing. Before requesting a commitment signature, it stores
-the encrypted opening in IndexedDB by deployment, round, signer and commitment. The browser key lives alongside the
+Actions derive from page state and chain time. They check claim targets on chain and filing
+quotes against client pricing; contracts decide at inclusion. Pool packages and claim documents
+are staged locally, checked against reviewed bytes and pinned by at least one gateway per
+document before signing. Before requesting a commitment signature, the browser stores the
+encrypted opening in IndexedDB by deployment, round, signer and commitment. The key lives beside the
 ciphertext and is usable by same-origin code; recovery after storage loss needs a separate
 [passphrase-protected backup](../decisions/actions.md).
