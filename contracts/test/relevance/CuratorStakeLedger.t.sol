@@ -3,6 +3,7 @@ pragma solidity ^0.8.30;
 
 import {RelevanceFixture} from "./RelevanceFixture.sol";
 import {CuratorStakeLedger} from "../../src/core/relevance/CuratorStakeLedger.sol";
+import {CuratorStake, StakeStatus} from "../../src/core/relevance/ICuratorStakeLedger.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {ITransferToken, CheckedTransfer} from "../../src/core/relevance/ITransferToken.sol";
 
@@ -102,5 +103,23 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
         stakes.deposit(POOL, 1);
         vm.stopPrank();
         assertEq(stakes.stakeOf(POOL, bob).deposited, 1);
+    }
+
+    function test_AStakeKeepsItsIdentityThroughTopUpsAndPartialWithdrawals() public {
+        stake(alice, 2 * L);
+        CuratorStake memory opened = stakes.stakeOf(POOL, alice);
+        assertEq(opened.joinedAt, block.timestamp);
+        stake(bob, L);
+        assertNotEq(opened.stakeId, stakes.stakeOf(POOL, bob).stakeId);
+        vm.warp(block.timestamp + 1 days);
+        stake(alice, L);
+        vm.prank(alice);
+        stakes.withdraw(POOL, L);
+        CuratorStake memory later = stakes.stakeOf(POOL, alice);
+        assertEq(later.stakeId, opened.stakeId);
+        assertEq(later.joinedAt, opened.joinedAt);
+        assertEq(uint8(later.status), uint8(StakeStatus.Active));
+        assertEq(later.deposited, 2 * L);
+        assertEq(token.balanceOf(alice), L);
     }
 }

@@ -147,4 +147,67 @@ contract PoolBudgetLedgerTest is RelevanceFixture {
         assertEq(budget.entitlement(bob), FEE);
         assertEq(collector.balance, 0);
     }
+
+    function test_AnyAccountMaySponsorAPoolRepeatedly() public {
+        uint256 topUp = 1 ether;
+        address[3] memory sponsors = [alice, bob, alice];
+        for (uint256 i; i < sponsors.length; ++i) {
+            vm.deal(sponsors[i], topUp);
+            vm.prank(sponsors[i]);
+            budget.credit{value: topUp}(POOL, IPoolBudgetCredit.Inflow.TopUp);
+            assertEq(budget.entitlement(sponsors[i]), 0);
+        }
+        assertEq(budget.budget(POOL).unencumberedWei, sponsors.length * topUp);
+    }
+
+    function test_DebitTimesFollowReservationsAndIssuedFees() public {
+        fund(1 ether);
+        vm.startPrank(address(engine));
+        uint256 reservedAt = 100;
+        vm.warp(reservedAt);
+        budget.reserveOrdinary(POOL, JURY, FEE);
+        assertEq(budget.budget(POOL).lastDebitedAt, reservedAt);
+        uint256 earnedAt = 2 * reservedAt;
+        vm.warp(earnedAt);
+        budget.earnFromReservation(JURY, ROUND, FEE);
+        assertEq(budget.budget(POOL).lastDebitedAt, earnedAt);
+    }
+
+    function test_AReservationIsReleasedOnce() public {
+        uint256 funded = 1 ether;
+        fund(funded);
+        vm.startPrank(address(engine));
+        budget.reserveOrdinary(POOL, JURY, FEE);
+        budget.reserveOrdinary(POOL, JURY + 1, FEE);
+        assertEq(budget.releaseReservation(JURY), FEE);
+        assertEq(budget.releaseReservation(JURY), 0);
+        assertEq(budget.budget(POOL).reservedWei, FEE);
+        assertEq(budget.budget(POOL).unencumberedWei, funded - FEE);
+    }
+
+    function test_AReceiverCollectsOddWeiAmountsForEveryFeeUntilReplaced() public {
+        uint256 oddFee = 1 gwei + 7;
+        address replacement = carol;
+        address[3] memory receivers = [bob, bob, replacement];
+        fund(1 ether);
+        vm.prank(bob);
+        budget.setReceivingAddress(address(this));
+        for (uint256 id; id < receivers.length; ++id) {
+            if (budget.receivingAddress(alice) != receivers[id]) {
+                vm.prank(alice);
+                budget.setReceivingAddress(receivers[id]);
+            }
+            uint256 balanceBefore = receivers[id].balance;
+            vm.startPrank(address(engine));
+            budget.reserveOrdinary(POOL, id, oddFee);
+            budget.earnFromReservation(id, id, oddFee);
+            budget.assignFee(id, alice, alice, oddFee);
+            vm.stopPrank();
+            vm.prank(bob);
+            budget.collect(one(alice));
+            assertEq(receivers[id].balance - balanceBefore, oddFee);
+        }
+        assertEq(budget.entitlement(alice), 0);
+        assertEq(budget.entitlement(bob), 0);
+    }
 }

@@ -171,4 +171,15 @@ contract OrdinaryRoundSchedulerTest is RelevanceFixture {
         vm.expectRevert(OrdinaryRoundScheduler.NotEngine.selector);
         scheduler.onOrdinaryRoundCompleted(POOL, ITEM, 1, true);
     }
+
+    function test_AHeldItemDoesNotBlockTheItemsDueBehindIt() public {
+        fund(oneReservation());
+        post(ITEM);
+        appeals.setHold(POOL, ITEM, true, 0);
+        vm.warp(block.timestamp + 1);
+        post(OTHER);
+        assertEq(scheduler.processDue(POOL, 2), 1);
+        assertNotEq(scheduler.activeOrdinaryRound(POOL, OTHER), 0);
+        assertEq(uint8(stateOf(ITEM)), uint8(ScheduleState.AwaitingHold));
+    }
 }

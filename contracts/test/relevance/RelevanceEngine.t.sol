@@ -116,7 +116,8 @@ contract RelevanceEngineTest is RelevanceFixture {
     }
 
     function test_DraftVisitsTheLesserOfAllTicketsAndThreePerSeatThenCancels() public {
-        uint256 visitCap = RelevanceRules.DRAFT_VISIT_MULTIPLE * TARGET;
+        uint256 specifiedVisitsPerSeat = 3;
+        uint256 visitCap = specifiedVisitsPerSeat * TARGET;
         _expectLockAttemptsAfterTheSoleCuratorWithdraws(POOL, visitCap + TARGET, visitCap);
         uint256 smallPool = POOL + 1;
         pools.set(smallPool, params());

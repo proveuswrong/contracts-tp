@@ -105,4 +105,18 @@ contract RelevanceLibrariesTest is Test {
         }
         assertEq(drained, expected);
     }
+
+    function test_TheWholeSeatIsLostFromTwiceTheBandWidth() public pure {
+        uint16[] memory reports = new uint16[](2);
+        reports[0] = MEAN - SIGMA;
+        reports[1] = MEAN + SIGMA;
+        RevealAggregate memory ref = aggregate(reports);
+        uint16 wholeSeatReport = MEAN + 2 * SIGMA;
+        (, uint256 inside) = assessed(wholeSeatReport - 1, ref);
+        (, uint256 at) = assessed(wholeSeatReport, ref);
+        (, uint256 beyond) = assessed(wholeSeatReport + SIGMA / 2, ref);
+        assertEq(inside, WEIGHT - 1);
+        assertEq(at, WEIGHT);
+        assertEq(beyond, WEIGHT);
+    }
 }
