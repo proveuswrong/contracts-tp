@@ -14,6 +14,11 @@ import { fallbackHeadline, useClaimManifest } from "../ClaimHeadline.tsx";
 import { DeprecatedPoolNotice } from "../PoolHeader.tsx";
 import { Loading, NotFound, ReadFailure } from "../ReadFailure.tsx";
 import { ChallengesSection } from "./ChallengesSection.tsx";
+import {
+	EvidenceSection,
+	RoundsSection,
+	VersionHistorySection,
+} from "./RecordSections.tsx";
 import { BondSection, ScoresSection } from "./ScoresSection.tsx";
 
 function ContentUnavailable({
@@ -150,6 +155,9 @@ function ClaimArticle({ detail }: { detail: ClaimDetail }) {
 			<ScoresSection detail={detail} />
 			<BondSection detail={detail} />
 			<ChallengesSection detail={detail} />
+			<RoundsSection detail={detail} />
+			<VersionHistorySection detail={detail} />
+			<EvidenceSection detail={detail} />
 			<Slot name="claim.actions" props={{ detail }} />
 		</article>
 	);
