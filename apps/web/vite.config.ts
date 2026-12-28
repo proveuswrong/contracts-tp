@@ -2,9 +2,11 @@ import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import {
+	RUNTIME_CONFIG_ENV,
+	RUNTIME_CONFIG_PATH,
+} from "./src/runtimeConfig.ts";
 
-const RUNTIME_CONFIG_PATH = "/runtime-config.json";
-const RUNTIME_CONFIG_ENV = "TRUTH_POST_RUNTIME_CONFIG";
 const HTTP_OK = 200;
 const HTTP_NOT_FOUND = 404;
 

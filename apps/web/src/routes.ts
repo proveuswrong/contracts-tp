@@ -56,6 +56,3 @@ export function parseId(segment: string | undefined): bigint | null {
 		? BigInt(segment)
 		: null;
 }
-
-export const RUNTIME_CONFIG_HINT =
-	"Start the local stack, or run the web app with TRUTH_POST_RUNTIME_CONFIG set to the absolute path of the generated runtime configuration file.";

@@ -129,6 +129,9 @@ generates, so one build reads any deployment and the app never imports the stack
 and is the only code that touches `window.history`. `apps/web/src/shell/theme.ts` owns the
 reader's light, dark or system theme choice: it alone reads and writes it in local storage and sets
 the document root's theme.
+`apps/web/src/shell/ShellContext.tsx` loads that record once and is the web app's only read path:
+`useRead` goes through `readWithFailover` over the configured indexers, and `useContent` through
+the content client over the configured gateways, and each result names the source that answered.
 
 Everything that needs a wallet lives in `apps/web/src/actions` and reaches the reading surfaces
 only through the `ActionExtension` that `apps/web/src/actions/index.ts` exports, typed in
