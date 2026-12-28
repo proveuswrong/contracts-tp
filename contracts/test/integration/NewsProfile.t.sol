@@ -47,4 +47,28 @@ contract NewsProfileTest is Test {
         development.relevance.appealFundingSeconds = referencePool.relevance.appealFundingSeconds;
         assertEq(abi.encode(development), abi.encode(referencePool));
     }
+
+    /// Default Truth Post News Pool table of the blueprint and the provisional defaults of the foundational paper.
+    function test_referenceProfileCarriesTheSpecifiedDefaults() public view {
+        PoolConfig memory p = newsPool(Profile.Reference, address(this));
+        assertEq(p.withdrawalCooldownSeconds, 7 days);
+        assertEq(p.protocolGracePeriodSeconds, 604_800);
+        assertEq(p.challenge.ddrTimeoutSeconds, 365 days);
+        assertEq(p.challenge.minChallengeStakeWei, 0.0125 ether);
+        assertEq(p.challenge.challengeTaxBps, 50);
+        assertEq(p.challenge.counterStakeAuthorSplitBps, 8000);
+        assertEq(p.relevance.roundTargetSize, 15);
+        assertEq(p.relevance.cadenceSeconds, 1 weeks);
+        assertEq(p.relevance.coherenceKWad, 1.25e18);
+        assertEq(p.relevance.epsilonSigmaWad, 0.02e18);
+        assertEq(p.relevance.leakSlashMultiplier, 3);
+        assertEq(p.relevance.ethFeePerSeatWei, 0.005 ether);
+        assertEq(p.relevance.proofWindowSeconds, 48 hours);
+        assertEq(p.relevance.appealAdmissionSeconds, 72 hours);
+        assertEq(p.relevance.appealFundingSeconds, 72 hours);
+        assertEq(p.relevance.appealContributionMultiplierWad, 2e18);
+        assertEq(p.reputation.authorReputationDecayBpsPerEpoch, 100);
+        assertEq(p.reputation.authorReputationDecayEpochSeconds, 30 days);
+        assertEq(p.reputation.authorBustSlashBps, 5000);
+    }
 }
