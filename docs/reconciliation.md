@@ -62,8 +62,10 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | `appealWindowSeconds` (BP L244) vs the admission and funding windows | RS | `appealWindowSeconds` is the admission duration; the funding duration is a separate parameter (FP L370-377) |
 | Pool parameters missing from BP | RS | Proof window (FP L327), contribution multiplier above one half (FP L385), ETH budget per seat (FP L278, L289), randomness deadline (BP L985) |
 | Appeal retries | RS | No retry cap; terms and reservations are kept (FP L341, L423) |
+| Ordinary resumption after an appeal hold | RS | One full cadence after the last hold ends, with no catch-up backlog (FP L421). This is shared scheduling text, so it applies to news |
 | Retry and replacement anchor | OPEN (O-3) | FP L423 "existing cadence"; BP L783, L984-985, L1000 |
 | Appeal jury draw failure | OPEN (O-4) | FP L513 lists exceptional cancellation outcomes as open work |
+| Appeal terms beyond the representable range | OPEN (O-15) | FP L513 leaves numerical representation open; no realistic pool reaches this range |
 | Immediate ordinary retry | RB | None for news (BP L783, L984, L1012) |
 | Scheduler order | RB | BP L970-971; the funding reservation is a pool constant, so funding cannot reorder |
 | Fresh nomination for changed work | PG | CP L157; news reassesses the pinned revision under BP |
