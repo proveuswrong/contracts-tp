@@ -8,9 +8,12 @@ library RelevanceRules {
     uint256 internal constant QUORUM_NUMERATOR = 4;
     uint256 internal constant QUORUM_DENOMINATOR = 5;
     uint256 internal constant DRAFT_VISIT_MULTIPLE = 3;
-    /// @notice Representation bounds keeping all coherence arithmetic exact.
+    /// @notice Representation bounds (docs/open-questions.md, O-15): stake and seat totals keep coherence
+    /// arithmetic exact; any timestamp up to the horizon plus one duration sequence fits `uint64`.
     uint256 internal constant MAX_POOL_STAKE = type(uint96).max;
     uint256 internal constant MAX_ROUND_SEATS = type(uint32).max;
+    uint64 internal constant TIMESTAMP_HORIZON = type(uint48).max;
+    uint64 internal constant MAX_DURATION_SECONDS = type(uint64).max - TIMESTAMP_HORIZON;
 
     /// @notice FP Relevance layer step 6: `W_draw > 0` and `5 W >= 4 W_draw`, in seats since every seat weighs `L`.
     function meetsQuorum(uint256 validSeats, uint256 drawnSeats) internal pure returns (bool) {
@@ -19,6 +22,19 @@ library RelevanceRules {
 
     function ordinaryReservationWei(RelevanceParams memory params) internal pure returns (uint256) {
         return uint256(params.roundTargetSize) * params.ethFeePerSeatWei;
+    }
+
+    /// @notice Whether each duration sequence added to one anchor (randomness deadline; commit, reveal, proof;
+    /// appeal admission, funding, then cadence) fits `MAX_DURATION_SECONDS` and the reservation fits `uint256`.
+    function representable(RelevanceParams memory params) internal pure returns (bool) {
+        uint256 roundSequence =
+            uint256(params.commitWindowSeconds) + params.revealWindowSeconds + params.proofWindowSeconds;
+        uint256 appealSequence =
+            uint256(params.appealAdmissionSeconds) + params.appealFundingSeconds + params.cadenceSeconds;
+        bool reservationFits =
+            params.roundTargetSize == 0 || params.ethFeePerSeatWei <= type(uint256).max / params.roundTargetSize;
+        return params.randomnessDeadlineSeconds <= MAX_DURATION_SECONDS && roundSequence <= MAX_DURATION_SECONDS
+            && appealSequence <= MAX_DURATION_SECONDS && reservationFits;
     }
 
     /// @notice Next ordinary eligibility after a hold ends; provisionally also the retry after a failure, a rule
