@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures.ts";
 
-test("directory renders without a wallet and synthetic wallet fixture connects and disconnects", async ({
+test("Main Feed renders seeded claims without a wallet and synthetic wallet fixture connects and disconnects", async ({
 	page,
 	deployment,
 	seed,
@@ -13,12 +13,18 @@ test("directory renders without a wallet and synthetic wallet fixture connects a
 
 	expect(seed.deploymentId).toBe(deployment.deploymentId);
 
-	await page.goto("/");
+	const newsPoolId = seed.poolIds["truth-post-news"];
+	const frontPageClaimId = seed.claimIds.frontPage;
+
+	await page.goto(`/pools/${newsPoolId}`);
 
 	const walletRegion = page.getByRole("region", { name: "Wallet" });
 	await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
 	await expect(
-		page.getByRole("heading", { name: "Pools", exact: true }),
+		page.getByRole("heading", { name: "Main Feed", exact: true }),
+	).toBeVisible();
+	await expect(
+		page.locator(`a[href="/pools/${newsPoolId}/claims/${frontPageClaimId}"]`),
 	).toBeVisible();
 	await expect(walletRegion.getByRole("button")).toHaveText("Connect wallet");
 
