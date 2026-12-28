@@ -29,6 +29,7 @@ export function createContractReads({
 	const challenge = at("challengeManager").read;
 	const budget = at("poolBudgetLedger").read;
 	const stake = at("stakeLedger").read;
+	const token = at("utilityToken").read;
 	const appeals = at("appealChains").read;
 	const engine = at("relevanceEngine").read;
 	const scheduler = at("ordinaryRoundScheduler").read;
@@ -41,6 +42,9 @@ export function createContractReads({
 		refundAvailable: (id: bigint) => challenge.refundAvailable([id]),
 		dispute: (id: bigint) => challenge.dispute([id]),
 		creditOf: (account: Address) => challenge.creditOf([account]),
+		balanceOf: (account: Address) => token.balanceOf([account]),
+		allowance: (owner: Address, spender: Address) =>
+			token.allowance([owner, spender]),
 		rewardBalance: (poolId: bigint, account: Address) =>
 			stake.rewardBalance([poolId, account]),
 		feeEntitlement: (account: Address) => budget.entitlement([account]),
@@ -78,6 +82,7 @@ export function createContractReads({
 		seat: (roundId: bigint, curator: Address) =>
 			engine.seat([roundId, curator]),
 		currentAttempt: (juryId: bigint) => engine.currentAttempt([juryId]),
+		retryAvailableAt: (juryId: bigint) => engine.retryAvailableAt([juryId]),
 	};
 }
 

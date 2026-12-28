@@ -138,7 +138,8 @@ interfaces and enum ordinals, so readers and writers share the same encoding.
 The browser-safe `@truth-post/sdk` entry point exposes `packages/sdk/src/write` for live
 contract quotes, typed call preparation and receipt decoding. Decoders accept events only from
 the configured emitter: a mined transaction can still report a rejected payment. Mock arbitrator
-calls require a development profile, the local chain identifier and an enabled adapter.
+calls and test-token minting require a development profile, the local chain identifier and
+the corresponding adapter. Ordinary token approval does not require a faucet.
 
 The ballot form verifies new and recovered openings against the chosen
 network, engine and curator locally. Commitment and leak hashes use the encoding generated

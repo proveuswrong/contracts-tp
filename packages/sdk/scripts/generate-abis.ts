@@ -5,6 +5,7 @@ import { type Abi, keccak256 } from "viem";
 import type { DeploymentAddressKey } from "../src/types.ts";
 
 const targets = {
+	utilityToken: "TestUtilityToken",
 	randomness: "IRandomnessSource",
 	arbitrator: "MockArbitrator",
 	poolRegistry: "IPoolRegistry",
@@ -16,7 +17,7 @@ const targets = {
 	ordinaryRoundScheduler: "IOrdinaryRoundScheduler",
 	relevanceEngine: "IRelevanceEngine",
 	appealChains: "IAppealChains",
-} satisfies Record<Exclude<DeploymentAddressKey, "utilityToken">, string>;
+} satisfies Record<DeploymentAddressKey, string>;
 type Artifact = {
 	abi: Abi;
 	metadata: {

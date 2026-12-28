@@ -8,8 +8,10 @@ import {
 	filedChallengeResult,
 	fundingResult,
 	parseDeploymentConfig,
+	prepareApprove,
 	prepareFileChallenge,
 	prepareGiveRuling,
+	prepareMint,
 } from "@truth-post/sdk";
 import {
 	adjudicationOutcomeNames,
@@ -21,6 +23,7 @@ import {
 	entitlementKindNames,
 	poolBudgetLedgerAbi,
 	reasonTypeNames,
+	utilityTokenAbi,
 } from "@truth-post/sdk/abis";
 import {
 	type AbiEvent,
@@ -111,6 +114,44 @@ test("prepared challenge preserves its destination, payment and reason; local si
 				}),
 			/local development adapter/,
 		);
+	}
+});
+
+test("the development faucet cannot run on a reference deployment or a non-test token; staking approval remains available", () => {
+	const to = deployment.addresses.stakeLedger;
+	const amount = 220n;
+	const call = prepareMint({ deployment, to, amount });
+	assert.equal(call.address, deployment.addresses.utilityToken);
+	const mint = decodeFunctionData({ abi: utilityTokenAbi, data: call.data });
+	assert.equal(mint.functionName, "mint");
+	assert.deepEqual(mint.args, [to, amount]);
+	for (const change of [
+		{ profile: "reference" as const },
+		{ chainId: deployment.chainId + 1 },
+		{
+			developmentAdapters: {
+				...deployment.developmentAdapters,
+				utilityToken: false,
+			},
+		},
+	]) {
+		const target = { ...deployment, ...change };
+		assert.throws(
+			() => prepareMint({ deployment: target, to, amount }),
+			/local development adapter/,
+		);
+		const approval = prepareApprove({
+			deployment: target,
+			spender: to,
+			amount,
+		});
+		assert.equal(approval.address, target.addresses.utilityToken);
+		const decoded = decodeFunctionData({
+			abi: utilityTokenAbi,
+			data: approval.data,
+		});
+		assert.equal(decoded.functionName, "approve");
+		assert.deepEqual(decoded.args, [to, amount]);
 	}
 });
 

@@ -236,6 +236,21 @@ export const prepareSetPaidShares = ({
 	]);
 export const prepareAppeal = ({ deployment, externalDisputeId }: Dispute) =>
 	call(deployment, "arbitrator", "appeal", [externalDisputeId, "0x"]);
+export const prepareMint = ({
+	deployment,
+	to,
+	amount,
+}: Target & Stake & { to: Address }) => {
+	const adapter = "utilityToken";
+	requireSimulation(deployment, adapter);
+	return call(deployment, adapter, "mint", [to, amount]);
+};
+export const prepareApprove = ({
+	deployment,
+	spender,
+	amount,
+}: Target & Stake & { spender: Address }) =>
+	call(deployment, "utilityToken", "approve", [spender, amount]);
 export const prepareDeposit = ({ deployment, poolId, amount }: Pool & Stake) =>
 	call(deployment, "stakeLedger", "deposit", [poolId, amount]);
 export const prepareWithdraw = ({ deployment, poolId, amount }: Pool & Stake) =>
