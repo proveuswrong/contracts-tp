@@ -38,7 +38,9 @@ revision history, bond-time and eligibility through `ICurationSubject`; the repu
 only pool-author pairs. `contracts/src/core/challenge` sees a pinned target through
 `IChallengeSubject`, not the news profile. It owns queue escrow, pull credits, provider callbacks
 and dispute records. External adapters report phases and timeout funding shares separately from
-the binary arbitrator callback.
+the binary arbitrator callback. Anyone can drive phases and verdicts in the development mock;
+it simulates payment flags, not a real court. Only the claim registry records reputation outcomes.
+The ledger applies calendar decay on read and at each update, without a background job.
 
 ## Interface
 

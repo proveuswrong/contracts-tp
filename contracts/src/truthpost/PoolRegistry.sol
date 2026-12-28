@@ -4,7 +4,7 @@ pragma solidity ^0.8.30;
 import {PolicyRef, ChallengeParams, RelevanceParams, WAD, BPS} from "../core/PoolTypes.sol";
 import {IPoolRegistry, PoolConfig, Pool, PoolStatus, ReputationParams} from "./PoolRegistryApi.sol";
 
-uint128 constant APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE = uint128(WAD / 2);
+uint128 constant APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE = uint128(WAD) / 2;
 
 contract PoolRegistry is IPoolRegistry {
     uint256 public poolCount;

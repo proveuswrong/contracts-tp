@@ -7,6 +7,8 @@ enum AdjudicationOutcome {
     Debunked
 }
 
+uint256 constant BINARY_RULINGS = uint256(AdjudicationOutcome.Debunked);
+
 enum AdjudicationSource {
     None,
     DDR,
