@@ -84,6 +84,10 @@ losslessly to its 32-byte SHA-256 digest and callers verify bytes against their 
 
 ## Interface
 
+`apps/web` is a Vite single-page application. Its development and preview servers serve
+`/runtime-config.json` from the file named by `TRUTH_POST_RUNTIME_CONFIG`, which the local stack
+generates, so one build reads any deployment and the app never imports the stack's own code.
+
 `packages/sdk/src/write` computes commitment and leak hashes locally using the encoding generated
 from `contracts/src/core/relevance/RelevanceHashes.sol` by `generateHashes.ts`. It separates preparing a
 call from submitting it so the exact destination, value and data reviewed by the signer are the

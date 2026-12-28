@@ -1,0 +1,97 @@
+:root {
+	--font-serif:
+		Charter, "Bitstream Charter", "Sitka Text", "Iowan Old Style", Cambria,
+		Georgia, serif;
+	--font-display:
+		"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Charter,
+		Georgia, serif;
+	--font-sans:
+		system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+		sans-serif;
+	--font-mono:
+		ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono",
+		monospace;
+
+	--text-xs: 0.75rem;
+	--text-sm: 0.875rem;
+	--text-base: 1.0625rem;
+	--text-lg: 1.25rem;
+	--text-xl: 1.625rem;
+	--text-2xl: clamp(1.875rem, 1.4rem + 2vw, 2.75rem);
+	--text-3xl: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
+	--leading-tight: 1.15;
+	--leading-body: 1.6;
+
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-5: 1.5rem;
+	--space-6: 2rem;
+	--space-7: 3rem;
+	--space-8: 4.5rem;
+
+	--measure: 68ch;
+	--page-width: 76rem;
+	--radius: 3px;
+	--rule-width: 1px;
+	--rule-heavy: 3px;
+	--focus-width: 3px;
+	--duration: 160ms;
+
+	--paper: #fbfaf6;
+	--paper-raised: #ffffff;
+	--paper-sunk: #f2efe7;
+	--ink: #1b1a17;
+	--ink-muted: #57534a;
+	--rule: #d6d1c4;
+	--rule-strong: #1b1a17;
+	--accent: #8c1d18;
+	--link: #1b3f73;
+	--focus: #1f5fbf;
+
+	--tone-neutral-fg: #3f3c35;
+	--tone-neutral-bg: #ece8dd;
+	--tone-positive-fg: #1d5c38;
+	--tone-positive-bg: #e2efe5;
+	--tone-negative-fg: #8c1d18;
+	--tone-negative-bg: #f6e3e0;
+	--tone-caution-fg: #6e4a00;
+	--tone-caution-bg: #f7ecd2;
+	--tone-info-fg: #1b3f73;
+	--tone-info-bg: #e1e9f4;
+
+	color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+	--paper: #151412;
+	--paper-raised: #1d1c19;
+	--paper-sunk: #0f0e0c;
+	--ink: #ece8df;
+	--ink-muted: #b0aa9c;
+	--rule: #3a372f;
+	--rule-strong: #ece8df;
+	--accent: #f08a7e;
+	--link: #9cc0f2;
+	--focus: #7fb2ff;
+
+	--tone-neutral-fg: #d6d1c4;
+	--tone-neutral-bg: #2a2823;
+	--tone-positive-fg: #9fd8b1;
+	--tone-positive-bg: #1b2e22;
+	--tone-negative-fg: #f4a99f;
+	--tone-negative-bg: #3a1d1a;
+	--tone-caution-fg: #ecc679;
+	--tone-caution-bg: #342813;
+	--tone-info-fg: #a9c8f2;
+	--tone-info-bg: #1a2638;
+
+	color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--duration: 0ms;
+	}
+}

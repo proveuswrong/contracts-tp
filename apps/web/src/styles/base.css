@@ -1,0 +1,142 @@
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--paper);
+	color: var(--ink);
+	font-family: var(--font-serif);
+	font-size: var(--text-base);
+	line-height: var(--leading-body);
+	font-kerning: normal;
+	font-variant-numeric: oldstyle-nums proportional-nums;
+	text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+	font-family: var(--font-display);
+	line-height: var(--leading-tight);
+	font-weight: 700;
+	margin: 0 0 var(--space-3);
+	text-wrap: balance;
+}
+
+h1 {
+	font-size: var(--text-3xl);
+	letter-spacing: -0.01em;
+}
+
+h2 {
+	font-size: var(--text-xl);
+}
+
+h3 {
+	font-size: var(--text-lg);
+}
+
+p {
+	margin: 0 0 var(--space-4);
+	max-width: var(--measure);
+	text-wrap: pretty;
+}
+
+a {
+	color: var(--link);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+
+a:hover {
+	text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: 2px;
+	border-radius: var(--radius);
+}
+
+code,
+kbd,
+samp {
+	font-family: var(--font-mono);
+	font-size: 0.875em;
+}
+
+hr {
+	border: 0;
+	border-top: var(--rule-width) solid var(--rule);
+	margin: var(--space-6) 0;
+}
+
+table {
+	border-collapse: collapse;
+	width: 100%;
+	font-family: var(--font-sans);
+	font-size: var(--text-sm);
+	font-variant-numeric: lining-nums tabular-nums;
+}
+
+th,
+td {
+	text-align: left;
+	padding: var(--space-2) var(--space-3);
+	border-bottom: var(--rule-width) solid var(--rule);
+	vertical-align: top;
+}
+
+th {
+	font-weight: 600;
+}
+
+caption {
+	text-align: left;
+	font-weight: 600;
+	padding-bottom: var(--space-2);
+}
+
+thead th {
+	color: var(--ink-muted);
+	font-size: var(--text-xs);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.skip-link {
+	position: absolute;
+	left: var(--space-3);
+	top: 0;
+	transform: translateY(-100%);
+	z-index: 10;
+	padding: var(--space-2) var(--space-4);
+	background: var(--ink);
+	color: var(--paper);
+	font-family: var(--font-sans);
+}
+
+.skip-link:focus {
+	transform: translateY(var(--space-3));
+}
