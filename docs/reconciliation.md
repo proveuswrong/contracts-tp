@@ -100,7 +100,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Gap | Class | Basis and applicability |
 |---|---|---|
 | No owner, pause or upgrade | RS | FP L189; #183 |
-| Gas cap per transfer in permissionless collection | RS | FP L509 requires batch payouts to settle independently and a rejected transfer to stay reserved. Third-party triggers are capped; the owner and its receiving address forward all gas (`contracts/src/core/PullPayment.sol`) |
+| Gas cap per transfer in permissionless collection | RS | FP L509 requires batch payouts to settle independently and a rejected transfer to stay reserved. Third-party triggers and every multi-entry batch are capped; a single collection by the owner or its receiving address forwards all gas (`contracts/src/core/PullPayment.sol`) |
 | Receiving-address resolution at payment | RS | FP L499-511: direct-call authorization; signed updates are optional |
 | Wallet fixed at accrual | PG | CP L177 contradicts FP L507, so it stays public-goods-only |
 | Funding allocation: proportional shares, caps, holdback, accrual | PG | CP L163-177; news has no beneficiary funding |
