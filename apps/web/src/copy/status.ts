@@ -1,5 +1,6 @@
 import type { ChallengeReasonType, Claim } from "@truth-post/sdk";
 import type { Tone } from "../ui/Tone.ts";
+import { ABSENCE_IS_NOT_ACCURACY } from "./score.ts";
 
 export type StatusPhrase = { label: string; tone: Tone; explanation: string };
 
@@ -23,16 +24,13 @@ export const CHALLENGE_REASON_EXPLANATION: Readonly<
 		"the claim fails the semantic requirements of the pool's claim template",
 };
 
-const ABSENCE_IS_NOT_ACCURACY =
-	"The absence of a challenge is not evidence of accuracy.";
-
 function debunkedStatus(claim: Claim): StatusPhrase {
 	if (claim.adjudicationSource === "Timeout") {
 		return {
 			label: "Debunked by forfeiture",
 			tone: "negative",
 			explanation:
-				"The author did not respond: only the challenger paid the arbitration fee before the dispute timed out. The protocol treats this as forfeiture. It is a procedural outcome, not a finding on the merits.",
+				"The author did not respond: the external court did not rule before the timeout and only the challenger had paid its share, so the protocol treats this as forfeiture. It is a procedural outcome, not a finding on the merits, with the same economic consequences as a debunking on the merits.",
 		};
 	}
 	const reason = claim.winningChallengeReason;
@@ -97,7 +95,7 @@ export function claimStatus(claim: Claim): StatusPhrase {
 				label: "Under dispute",
 				tone: "caution",
 				explanation:
-					"An accuracy challenge is before the external court. Confidence is paused and the claim is out of the main feed until the ruling. Being challenged is not a finding against the claim.",
+					"An accuracy challenge is before the external court. Confidence is paused and the claim is out of the main feed until the challenge is resolved by a ruling or a timeout. Being challenged is not a finding against the claim.",
 			};
 		case "PendingEdit":
 			return {

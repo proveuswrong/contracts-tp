@@ -9,6 +9,9 @@ import type { StatusPhrase } from "./status.ts";
 
 const FORFEITURE_RULE =
 	"exactly one score position was fully funded on appeal, so its proposed score was adopted procedurally, without a jury ruling on the merits";
+const RULING_STANDS = "the ruling under appeal stands";
+const UNFUNDED_IS_NOT_EVIDENCE =
+	"An unfunded appeal is not evidence that the ruling is correct.";
 const CONTEST_RULE =
 	"Two or more score positions were fully funded, so a larger appeal jury rules on the score";
 
@@ -85,14 +88,12 @@ export const APPEAL_LEVEL_STATUS: Readonly<
 	FinalNoProposal: {
 		label: "Final at admission closure",
 		tone: "neutral",
-		explanation:
-			"No score position was proposed before admission closed, so the ruling under appeal stands.",
+		explanation: `No score position was proposed before admission closed, so ${RULING_STANDS}. ${UNFUNDED_IS_NOT_EVIDENCE}`,
 	},
 	FinalUnfunded: {
 		label: "Final: no position fully funded",
 		tone: "neutral",
-		explanation:
-			"Positions were proposed but none was fully funded; the ruling under appeal stands and contributions are refundable to their backers.",
+		explanation: `Positions were proposed but none was fully funded; ${RULING_STANDS} and contributions are refundable to their backers. ${UNFUNDED_IS_NOT_EVIDENCE}`,
 	},
 	FinalForfeiture: {
 		label: "Final by forfeiture",
@@ -118,8 +119,7 @@ export const APPEAL_LEVEL_STATUS: Readonly<
 	CancelledByExit: {
 		label: "Cancelled before contest",
 		tone: "neutral",
-		explanation:
-			"The claim left the pool before the appeal was contested, so the appeal process ended.",
+		explanation: `The claim reached a terminal exit before the appeal was contested, so the appeal process was cancelled: ${RULING_STANDS} and every contribution is refundable in full.`,
 	},
 };
 

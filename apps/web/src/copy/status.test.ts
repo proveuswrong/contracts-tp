@@ -86,10 +86,10 @@ test("a failed challenge resolved by timeout is distinguished from a failed chal
 	);
 });
 
-test("an unchallenged claim says that absence of challenge is not evidence of accuracy", () => {
+test("an unchallenged claim says that absence of challenge is not evidence the claim is true", () => {
 	const status = claimStatus(liveUnchallenged);
 	assert.equal(status.label, "Unchallenged");
-	assert.match(status.explanation, /not evidence of accuracy/);
+	assert.match(status.explanation, /not evidence that the claim is true/);
 });
 
 test("after an amendment the earlier revision's resolved challenge stays attached to that revision", () => {
