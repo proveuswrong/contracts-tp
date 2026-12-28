@@ -32,8 +32,8 @@ Run `node docs/traceability.mjs` after edits to validate identifiers and refresh
 | Status | specified | conflicting | underspecified | open | Total |
 | --- | --- | --- | --- | --- | --- |
 | planned | 75 | 0 | 0 | 0 | 75 |
-| implemented | 752 | 1 | 10 | 0 | 763 |
-| tested | 1019 | 4 | 1 | 0 | 1024 |
+| implemented | 748 | 1 | 10 | 0 | 759 |
+| tested | 1023 | 4 | 1 | 0 | 1028 |
 | blocked | 0 | 2 | 10 | 21 | 33 |
 | not-applicable | 46 | 0 | 0 | 0 | 46 |
 | Total | 1892 | 7 | 21 | 21 | 1941 |
