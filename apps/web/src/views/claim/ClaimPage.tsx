@@ -183,7 +183,7 @@ export function ClaimPage({ params }: RouteProps) {
 		return <NotFound what="Claim" provenance={detail.provenance} />;
 	return (
 		<div aria-busy={detail.refreshing}>
-			<DataSources answer={detail} />
+			<DataSources answer={detail} asOfBlock={detail.data.currentBlock} />
 			<ClaimArticle detail={detail.data} />
 		</div>
 	);

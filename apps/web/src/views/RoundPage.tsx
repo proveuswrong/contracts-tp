@@ -446,7 +446,7 @@ export function RoundPage({ params }: RouteProps) {
 	const status = ROUND_STATUS[round.status];
 	return (
 		<div aria-busy={detail.refreshing}>
-			<DataSources answer={detail} />
+			<DataSources answer={detail} asOfBlock={data.currentBlock} />
 			<header className="page-header">
 				<p className="kicker">
 					<Link to={claimPath(round.poolId, round.claimId)}>
