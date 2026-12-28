@@ -109,3 +109,18 @@ test("after an amendment the earlier revision's resolved challenge stays attache
 		null,
 	);
 });
+
+test("a challenged claim in a queued challenge's cancellation window does not claim a dispute is before the court", () => {
+	const challenged = {
+		...liveUnchallenged,
+		operationalState: "Challenged" as const,
+		confidenceAccrualState: "Paused" as const,
+	};
+	const inWindow = claimStatus({ ...challenged, activeChallengeId: null });
+	assert.doesNotMatch(inWindow.explanation, /before the external court/);
+	assert.match(inWindow.explanation, /cancellation window/);
+	assert.match(
+		claimStatus({ ...challenged, activeChallengeId: 3n }).explanation,
+		/before the external court/,
+	);
+});

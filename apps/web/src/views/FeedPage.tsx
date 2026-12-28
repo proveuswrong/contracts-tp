@@ -49,19 +49,20 @@ const FEED_SPECS: Readonly<Record<FeedView, FeedSpec>> = {
 		empty: "No claim is eligible for the main feed yet.",
 	},
 	dispute: {
-		dek: "Claims with an accuracy challenge before the external court. Being challenged is not a finding against a claim.",
+		dek: "Claims with an unresolved accuracy challenge, whether before the external court or in a queued challenge's cancellation window. Being challenged is not a finding against a claim.",
 		ordered: false,
 		empty: "No claim in this pool is under dispute.",
 	},
 	archive: {
 		dek: "Closed, debunked and withdrawn claims, kept as historical records.",
-		ordered: true,
+		ordered: false,
 		empty: "The archive is empty.",
 	},
 	pending: {
-		dek: "Revisions that have no adopted relevance score of their own yet. They are shown without a relevance score.",
+		dek: "Live claims whose current revision has no adopted relevance score yet, and claims with a pending edit or withdrawal. No relevance score is shown here.",
 		ordered: false,
-		empty: "No revision is awaiting a relevance assessment.",
+		empty:
+			"No claim in this pool is awaiting relevance or a pending edit or withdrawal.",
 	},
 };
 

@@ -20,8 +20,8 @@ export function DeprecatedPoolNotice({ pool }: { pool: Pool }) {
 	return (
 		<Notice tone="caution" title="This pool is deprecated">
 			<p>
-				Its claims remain readable and challengeable, but it no longer accepts
-				new claims.
+				Deprecation is a discovery hint from its creator: its claims remain
+				readable and challengeable, and new claims can still be posted here.
 				{pool.successorPoolId !== null ? (
 					<>
 						{" "}

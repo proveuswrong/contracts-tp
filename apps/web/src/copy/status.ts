@@ -71,6 +71,9 @@ function liveStatus(claim: Claim): StatusPhrase {
 	};
 }
 
+const CHALLENGED_CONSEQUENCES =
+	"Confidence is paused and the claim is out of the main feed until the challenge is cancelled or resolved by a ruling or a timeout. Being challenged is not a finding against the claim.";
+
 /** The one reader-facing phrase for a claim's combined operational state and adjudication record. */
 export function claimStatus(claim: Claim): StatusPhrase {
 	switch (claim.operationalState) {
@@ -94,8 +97,11 @@ export function claimStatus(claim: Claim): StatusPhrase {
 			return {
 				label: "Under dispute",
 				tone: "caution",
-				explanation:
-					"An accuracy challenge is before the external court. Confidence is paused and the claim is out of the main feed until the challenge is resolved by a ruling or a timeout. Being challenged is not a finding against the claim.",
+				explanation: `${
+					claim.activeChallengeId === null
+						? "A queued accuracy challenge is in its cancellation window; its dispute has not been opened at the external court yet."
+						: "An accuracy challenge is before the external court."
+				} ${CHALLENGED_CONSEQUENCES}`,
 			};
 		case "PendingEdit":
 			return {
