@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from "react";
+import { HeadingLevelContext } from "./headingLevel.ts";
 
 type SectionProps = {
 	title: string;
@@ -29,7 +30,9 @@ export function Section({
 				</Heading>
 				{aside}
 			</header>
-			{children}
+			<HeadingLevelContext.Provider value={level}>
+				{children}
+			</HeadingLevelContext.Provider>
 		</section>
 	);
 }
