@@ -652,7 +652,12 @@ describe("event-driven projection reducer and store", () => {
 		const deployment = makeDeployment("dep-lifecycle", 3);
 		const poolId = 1n;
 		const claimId = 1n;
+		const initialRevision = 1;
+		const roundId = 1n;
+		const juryId = 1n;
 		const t0 = 1_700_000_000n;
+		const scoredBlock = 12n;
+		const scoredAt = t0 + 10n;
 		const target1 =
 			"0x2222222222222222222222222222222222222222222222222222222222222222" as Hex;
 		const target2 =
@@ -666,7 +671,7 @@ describe("event-driven projection reducer and store", () => {
 		const baseClaimData = {
 			poolId,
 			author: ADDRESSES.author,
-			currentRevision: 1,
+			currentRevision: initialRevision,
 			authorBondWei: WAD,
 			pendingBondAdjustmentWei: 0n,
 			bondAdjustmentEffectiveAt: 0n,
@@ -707,7 +712,7 @@ describe("event-driven projection reducer and store", () => {
 					"RevisionPublished",
 					{
 						claimId,
-						revisionNumber: 1,
+						revisionNumber: initialRevision,
 						data: {
 							content: {
 								articleBodyCid: "bafkreibody1",
@@ -718,12 +723,12 @@ describe("event-driven projection reducer and store", () => {
 								evidencePolicyVersion: 1,
 							},
 							targetId: target1,
-							publishedAt: t0 + 10n,
-							publishedAtBlock: 12n,
+							publishedAt: scoredAt,
+							publishedAtBlock: scoredBlock,
 						},
 					},
-					12n,
-					t0 + 10n,
+					scoredBlock,
+					scoredAt,
 					0,
 				),
 				decodeOrThrow(
@@ -736,8 +741,8 @@ describe("event-driven projection reducer and store", () => {
 						author: ADDRESSES.author,
 						data: baseClaimData,
 					},
-					12n,
-					t0 + 10n,
+					scoredBlock,
+					scoredAt,
 					1,
 				),
 				decodeOrThrow(
@@ -745,8 +750,8 @@ describe("event-driven projection reducer and store", () => {
 					"ordinaryRoundScheduler",
 					"ItemQueued",
 					{ poolId, itemId: claimId, nextRelevanceRoundAt: t0 + 999n },
-					12n,
-					t0 + 10n,
+					scoredBlock,
+					scoredAt,
 					2,
 				),
 				decodeOrThrow(
@@ -754,8 +759,8 @@ describe("event-driven projection reducer and store", () => {
 					"ordinaryRoundScheduler",
 					"ItemStateChanged",
 					{ poolId, itemId: claimId, state: scheduleStateCode.Queued },
-					12n,
-					t0 + 10n,
+					scoredBlock,
+					scoredAt,
 					3,
 				),
 				decodeOrThrow(
@@ -766,12 +771,12 @@ describe("event-driven projection reducer and store", () => {
 						chainId: 1n,
 						poolId,
 						itemId: claimId,
-						revision: 1,
+						revision: initialRevision,
 						targetId: target1,
-						originRoundId: 1n,
+						originRoundId: roundId,
 					},
-					12n,
-					t0 + 10n,
+					scoredBlock,
+					scoredAt,
 					4,
 				),
 				decodeOrThrow(
@@ -782,24 +787,77 @@ describe("event-driven projection reducer and store", () => {
 						levelId: 1n,
 						chainId: 1n,
 						depth: 0,
-						referencedRoundId: 1n,
+						referencedRoundId: roundId,
 						scoreNumerator: 800n,
 						scoreDenominator: 1000n,
-						issuedAt: t0 + 10n,
+						issuedAt: scoredAt,
 						admissionClosesAt: t0 + 200n,
 						fundingClosesAt: t0 + 400n,
 						plannedSeats: 4n,
 						feeCeilingWei: WAD,
 						positionTargetWei: WAD,
 					},
-					12n,
-					t0 + 10n,
+					scoredBlock,
+					scoredAt,
 					5,
 				),
 			],
-			12n,
-			t0 + 10n,
-			12n,
+			scoredBlock,
+			scoredAt,
+			scoredBlock,
+		);
+
+		const claimWithoutRound = await store.getClaim(poolId, claimId);
+		assert.equal(
+			claimWithoutRound?.claim.hasFinalizedRoundForCurrentRevision,
+			false,
+		);
+		const mainWithoutRound = await store.getFeed(poolId, "main");
+		assert.equal(mainWithoutRound.items.length, 0);
+
+		store.recordLogs(
+			deployment.deploymentId,
+			[
+				decodeOrThrow(
+					deployment,
+					"relevanceEngine",
+					"RoundOpened",
+					{
+						roundId,
+						juryId,
+						poolId,
+						itemId: claimId,
+						target: { revision: initialRevision, targetId: target1 },
+						snapshotBlock: 11n,
+						randomnessDeadline: t0 + 90n,
+					},
+					scoredBlock,
+					scoredAt,
+					6,
+				),
+				decodeOrThrow(
+					deployment,
+					"relevanceEngine",
+					"RulingIssued",
+					{
+						roundId,
+						juryId,
+						validSeats: 1n,
+						drawnSeats: 1n,
+						weightedReportSum: 800n,
+						weightedSquareSum: 640_000n,
+						feeWei: 0n,
+						poolFeeWei: 0n,
+						contestFeeWei: 0n,
+					},
+					scoredBlock,
+					scoredAt,
+					7,
+				),
+			],
+			scoredBlock,
+			scoredAt,
+			scoredBlock,
 		);
 
 		const mainAt12 = await store.getFeed(poolId, "main");
@@ -1961,5 +2019,17 @@ describe("event-driven projection reducer and store", () => {
 		);
 		assert.equal(snapshotClaimA?.currentBlock, 310n);
 		assert.equal(snapshotClaimA?.confidence.confidenceIntegral, 10n * WAD);
+		const snapshotPoolHealthA = await snapshotAt310.getPoolHealth(
+			poolId,
+			depA.deploymentId,
+		);
+		assert.equal(snapshotPoolHealthA?.indexerHeadBlock, 310n);
+		assert.equal(snapshotPoolHealthA?.chainHeadBlock, 325n);
+		assert.equal(snapshotPoolHealthA?.lagBlocks, 15n);
+		const snapshotPoolA = await snapshotAt310.getPool(
+			poolId,
+			depA.deploymentId,
+		);
+		assert.deepEqual(snapshotPoolA?.health, snapshotPoolHealthA);
 	});
 });

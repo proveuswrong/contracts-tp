@@ -4,7 +4,9 @@ import {
 	API_VERSION,
 	createIndexerSourceHandle,
 	createInMemoryReadSource,
+	isTerminalRoundStatus,
 	MAX_INDEXER_LAG_BLOCKS,
+	provenanceAtBlock,
 	ReadUnavailableError,
 	readWithFailover,
 	type SourceHandle,
@@ -13,6 +15,10 @@ import {
 type TestSource = { readonly answer: () => Promise<string> };
 
 const CHAIN_HEAD = 1_000n;
+const FIRST_STALE_LAG_BLOCKS = MAX_INDEXER_LAG_BLOCKS + 1n;
+const MULTI_DEPLOYMENT_LAG = MAX_INDEXER_LAG_BLOCKS + 3n;
+const PROBE_BEHIND_BLOCKS = MAX_INDEXER_LAG_BLOCKS + 18n;
+const SMALL_LAG_BLOCKS = 4n;
 
 function makeIndexer(
 	id: string,
@@ -236,5 +242,89 @@ describe("readWithFailover", () => {
 				reason: "sync halted",
 			},
 		]);
+	});
+
+	it("preserves reported multi-deployment lag, recomputes provenance at response block, and classifies terminal rounds", async () => {
+		const baseSource = createInMemoryReadSource({
+			indexerId: "multi",
+			currentBlock: CHAIN_HEAD,
+			deployments: [],
+			pools: [],
+			budgets: [],
+			claims: [],
+			evidence: [],
+			challenges: [],
+			disputes: [],
+			stakes: [],
+			rounds: [],
+			appealChains: [],
+			reputations: [],
+			entitlements: [],
+			manifests: [],
+		});
+		const laggingMultiSource = {
+			...baseSource,
+			async getHealth() {
+				const health = await baseSource.getHealth();
+				return {
+					...health,
+					headBlock: CHAIN_HEAD,
+					chainHeadBlock: CHAIN_HEAD,
+					lagBlocks: MULTI_DEPLOYMENT_LAG,
+				};
+			},
+		};
+		const multiHandle = createIndexerSourceHandle(
+			"multi",
+			"Multi-deployment Indexer",
+			laggingMultiSource,
+		);
+		const multiResult = await readWithFailover(
+			[multiHandle],
+			(src) => src.listDeployments(),
+			{ indexerOnly: true },
+		);
+		assert.equal(multiResult.provenance.lagBlocks, MULTI_DEPLOYMENT_LAG);
+		assert.equal(multiResult.provenance.stale, true);
+
+		const staleHandle = makeIndexer("stale", CHAIN_HEAD - PROBE_BEHIND_BLOCKS);
+		const staleResult = await readWithFailover(
+			[staleHandle, chainHandle],
+			ask,
+			{ indexerOnly: true },
+		);
+		assert.equal(staleResult.provenance.stale, true);
+		assert.equal(staleResult.provenance.lagBlocks, PROBE_BEHIND_BLOCKS);
+
+		const caughtUp = provenanceAtBlock(staleResult.provenance, CHAIN_HEAD);
+		assert.equal(caughtUp.lagBlocks, 0n);
+		assert.equal(caughtUp.stale, false);
+		assert.equal(caughtUp.freshness?.headBlock, CHAIN_HEAD);
+		assert.equal(caughtUp.freshness?.chainHeadBlock, CHAIN_HEAD);
+
+		const slightlyBehind = provenanceAtBlock(
+			staleResult.provenance,
+			CHAIN_HEAD - SMALL_LAG_BLOCKS,
+		);
+		assert.equal(slightlyBehind.lagBlocks, SMALL_LAG_BLOCKS);
+		assert.equal(slightlyBehind.stale, false);
+
+		const stillStale = provenanceAtBlock(
+			staleResult.provenance,
+			CHAIN_HEAD - FIRST_STALE_LAG_BLOCKS,
+		);
+		assert.equal(stillStale.lagBlocks, FIRST_STALE_LAG_BLOCKS);
+		assert.equal(stillStale.stale, true);
+
+		const chainResult = await readWithFailover([chainHandle], ask, anyRead);
+		assert.equal(
+			provenanceAtBlock(chainResult.provenance, CHAIN_HEAD),
+			chainResult.provenance,
+		);
+
+		assert.equal(isTerminalRoundStatus("Finalized"), true);
+		assert.equal(isTerminalRoundStatus("Cancelled"), true);
+		assert.equal(isTerminalRoundStatus("CommitOpen"), false);
+		assert.equal(isTerminalRoundStatus("RevealOpen"), false);
 	});
 });

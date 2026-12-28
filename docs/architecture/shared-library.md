@@ -28,7 +28,9 @@ implementation (emitting `feedId`, filter and ranking policy versions, and per-d
 wire codec, typed HTTP and in-memory `ReadSource` implementations (isolating each deployment's head
 block and snapshot timestamp in multi-deployment datasets, with nullable `PoolRecord.health` for
 direct-chain readers), and multi-source failover with provenance (fresh indexers first, direct-chain
-fallback unless indexer-only, then stale indexers labelled stale).
+fallback unless indexer-only, then stale indexers labelled stale, preserving source-reported
+`lagBlocks` alongside head delta and exporting `provenanceAtBlock` to recompute lag and staleness
+at a response's block).
 
 The browser-safe event projection module lives in `packages/sdk/src/projection` (exported via
 `@truth-post/sdk` and `@truth-post/sdk/projection`). Its pure core decodes protocol logs against the

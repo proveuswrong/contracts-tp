@@ -51,7 +51,7 @@ import type {
 const DEFAULT_TIMEOUT_MS = 10_000;
 const HTTP_NOT_FOUND = 404;
 
-function isTerminalRoundStatus(status: RelevanceRoundStatus): boolean {
+export function isTerminalRoundStatus(status: RelevanceRoundStatus): boolean {
 	return status === "Finalized" || status === "Cancelled";
 }
 

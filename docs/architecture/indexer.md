@@ -10,7 +10,8 @@ timestamps, and chain-head lag in process-local memory, caching the merged read 
 and `getPoolHealth()`, and reporting overall lag as the maximum across tracked deployments.
 Historical snapshots (`getSnapshotAt(block)`) skip deployments not yet deployed at `block`, replay
 `projectDeploymentEvents` up to each deployment's clamped snapshot block (`min(block, headBlock)`),
-and return `null` when an exact timestamp for that block is unavailable. `createChainFollower` polls
+overlay each deployment's live chain head and lag onto snapshot pool health (`getPool().health` and
+`getPoolHealth()`), and return `null` when an exact timestamp for that block is unavailable. `createChainFollower` polls
 with uncached `eth_blockNumber`, delegates bounded log windows to `readDeploymentEvents`, verifies
 checkpoint block hashes before and after each window to detect chain rollbacks or reorganizations
 (resetting and replaying from `deploymentBlock` on height drop, `BlockNotFoundError`, or hash

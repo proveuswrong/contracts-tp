@@ -164,14 +164,26 @@ function wrapReadSourceWithClaims(
 	source: ReadSource,
 	claims: readonly Claim[],
 	defaultDeploymentId: string,
+	attachLag: (health: PoolHealth) => PoolHealth,
 ): ReadModel {
 	return {
 		getHealth: () => source.getHealth(),
 		listDeployments: () => source.listDeployments(),
 		getPools: (deploymentId) => source.getPools(deploymentId),
-		getPool: (poolId, deploymentId) => source.getPool(poolId, deploymentId),
-		getPoolHealth: (poolId, deploymentId) =>
-			source.getPoolHealth(poolId, deploymentId),
+		async getPool(poolId, deploymentId) {
+			const record = await source.getPool(poolId, deploymentId);
+			if (record === null || record.health === null) {
+				return record;
+			}
+			return {
+				...record,
+				health: attachLag(record.health),
+			};
+		},
+		async getPoolHealth(poolId, deploymentId) {
+			const health = await source.getPoolHealth(poolId, deploymentId);
+			return health === null ? null : attachLag(health);
+		},
 		getFeed: (poolId, view, order, deploymentId) =>
 			source.getFeed(poolId, view, order, deploymentId),
 		getClaim: (poolId, claimId, deploymentId) =>
@@ -423,6 +435,7 @@ export function createProjectionStore(
 				snapshotSource,
 				snapshotDataset.claims,
 				defaultDeploymentId,
+				attachDeploymentLag,
 			);
 		},
 

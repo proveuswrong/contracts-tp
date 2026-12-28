@@ -2545,7 +2545,6 @@ export function materializeDeploymentDataset(
 
 			const currentAdoptedScore = currentRev?.adoptedScore ?? null;
 			const hasFinalizedRoundForCurrentRevision =
-				currentAdoptedScore !== null ||
 				(currentRev?.finalizedRoundCount ?? 0) > 0;
 
 			return {

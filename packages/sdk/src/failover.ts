@@ -3,7 +3,8 @@ import type { IndexerHealth } from "./types.ts";
 
 export type SourceKind = "indexer" | "chain";
 
-export type Freshness = Pick<IndexerHealth, "headBlock" | "chainHeadBlock">;
+export type Freshness = Pick<IndexerHealth, "headBlock" | "chainHeadBlock"> &
+	Partial<Pick<IndexerHealth, "lagBlocks">>;
 
 export interface SourceIdentity {
 	readonly id: string;
@@ -38,6 +39,7 @@ export type ReadRequirement = {
 };
 
 export const MAX_INDEXER_LAG_BLOCKS = 12n;
+const ZERO_BLOCKS = 0n;
 const DEFAULT_FRESHNESS_PROBE_TIMEOUT_MS = 3_000;
 
 export class ReadUnavailableError extends Error {
@@ -95,6 +97,40 @@ async function probeFreshness<Source>(
 	}
 }
 
+function assessLag(
+	headBlock: bigint,
+	chainHeadBlock: bigint,
+	reportedLag: bigint = ZERO_BLOCKS,
+): Pick<Provenance, "lagBlocks" | "stale"> {
+	const headLag =
+		chainHeadBlock > headBlock ? chainHeadBlock - headBlock : ZERO_BLOCKS;
+	const lagBlocks = reportedLag > headLag ? reportedLag : headLag;
+	return {
+		lagBlocks,
+		stale: lagBlocks > MAX_INDEXER_LAG_BLOCKS,
+	};
+}
+
+export function provenanceAtBlock(
+	provenance: Provenance,
+	asOfBlock: bigint,
+): Provenance {
+	if (provenance.kind !== "indexer" || provenance.freshness === null) {
+		return provenance;
+	}
+	const chainHeadBlock = provenance.freshness.chainHeadBlock;
+	const { lagBlocks, stale } = assessLag(asOfBlock, chainHeadBlock);
+	return {
+		...provenance,
+		freshness: {
+			headBlock: asOfBlock,
+			chainHeadBlock,
+		},
+		lagBlocks,
+		stale,
+	};
+}
+
 async function assess<Source>(
 	handles: readonly SourceHandle<Source>[],
 	failures: SourceFailure[],
@@ -144,13 +180,22 @@ async function assess<Source>(
 			chainHead !== null && chainHead > entry.freshness.chainHeadBlock
 				? chainHead
 				: entry.freshness.chainHeadBlock;
-		const lagBlocks =
-			head > entry.freshness.headBlock ? head - entry.freshness.headBlock : 0n;
+		const { lagBlocks, stale } = assessLag(
+			entry.freshness.headBlock,
+			head,
+			entry.freshness.lagBlocks,
+		);
 		candidates.push({
 			handle: entry.handle,
-			freshness: entry.freshness,
+			freshness: {
+				headBlock: entry.freshness.headBlock,
+				chainHeadBlock: head,
+				...(entry.freshness.lagBlocks !== undefined
+					? { lagBlocks: entry.freshness.lagBlocks }
+					: {}),
+			},
 			lagBlocks,
-			stale: lagBlocks > MAX_INDEXER_LAG_BLOCKS,
+			stale,
 		});
 	}
 	return candidates;
@@ -228,6 +273,7 @@ export function createIndexerSourceHandle(
 			return {
 				headBlock: health.headBlock,
 				chainHeadBlock: health.chainHeadBlock,
+				lagBlocks: health.lagBlocks,
 			};
 		},
 	};
