@@ -9,13 +9,10 @@ import {
 	DEV_PATHS,
 	DEV_RESET_TARGETS,
 	getSyntheticAccount,
-	isMissingPathError,
-	resolveCheckoutDir,
+	requireCheckoutDirs,
 	SERVICE_IDS,
 	STACK_CHAIN_ID,
-	STACK_CHECKOUT_ENV_VARS,
 	STACK_HOST,
-	type StackCheckoutDirs,
 	type StackPorts,
 	type StackUrls,
 	SYNTHETIC_ACCOUNTS,
@@ -72,37 +69,6 @@ export const SERVICE_NAMES = {
 
 export function resolveRepoRoot(): string {
 	return path.resolve(import.meta.dirname, "../..");
-}
-
-const CHECKOUT_LABELS: Readonly<Record<keyof StackCheckoutDirs, string>> = {
-	contractsDir: "Contracts",
-	indexerDir: "Indexer",
-};
-
-export async function resolveExistingCheckoutDir(
-	repoRoot: string,
-	key: keyof StackCheckoutDirs,
-	overrideDir?: string,
-): Promise<string> {
-	const dirPath = resolveCheckoutDir(repoRoot, key, overrideDir);
-	const envVar = STACK_CHECKOUT_ENV_VARS[key];
-	const label = CHECKOUT_LABELS[key];
-	try {
-		const stat = await fsp.stat(dirPath);
-		if (!stat.isDirectory()) {
-			throw new Error(
-				`${label} checkout path is not a directory: ${dirPath}; set ${envVar} to a valid directory`,
-			);
-		}
-		return await fsp.realpath(dirPath);
-	} catch (error) {
-		if (isMissingPathError(error)) {
-			throw new Error(
-				`${label} checkout directory not found at ${dirPath}; set ${envVar} to a valid directory`,
-			);
-		}
-		throw error;
-	}
 }
 
 export function runCliMain(
@@ -446,10 +412,10 @@ export async function deployProtocol(options: {
 	);
 	const profile = options.profile ?? DEFAULT_DEPLOY_PROFILE;
 	const sender = options.sender ?? getSyntheticAccount("deployer").address;
-	const contractsDir = await resolveExistingCheckoutDir(
+	const { contractsDir } = requireCheckoutDirs(
 		options.repoRoot,
-		"contractsDir",
-		options.contractsDir,
+		["contractsDir"],
+		{ contractsDir: options.contractsDir },
 	);
 	const forgeRootDir = path.dirname(contractsDir);
 	const forgeDevDir = path.join(forgeRootDir, DEV_PATHS.root);
@@ -625,9 +591,12 @@ export async function publishPolicyFixturesToGateways(
 	urls: Pick<StackUrls, "gateways">,
 	contractsDir?: string,
 ): Promise<readonly PoolPolicyBundle[]> {
-	const bundles = await verifyPolicyFixtures(
-		resolveCheckoutDir(repoRoot, "contractsDir", contractsDir),
+	const { contractsDir: resolvedContractsDir } = requireCheckoutDirs(
+		repoRoot,
+		["contractsDir"],
+		{ contractsDir },
 	);
+	const bundles = await verifyPolicyFixtures(resolvedContractsDir);
 	const client = createContentClient({
 		gateways: [
 			{ id: SERVICE_IDS.gatewayPrimary, baseUrl: urls.gateways[0] },
@@ -671,11 +640,9 @@ export async function startIndexer(options: {
 	readonly readyTimeoutMs?: number;
 }): Promise<ManagedChild> {
 	const host = options.host ?? STACK_HOST;
-	const indexerDir = await resolveExistingCheckoutDir(
-		options.repoRoot,
-		"indexerDir",
-		options.indexerDir,
-	);
+	const { indexerDir } = requireCheckoutDirs(options.repoRoot, ["indexerDir"], {
+		indexerDir: options.indexerDir,
+	});
 	const deploymentPathAbs = path.resolve(options.deploymentPath);
 	const dataDirAbs = path.resolve(options.dataDir);
 	await assertPortsFree([{ name: options.name, port: options.port }], host);

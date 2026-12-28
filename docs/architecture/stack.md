@@ -4,7 +4,11 @@ Part of the [architecture map](../../ARCHITECTURE.md).
 
 `scripts/stack-config.ts` (exported as `@truth-post/stack/config`) is the single definition of
 local loopback service ports, environment-overridable checkout paths (`TRUTH_POST_CONTRACTS_DIR`,
-`TRUTH_POST_INDEXER_DIR`) and the contracts-adjacent fixtures resolver (`resolveContractsFixtures`,
+`TRUTH_POST_INDEXER_DIR`) with validated lookup (`requireCheckoutDirs`, rejecting blank or missing
+explicit overrides and reporting all missing checkouts in one message naming the required variables)
+and test-skip options (`checkoutTestOptions`, skipping checkout-dependent stack cases by name with
+the variable(s) to set when default checkouts are absent while letting invalid explicit overrides
+fail by name), the contracts-adjacent fixtures resolver (`resolveContractsFixtures`,
 resolving `fixtures/pools`, `fixtures/policy-refs.json`, and `fixtures/news-profiles.json` beside
 the resolved contracts checkout so the stack runs identically across split repositories), and the ignored runtime
 directory's paths (including the explicit reset allowlist), and re-exports deterministic Anvil test

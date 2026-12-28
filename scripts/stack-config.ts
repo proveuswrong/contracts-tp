@@ -216,44 +216,274 @@ export function resolveStackUrls(
 
 export const STACK_URLS: StackUrls = resolveStackUrls(STACK_PORTS, STACK_HOST);
 
+export const ALL_STACK_CHECKOUT_KEYS = ["contractsDir", "indexerDir"] as const;
+
+export type StackCheckoutKey = (typeof ALL_STACK_CHECKOUT_KEYS)[number];
+
+export type StackCheckoutDirs = {
+	readonly [K in StackCheckoutKey]: string;
+};
+
 export const STACK_CHECKOUT_ENV_VARS = {
 	contractsDir: "TRUTH_POST_CONTRACTS_DIR",
 	indexerDir: "TRUTH_POST_INDEXER_DIR",
-} as const;
+} as const satisfies Readonly<Record<StackCheckoutKey, string>>;
 
 const DEFAULT_CHECKOUT_SUBDIRS = {
 	contractsDir: "contracts",
 	indexerDir: "packages/indexer",
-} as const;
+} as const satisfies Readonly<Record<StackCheckoutKey, string>>;
 
-export interface StackCheckoutDirs {
-	readonly contractsDir: string;
-	readonly indexerDir: string;
+const CHECKOUT_LABELS = {
+	contractsDir: "Contracts",
+	indexerDir: "Indexer",
+} as const satisfies Readonly<Record<StackCheckoutKey, string>>;
+
+type ExplicitCheckoutSource = "override" | "env";
+type CheckoutSource = ExplicitCheckoutSource | "default";
+
+type NormalizedCheckoutInput =
+	| {
+			readonly source: ExplicitCheckoutSource;
+			readonly kind: "empty";
+			readonly defaultPath: string;
+	  }
+	| {
+			readonly source: CheckoutSource;
+			readonly kind: "path";
+			readonly dirPath: string;
+	  };
+
+function selectCheckoutInput(
+	repoRoot: string,
+	key: StackCheckoutKey,
+	overrideDir?: string,
+	env: Readonly<Record<string, string | undefined>> = process.env,
+): NormalizedCheckoutInput {
+	const defaultPath = path.join(repoRoot, DEFAULT_CHECKOUT_SUBDIRS[key]);
+	const envVar = STACK_CHECKOUT_ENV_VARS[key];
+	const explicit:
+		| { readonly source: ExplicitCheckoutSource; readonly raw: string }
+		| undefined =
+		overrideDir !== undefined
+			? { source: "override", raw: overrideDir }
+			: env[envVar] !== undefined
+				? { source: "env", raw: env[envVar] }
+				: undefined;
+
+	if (explicit !== undefined) {
+		const trimmed = explicit.raw.trim();
+		if (trimmed.length === 0) {
+			return { source: explicit.source, kind: "empty", defaultPath };
+		}
+		return {
+			source: explicit.source,
+			kind: "path",
+			dirPath: path.resolve(explicit.source === "env" ? trimmed : explicit.raw),
+		};
+	}
+
+	return { source: "default", kind: "path", dirPath: defaultPath };
+}
+
+export function resolveCheckoutDir(
+	repoRoot: string,
+	key: StackCheckoutKey,
+	overrideDir?: string,
+	env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+	const input = selectCheckoutInput(repoRoot, key, overrideDir, env);
+	return input.kind === "path" ? input.dirPath : input.defaultPath;
 }
 
 export function resolveCheckoutDirs(
 	repoRoot: string,
 	env: Readonly<Record<string, string | undefined>> = process.env,
 ): StackCheckoutDirs {
-	const rawContracts = env[STACK_CHECKOUT_ENV_VARS.contractsDir]?.trim();
-	const rawIndexer = env[STACK_CHECKOUT_ENV_VARS.indexerDir]?.trim();
-	return {
-		contractsDir:
-			rawContracts && rawContracts.length > 0
-				? path.resolve(rawContracts)
-				: path.join(repoRoot, DEFAULT_CHECKOUT_SUBDIRS.contractsDir),
-		indexerDir:
-			rawIndexer && rawIndexer.length > 0
-				? path.resolve(rawIndexer)
-				: path.join(repoRoot, DEFAULT_CHECKOUT_SUBDIRS.indexerDir),
-	};
+	const resolved = {} as Record<StackCheckoutKey, string>;
+	for (const key of ALL_STACK_CHECKOUT_KEYS) {
+		resolved[key] = resolveCheckoutDir(repoRoot, key, undefined, env);
+	}
+	return resolved;
 }
 
-export function resolveCheckoutDir(
+type CheckoutLookup =
+	| { readonly status: "found"; readonly dir: string }
+	| {
+			readonly status: "absent";
+			readonly key: StackCheckoutKey;
+			readonly defaultPath: string;
+			readonly envVar: string;
+			readonly label: string;
+			readonly message: string;
+	  }
+	| {
+			readonly status: "invalid";
+			readonly key: StackCheckoutKey;
+			readonly message: string;
+	  };
+
+function formatCheckoutError(
+	source: CheckoutSource,
+	key: StackCheckoutKey,
+	reason: string,
+): string {
+	const envVar = STACK_CHECKOUT_ENV_VARS[key];
+	const label = CHECKOUT_LABELS[key];
+	if (source === "env") {
+		return `Invalid ${envVar}: ${reason}`;
+	}
+	if (source === "override") {
+		return `Invalid ${label.toLowerCase()} checkout override (${key}): ${reason}; pass a valid ${key} or set ${envVar}`;
+	}
+	return `${label} checkout ${reason}; set ${envVar} to a valid directory`;
+}
+
+function verifyCheckoutDirectory(
+	key: StackCheckoutKey,
+	dirPath: string,
+	source: CheckoutSource,
+): CheckoutLookup {
+	const envVar = STACK_CHECKOUT_ENV_VARS[key];
+	const label = CHECKOUT_LABELS[key];
+	try {
+		const stat = fs.statSync(dirPath);
+		if (!stat.isDirectory()) {
+			return {
+				status: "invalid",
+				key,
+				message: formatCheckoutError(
+					source,
+					key,
+					`path is not a directory: ${dirPath}`,
+				),
+			};
+		}
+		return { status: "found", dir: fs.realpathSync(dirPath) };
+	} catch (error) {
+		if (isMissingPathError(error)) {
+			const message = formatCheckoutError(
+				source,
+				key,
+				`directory not found at ${dirPath}`,
+			);
+			if (source !== "default") {
+				return { status: "invalid", key, message };
+			}
+			return {
+				status: "absent",
+				key,
+				defaultPath: dirPath,
+				envVar,
+				label,
+				message,
+			};
+		}
+		throw error;
+	}
+}
+
+function inspectCheckoutDir(
 	repoRoot: string,
-	key: keyof StackCheckoutDirs,
+	key: StackCheckoutKey,
 	overrideDir?: string,
 	env: Readonly<Record<string, string | undefined>> = process.env,
-): string {
-	return overrideDir ?? resolveCheckoutDirs(repoRoot, env)[key];
+): CheckoutLookup {
+	const input = selectCheckoutInput(repoRoot, key, overrideDir, env);
+	if (input.kind === "empty") {
+		return {
+			status: "invalid",
+			key,
+			message: formatCheckoutError(input.source, key, "empty path"),
+		};
+	}
+	return verifyCheckoutDirectory(key, input.dirPath, input.source);
+}
+
+export function requireCheckoutDirs(
+	repoRoot: string,
+	keys: readonly ["contractsDir"],
+	overrides?: Readonly<{ contractsDir?: string | undefined }>,
+	env?: Readonly<Record<string, string | undefined>>,
+): Pick<StackCheckoutDirs, "contractsDir">;
+export function requireCheckoutDirs(
+	repoRoot: string,
+	keys: readonly ["indexerDir"],
+	overrides?: Readonly<{ indexerDir?: string | undefined }>,
+	env?: Readonly<Record<string, string | undefined>>,
+): Pick<StackCheckoutDirs, "indexerDir">;
+export function requireCheckoutDirs(
+	repoRoot: string,
+	keys: typeof ALL_STACK_CHECKOUT_KEYS,
+	overrides?: Readonly<Partial<Record<StackCheckoutKey, string | undefined>>>,
+	env?: Readonly<Record<string, string | undefined>>,
+): StackCheckoutDirs;
+export function requireCheckoutDirs(
+	repoRoot: string,
+	keys: readonly StackCheckoutKey[],
+	overrides: Readonly<
+		Partial<Record<StackCheckoutKey, string | undefined>>
+	> = {},
+	env: Readonly<Record<string, string | undefined>> = process.env,
+): Partial<StackCheckoutDirs> {
+	const resolved: Partial<Record<StackCheckoutKey, string>> = {};
+	const absent: Array<Extract<CheckoutLookup, { status: "absent" }>> = [];
+	const invalid: Array<Extract<CheckoutLookup, { status: "invalid" }>> = [];
+
+	for (const key of keys) {
+		const lookup = inspectCheckoutDir(repoRoot, key, overrides[key], env);
+		if (lookup.status === "found") {
+			resolved[key] = lookup.dir;
+		} else if (lookup.status === "absent") {
+			absent.push(lookup);
+		} else {
+			invalid.push(lookup);
+		}
+	}
+
+	if (absent.length === 0 && invalid.length === 0) {
+		return resolved;
+	}
+
+	const parts = invalid.map((item) => item.message);
+	if (absent.length === 1) {
+		const [item] = absent;
+		if (item) {
+			parts.push(item.message);
+		}
+	} else if (absent.length > 1) {
+		const missingList = absent
+			.map((item) => `${item.label} (${item.defaultPath})`)
+			.join(" and ");
+		const envList = absent.map((item) => item.envVar).join(" and ");
+		parts.push(
+			`Missing required checkouts: ${missingList}; set ${envList} to valid checkout directories`,
+		);
+	}
+	throw new Error(parts.join("; "));
+}
+
+export function checkoutTestOptions(
+	repoRoot: string,
+	keys: readonly StackCheckoutKey[],
+	env: Readonly<Record<string, string | undefined>> = process.env,
+): { readonly skip: false | string } {
+	const absent: Array<Extract<CheckoutLookup, { status: "absent" }>> = [];
+	for (const key of keys) {
+		const lookup = inspectCheckoutDir(repoRoot, key, undefined, env);
+		if (lookup.status === "invalid") {
+			return { skip: false };
+		}
+		if (lookup.status === "absent") {
+			absent.push(lookup);
+		}
+	}
+	if (absent.length === 0) {
+		return { skip: false };
+	}
+	const labels = absent.map((item) => item.label.toLowerCase()).join(" or ");
+	const envVars = absent.map((item) => item.envVar).join(" and ");
+	return {
+		skip: `no ${labels} checkout; set ${envVars} to run this test`,
+	};
 }

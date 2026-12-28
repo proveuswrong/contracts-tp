@@ -2,7 +2,9 @@ import path from "node:path";
 import type { DeploymentProfile } from "@truth-post/sdk";
 import { type SeedManifest, seedScenario } from "../seed/index.ts";
 import {
+	ALL_STACK_CHECKOUT_KEYS,
 	DEV_PATHS,
+	requireCheckoutDirs,
 	resolveStackPorts,
 	resolveStackUrls,
 	STACK_HOST,
@@ -22,7 +24,6 @@ import {
 import {
 	deployProtocol,
 	publishPolicyFixturesToGateways,
-	resolveExistingCheckoutDir,
 	resolveRepoRoot,
 	SERVICE_NAMES,
 	startAnvilChain,
@@ -103,18 +104,18 @@ export async function startLocalStack(
 	const shouldStartWeb =
 		options.startWeb ?? DEFAULT_LOCAL_STACK_OPTIONS.startWeb;
 
-	const contractsDir = await resolveExistingCheckoutDir(
-		repoRoot,
-		"contractsDir",
-		options.contractsDir,
-	);
-	const indexerDir = shouldStartIndexers
-		? await resolveExistingCheckoutDir(
-				repoRoot,
-				"indexerDir",
-				options.indexerDir,
-			)
-		: undefined;
+	const resolvedCheckouts = shouldStartIndexers
+		? requireCheckoutDirs(repoRoot, ALL_STACK_CHECKOUT_KEYS, {
+				contractsDir: options.contractsDir,
+				indexerDir: options.indexerDir,
+			})
+		: {
+				...requireCheckoutDirs(repoRoot, ["contractsDir"], {
+					contractsDir: options.contractsDir,
+				}),
+				indexerDir: undefined,
+			};
+	const { contractsDir, indexerDir } = resolvedCheckouts;
 
 	const requiredPorts: Array<{ readonly name: string; readonly port: number }> =
 		[

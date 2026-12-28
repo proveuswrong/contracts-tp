@@ -4,9 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
+	ALL_STACK_CHECKOUT_KEYS,
+	checkoutTestOptions,
 	DEV_PATHS,
 	DEV_RESET_TARGETS,
 	getSyntheticAccount,
+	requireCheckoutDirs,
 	resolveContractsFixtures,
 	resolveStackPorts,
 	resolveStackUrls,
@@ -132,6 +135,64 @@ describe("stack-config", () => {
 			assert.equal(
 				resolved.policyRefs,
 				path.join(realSplitRoot, "fixtures", "policy-refs.json"),
+			);
+
+			const emptyRepo = path.join(tmpDir, "webapp-only");
+			await fs.mkdir(emptyRepo, { recursive: true });
+			const skipOne = checkoutTestOptions(emptyRepo, ["contractsDir"], {});
+			assert.equal(typeof skipOne.skip, "string");
+			assert.match(String(skipOne.skip), /TRUTH_POST_CONTRACTS_DIR/);
+
+			const skipBoth = checkoutTestOptions(
+				emptyRepo,
+				ALL_STACK_CHECKOUT_KEYS,
+				{},
+			);
+			assert.match(String(skipBoth.skip), /TRUTH_POST_CONTRACTS_DIR/);
+			assert.match(String(skipBoth.skip), /TRUTH_POST_INDEXER_DIR/);
+
+			assert.throws(
+				() => requireCheckoutDirs(emptyRepo, ALL_STACK_CHECKOUT_KEYS, {}, {}),
+				(error: unknown) => {
+					const message = error instanceof Error ? error.message : "";
+					return (
+						message.includes("TRUTH_POST_CONTRACTS_DIR") &&
+						message.includes("TRUTH_POST_INDEXER_DIR")
+					);
+				},
+			);
+
+			const invalidEnv = {
+				TRUTH_POST_CONTRACTS_DIR: path.join(tmpDir, "no-such-contracts"),
+			};
+			assert.deepEqual(
+				checkoutTestOptions(emptyRepo, ["contractsDir"], invalidEnv),
+				{ skip: false },
+			);
+			assert.throws(
+				() => requireCheckoutDirs(emptyRepo, ["contractsDir"], {}, invalidEnv),
+				/Invalid TRUTH_POST_CONTRACTS_DIR/,
+			);
+			assert.throws(
+				() =>
+					requireCheckoutDirs(
+						emptyRepo,
+						["contractsDir"],
+						{},
+						{ TRUTH_POST_CONTRACTS_DIR: "   " },
+					),
+				/Invalid TRUTH_POST_CONTRACTS_DIR/,
+			);
+
+			const validEnv = { TRUTH_POST_CONTRACTS_DIR: linkContracts };
+			assert.deepEqual(
+				checkoutTestOptions(emptyRepo, ["contractsDir"], validEnv),
+				{ skip: false },
+			);
+			assert.equal(
+				requireCheckoutDirs(emptyRepo, ["contractsDir"], {}, validEnv)
+					.contractsDir,
+				path.join(realSplitRoot, "contracts"),
 			);
 		} finally {
 			await fs.rm(tmpDir, { recursive: true, force: true });

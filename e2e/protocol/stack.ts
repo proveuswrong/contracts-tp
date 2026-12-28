@@ -5,8 +5,10 @@ import type { TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import * as sdk from "@truth-post/sdk";
 import {
+	ALL_STACK_CHECKOUT_KEYS,
 	DEV_PATHS,
 	FIXTURE_PATHS,
+	requireCheckoutDirs,
 	resolveStackPorts,
 	resolveStackUrls,
 	SERVICE_IDS,
@@ -43,6 +45,10 @@ async function privatePorts() {
 
 export async function protocolStack(t: TestContext) {
 	const repoRoot = resolveRepoRoot();
+	const { contractsDir, indexerDir } = requireCheckoutDirs(
+		repoRoot,
+		ALL_STACK_CHECKOUT_KEYS,
+	);
 	const dev = path.join(repoRoot, DEV_PATHS.root);
 	await mkdir(dev, { recursive: true });
 	const scratch = await mkdtemp(path.join(dev, "protocol-"));
@@ -61,6 +67,7 @@ export async function protocolStack(t: TestContext) {
 	await startAnvilChain({ supervisor, port: ports.chain });
 	const { deployment, deploymentPath } = await deployProtocol({
 		repoRoot,
+		contractsDir,
 		rpcUrl: urls.rpc,
 		profile: "development",
 		deploymentPath: path.join(scratch, DEV_PATHS.deployment),
@@ -79,7 +86,12 @@ export async function protocolStack(t: TestContext) {
 		path.join(scratch, FIXTURE_PATHS.root),
 		"dir",
 	);
-	const seed = await seedScenario({ repoRoot: scratch, deployment, urls });
+	const seed = await seedScenario({
+		repoRoot: scratch,
+		contractsDir,
+		deployment,
+		urls,
+	});
 	const transport = http(urls.rpc);
 	const client = createPublicClient({
 		chain: foundry,
@@ -99,6 +111,7 @@ export async function protocolStack(t: TestContext) {
 		startIndexer({
 			supervisor,
 			repoRoot,
+			indexerDir,
 			name,
 			indexerId: SERVICE_IDS.indexerPrimary,
 			port,

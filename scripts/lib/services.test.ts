@@ -11,7 +11,10 @@ import {
 	PoolPackageSchema,
 } from "@truth-post/content";
 import {
+	ALL_STACK_CHECKOUT_KEYS,
+	checkoutTestOptions,
 	DEV_PATHS,
+	requireCheckoutDirs,
 	resolveStackUrls,
 	SERVICE_IDS,
 	STACK_CHAIN_ID,
@@ -98,212 +101,222 @@ describe("services", () => {
 		}
 	});
 
-	it("starts chain, deploys contracts, boots two gateways with policy fixtures, serves web runtime-config, and stops cleanly", async () => {
-		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tp-services-"));
-		const stateDir = path.join(tmpDir, "state");
-		const logsDir = path.join(tmpDir, "logs");
-		const gw1Store = path.join(tmpDir, "gw-1");
-		const gw2Store = path.join(tmpDir, "gw-2");
-		const runtimeConfigPath = path.join(tmpDir, "runtime-config.json");
-		const deploymentBasename = `services-test-${process.pid}-${Date.now()}.json`;
-		const deploymentFilePath = path.join(
-			REPO_ROOT,
-			DEV_PATHS.root,
-			deploymentBasename,
-		);
+	it(
+		"starts chain, deploys contracts, boots two gateways with policy fixtures, serves web runtime-config, and stops cleanly",
+		checkoutTestOptions(REPO_ROOT, ALL_STACK_CHECKOUT_KEYS),
+		async () => {
+			requireCheckoutDirs(REPO_ROOT, ALL_STACK_CHECKOUT_KEYS);
+			const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tp-services-"));
+			const stateDir = path.join(tmpDir, "state");
+			const logsDir = path.join(tmpDir, "logs");
+			const gw1Store = path.join(tmpDir, "gw-1");
+			const gw2Store = path.join(tmpDir, "gw-2");
+			const runtimeConfigPath = path.join(tmpDir, "runtime-config.json");
+			const deploymentBasename = `services-test-${process.pid}-${Date.now()}.json`;
+			const deploymentFilePath = path.join(
+				REPO_ROOT,
+				DEV_PATHS.root,
+				deploymentBasename,
+			);
 
-		const [chainPort, gw1Port, gw2Port, idx1Port, idx2Port, webPort] =
-			await Promise.all([
-				findFreePort(),
-				findFreePort(),
-				findFreePort(),
-				findFreePort(),
-				findFreePort(),
-				findFreePort(),
-			]);
+			const [chainPort, gw1Port, gw2Port, idx1Port, idx2Port, webPort] =
+				await Promise.all([
+					findFreePort(),
+					findFreePort(),
+					findFreePort(),
+					findFreePort(),
+					findFreePort(),
+					findFreePort(),
+				]);
 
-		const urls = resolveStackUrls({
-			chain: chainPort,
-			gatewayPrimary: gw1Port,
-			gatewaySecondary: gw2Port,
-			indexerPrimary: idx1Port,
-			indexerSecondary: idx2Port,
-			web: webPort,
-		});
+			const urls = resolveStackUrls({
+				chain: chainPort,
+				gatewayPrimary: gw1Port,
+				gatewaySecondary: gw2Port,
+				indexerPrimary: idx1Port,
+				indexerSecondary: idx2Port,
+				web: webPort,
+			});
 
-		const supervisor = createProcessSupervisor({ stateDir, logsDir });
+			const supervisor = createProcessSupervisor({ stateDir, logsDir });
 
-		let remaining: Awaited<ReturnType<typeof listRecordedProcesses>> = [];
-		try {
+			let remaining: Awaited<ReturnType<typeof listRecordedProcesses>> = [];
 			try {
-				await assert.rejects(
-					() =>
-						deployProtocol({
-							repoRoot: REPO_ROOT,
-							rpcUrl: urls.rpc,
-							deploymentFile: "../escape.json",
-						}),
-					/basename/i,
-				);
-
-				const chainChild = await startAnvilChain({
-					supervisor,
-					port: chainPort,
-					readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
-				});
-
-				const unlocked = await rpcCall<readonly string[]>(
-					urls.rpc,
-					"eth_accounts",
-				);
-				assert.deepEqual(
-					unlocked.map((account) => account.toLowerCase()),
-					SYNTHETIC_ACCOUNTS.map((account) => account.address.toLowerCase()),
-				);
-				const chainLog = await fs.readFile(chainChild.logFile, "utf8");
-				assert.equal(chainLog.includes("Private Keys"), false);
-
-				const deployed = await deployProtocol({
-					repoRoot: REPO_ROOT,
-					rpcUrl: urls.rpc,
-					profile: "development",
-					deploymentFile: deploymentBasename,
-				});
-				assert.equal(deployed.deployment.chainId, STACK_CHAIN_ID);
-				assert.equal(deployed.deployment.profile, "development");
-				assert.equal(deployed.deploymentPath, deploymentFilePath);
-
-				const occupied = net.createServer();
-				await new Promise<void>((resolve, reject) => {
-					occupied.once("error", reject);
-					occupied.listen(gw2Port, STACK_HOST, () => resolve());
-				});
 				try {
 					await assert.rejects(
 						() =>
-							startGateways({
-								supervisor,
+							deployProtocol({
 								repoRoot: REPO_ROOT,
-								ports: {
-									gatewayPrimary: gw1Port,
-									gatewaySecondary: gw2Port,
-								},
-								stores: [gw1Store, gw2Store],
-								enableFaultSwitches: true,
-								readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
+								rpcUrl: urls.rpc,
+								deploymentFile: "../escape.json",
 							}),
-						/already in use/i,
+						/basename/i,
 					);
-					assert.equal((await listRecordedProcesses(stateDir)).length, 1);
+
+					const chainChild = await startAnvilChain({
+						supervisor,
+						port: chainPort,
+						readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
+					});
+
+					const unlocked = await rpcCall<readonly string[]>(
+						urls.rpc,
+						"eth_accounts",
+					);
+					assert.deepEqual(
+						unlocked.map((account) => account.toLowerCase()),
+						SYNTHETIC_ACCOUNTS.map((account) => account.address.toLowerCase()),
+					);
+					const chainLog = await fs.readFile(chainChild.logFile, "utf8");
+					assert.equal(chainLog.includes("Private Keys"), false);
+
+					const deployed = await deployProtocol({
+						repoRoot: REPO_ROOT,
+						rpcUrl: urls.rpc,
+						profile: "development",
+						deploymentFile: deploymentBasename,
+					});
+					assert.equal(deployed.deployment.chainId, STACK_CHAIN_ID);
+					assert.equal(deployed.deployment.profile, "development");
+					assert.equal(deployed.deploymentPath, deploymentFilePath);
+
+					const occupied = net.createServer();
+					await new Promise<void>((resolve, reject) => {
+						occupied.once("error", reject);
+						occupied.listen(gw2Port, STACK_HOST, () => resolve());
+					});
+					try {
+						await assert.rejects(
+							() =>
+								startGateways({
+									supervisor,
+									repoRoot: REPO_ROOT,
+									ports: {
+										gatewayPrimary: gw1Port,
+										gatewaySecondary: gw2Port,
+									},
+									stores: [gw1Store, gw2Store],
+									enableFaultSwitches: true,
+									readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
+								}),
+							/already in use/i,
+						);
+						assert.equal((await listRecordedProcesses(stateDir)).length, 1);
+
+						await assert.rejects(
+							() =>
+								startIndexer({
+									supervisor,
+									repoRoot: REPO_ROOT,
+									name: "indexer-occupied",
+									indexerId: SERVICE_IDS.indexerPrimary,
+									port: gw2Port,
+									rpcUrl: urls.rpc,
+									deploymentPath: deployed.deploymentPath,
+									gatewayUrls: urls.gateways,
+									dataDir: path.join(tmpDir, "idx-occupied"),
+								}),
+							/already in use/i,
+						);
+					} finally {
+						await new Promise<void>((resolve) =>
+							occupied.close(() => resolve()),
+						);
+					}
+
+					await startGateways({
+						supervisor,
+						repoRoot: REPO_ROOT,
+						ports: {
+							gatewayPrimary: gw1Port,
+							gatewaySecondary: gw2Port,
+						},
+						stores: [gw1Store, gw2Store],
+						enableFaultSwitches: true,
+						readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
+					});
+
+					const bundles = await publishPolicyFixturesToGateways(
+						REPO_ROOT,
+						urls,
+					);
+					assert.equal(bundles.length, POOL_SLUGS.length);
+
+					const contentClient = createContentClient({
+						gateways: [
+							{ id: SERVICE_IDS.gatewayPrimary, baseUrl: urls.gateways[0] },
+							{ id: SERVICE_IDS.gatewaySecondary, baseUrl: urls.gateways[1] },
+						],
+					});
+					const healthReports = await contentClient.checkHealth();
+					assert.equal(healthReports.length, urls.gateways.length);
+					assert.ok(healthReports.every((report) => report.healthy));
+
+					const newsBundle = bundles.find(
+						(bundle) => bundle.slug === DEFAULT_NEWS_POOL_SLUG,
+					);
+					assert.ok(newsBundle !== undefined);
+					const fetched = await contentClient.fetchJson(
+						newsBundle.packageCid,
+						PoolPackageSchema,
+					);
+					assert.equal(fetched.value.slug, DEFAULT_NEWS_POOL_SLUG);
 
 					await assert.rejects(
 						() =>
-							startIndexer({
+							startWebApp({
 								supervisor,
 								repoRoot: REPO_ROOT,
-								name: "indexer-occupied",
-								indexerId: SERVICE_IDS.indexerPrimary,
-								port: gw2Port,
-								rpcUrl: urls.rpc,
-								deploymentPath: deployed.deploymentPath,
-								gatewayUrls: urls.gateways,
-								dataDir: path.join(tmpDir, "idx-occupied"),
+								port: webPort,
+								runtimeConfigPath,
+								readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
 							}),
-						/already in use/i,
+						/ENOENT/,
 					);
+
+					await writeRuntimeConfigFromDeployment({
+						deploymentPath: deployed.deploymentPath,
+						outputPath: runtimeConfigPath,
+						urls,
+					});
+
+					await startWebApp({
+						supervisor,
+						repoRoot: REPO_ROOT,
+						port: webPort,
+						runtimeConfigPath,
+						readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
+					});
+
+					const rcResponse = await fetch(`${urls.web}${RUNTIME_CONFIG_ROUTE}`);
+					assert.equal(rcResponse.status, HTTP_OK);
+					const servedConfig = (await rcResponse.json()) as {
+						deploymentId: string;
+						rpcUrl: string;
+						gatewayUrls: string[];
+					};
+					assert.equal(
+						servedConfig.deploymentId,
+						deployed.deployment.deploymentId,
+					);
+					assert.equal(servedConfig.rpcUrl, urls.rpc);
+					assert.deepEqual(servedConfig.gatewayUrls, [...urls.gateways]);
+
+					const faultHealth = await fetch(
+						`http://${STACK_HOST}:${gw1Port}${GATEWAY_ROUTES.healthPath}`,
+					);
+					assert.equal(faultHealth.status, HTTP_OK);
 				} finally {
-					await new Promise<void>((resolve) => occupied.close(() => resolve()));
+					await supervisor.stopAll();
+					remaining = await listRecordedProcesses(stateDir);
 				}
-
-				await startGateways({
-					supervisor,
-					repoRoot: REPO_ROOT,
-					ports: {
-						gatewayPrimary: gw1Port,
-						gatewaySecondary: gw2Port,
-					},
-					stores: [gw1Store, gw2Store],
-					enableFaultSwitches: true,
-					readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
-				});
-
-				const bundles = await publishPolicyFixturesToGateways(REPO_ROOT, urls);
-				assert.equal(bundles.length, POOL_SLUGS.length);
-
-				const contentClient = createContentClient({
-					gateways: [
-						{ id: SERVICE_IDS.gatewayPrimary, baseUrl: urls.gateways[0] },
-						{ id: SERVICE_IDS.gatewaySecondary, baseUrl: urls.gateways[1] },
-					],
-				});
-				const healthReports = await contentClient.checkHealth();
-				assert.equal(healthReports.length, urls.gateways.length);
-				assert.ok(healthReports.every((report) => report.healthy));
-
-				const newsBundle = bundles.find(
-					(bundle) => bundle.slug === DEFAULT_NEWS_POOL_SLUG,
-				);
-				assert.ok(newsBundle !== undefined);
-				const fetched = await contentClient.fetchJson(
-					newsBundle.packageCid,
-					PoolPackageSchema,
-				);
-				assert.equal(fetched.value.slug, DEFAULT_NEWS_POOL_SLUG);
-
-				await assert.rejects(
-					() =>
-						startWebApp({
-							supervisor,
-							repoRoot: REPO_ROOT,
-							port: webPort,
-							runtimeConfigPath,
-							readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
-						}),
-					/ENOENT/,
-				);
-
-				await writeRuntimeConfigFromDeployment({
-					deploymentPath: deployed.deploymentPath,
-					outputPath: runtimeConfigPath,
-					urls,
-				});
-
-				await startWebApp({
-					supervisor,
-					repoRoot: REPO_ROOT,
-					port: webPort,
-					runtimeConfigPath,
-					readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
-				});
-
-				const rcResponse = await fetch(`${urls.web}${RUNTIME_CONFIG_ROUTE}`);
-				assert.equal(rcResponse.status, HTTP_OK);
-				const servedConfig = (await rcResponse.json()) as {
-					deploymentId: string;
-					rpcUrl: string;
-					gatewayUrls: string[];
-				};
-				assert.equal(
-					servedConfig.deploymentId,
-					deployed.deployment.deploymentId,
-				);
-				assert.equal(servedConfig.rpcUrl, urls.rpc);
-				assert.deepEqual(servedConfig.gatewayUrls, [...urls.gateways]);
-
-				const faultHealth = await fetch(
-					`http://${STACK_HOST}:${gw1Port}${GATEWAY_ROUTES.healthPath}`,
-				);
-				assert.equal(faultHealth.status, HTTP_OK);
 			} finally {
-				await supervisor.stopAll();
-				remaining = await listRecordedProcesses(stateDir);
+				await fs.rm(deploymentFilePath, { force: true });
+				await fs.rm(tmpDir, { recursive: true, force: true });
 			}
-		} finally {
-			await fs.rm(deploymentFilePath, { force: true });
-			await fs.rm(tmpDir, { recursive: true, force: true });
-		}
-		assert.equal(remaining.length, 0);
-	});
+			assert.equal(remaining.length, 0);
+		},
+	);
 
 	it("rejects stale deploy locks, times out on held locks, and releases the lock on failed deploy", async () => {
 		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tp-deploy-lock-"));
