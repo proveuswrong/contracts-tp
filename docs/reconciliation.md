@@ -75,6 +75,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Gap | Class | Basis and applicability |
 |---|---|---|
 | Leak-proof construction and the mempool front-running hazard | OPEN (O-5) | FP L333-341, L513; BP L1395. Lead ruling: implement FP literally and leave the deadline change to the author. #209 makes the leak proof reveal-independent, and BP sets the news leak multiplier |
+| Leak penalty enforcement moment | OPEN (O-16) | FP L341 acknowledges the withdrawal window before enforcement without fixing when enforcement happens |
 | Stake finalization (`Pending -> Active`) | OPEN (O-6) | BP L805, L952 |
 | Auto-exit after missed rounds | OPEN (O-7) | BP L1004 is a SHOULD. Lead ruling: not implemented; non-participation events are emitted |
 | Legacy reward fields | RB | BP L238, L601; the round reward floor is derived (`decisions.md`, D-006) |
