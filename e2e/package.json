@@ -4,7 +4,8 @@
 	"type": "module",
 	"scripts": {
 		"typecheck": "tsc --noEmit",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"test:protocol": "node --test 'protocol/**/*.test.ts'"
 	},
 	"dependencies": {
 		"@truth-post/content": "workspace:*",
