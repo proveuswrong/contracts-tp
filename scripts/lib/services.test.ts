@@ -29,6 +29,7 @@ import { writeRuntimeConfigFromDeployment } from "./runtime-config.ts";
 import {
 	deployProtocol,
 	publishPolicyFixturesToGateways,
+	RUNTIME_CONFIG_ROUTE,
 	resetDevState,
 	resolveRepoRoot,
 	startAnvilChain,
@@ -275,7 +276,7 @@ describe("services", () => {
 					readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
 				});
 
-				const rcResponse = await fetch(`${urls.web}/runtime-config.json`);
+				const rcResponse = await fetch(`${urls.web}${RUNTIME_CONFIG_ROUTE}`);
 				assert.equal(rcResponse.status, HTTP_OK);
 				const servedConfig = (await rcResponse.json()) as {
 					deploymentId: string;
@@ -359,6 +360,61 @@ describe("services", () => {
 			);
 			await assert.rejects(() => fs.stat(lockPath), { code: "ENOENT" });
 		} finally {
+			await fs.rm(tmpDir, { recursive: true, force: true });
+		}
+	});
+
+	it("starts two concurrent web servers against the same web root with distinct runtime configs", async () => {
+		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tp-web-dual-"));
+		const stateDir = path.join(tmpDir, "state");
+		const logsDir = path.join(tmpDir, "logs");
+		const configAPath = path.join(tmpDir, "runtime-a.json");
+		const configBPath = path.join(tmpDir, "runtime-b.json");
+		const portA = await findFreePort();
+		let portB = await findFreePort();
+		while (portB === portA) {
+			portB = await findFreePort();
+		}
+		const supervisor = createProcessSupervisor({ stateDir, logsDir });
+
+		const configA = { deploymentId: "31337:0xaaaa" };
+		const configB = { deploymentId: "31337:0xbbbb" };
+
+		try {
+			await fs.writeFile(configAPath, JSON.stringify(configA), "utf8");
+			await fs.writeFile(configBPath, JSON.stringify(configB), "utf8");
+
+			await startWebApp({
+				supervisor,
+				repoRoot: REPO_ROOT,
+				port: portA,
+				runtimeConfigPath: configAPath,
+				name: "web-a",
+				readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
+			});
+			await startWebApp({
+				supervisor,
+				repoRoot: REPO_ROOT,
+				port: portB,
+				runtimeConfigPath: configBPath,
+				name: "web-b",
+				readyTimeoutMs: PORT_WAIT_TIMEOUT_MS,
+			});
+
+			const [resA, resB, htmlA, htmlB] = await Promise.all([
+				fetch(`http://${STACK_HOST}:${portA}${RUNTIME_CONFIG_ROUTE}`),
+				fetch(`http://${STACK_HOST}:${portB}${RUNTIME_CONFIG_ROUTE}`),
+				fetch(`http://${STACK_HOST}:${portA}/`),
+				fetch(`http://${STACK_HOST}:${portB}/`),
+			]);
+			assert.equal(resA.status, HTTP_OK);
+			assert.equal(resB.status, HTTP_OK);
+			assert.equal(htmlA.status, HTTP_OK);
+			assert.equal(htmlB.status, HTTP_OK);
+			assert.deepEqual(await resA.json(), configA);
+			assert.deepEqual(await resB.json(), configB);
+		} finally {
+			await supervisor.stopAll();
 			await fs.rm(tmpDir, { recursive: true, force: true });
 		}
 	});

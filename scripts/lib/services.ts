@@ -49,7 +49,7 @@ const DECIMAL_RADIX = 10;
 const ERROR_OUTPUT_TAIL_CHARS = 1_500;
 const SAFE_BASENAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
 const RUNTIME_CONFIG_ENV_VAR = "TRUTH_POST_RUNTIME_CONFIG" as const;
-const RUNTIME_CONFIG_ROUTE = "/runtime-config.json" as const;
+export const RUNTIME_CONFIG_ROUTE = "/runtime-config.json" as const;
 const GATEWAY_CLI_RELATIVE_PATH = "packages/content/src/gateway.ts" as const;
 const INDEXER_CLI_SUBPATH = "src/cli.ts" as const;
 const SDK_DIR_RELATIVE = "packages/sdk" as const;
@@ -775,6 +775,7 @@ export async function startWebApp(options: {
 				"--port",
 				String(options.port),
 				"--strictPort",
+				"--bypass-lock",
 			],
 			cwd: webDir,
 			env: {
