@@ -1,0 +1,109 @@
+{
+	"illustrativeOnly": true,
+	"developmentSource": "Local simulation only; overrides shorten the cited reference durations.",
+	"parameters": {
+		"withdrawalCooldownSeconds": {
+			"reference": "604800",
+			"source": "BP:84",
+			"development": "86400"
+		},
+		"protocolGracePeriodSeconds": {
+			"reference": "604800",
+			"source": "BP:108",
+			"development": "86400"
+		},
+		"minChallengeStakeWei": {
+			"reference": "12500000000000000",
+			"source": "BP:86"
+		},
+		"challengeTaxBps": {
+			"reference": "50",
+			"source": "BP:87"
+		},
+		"counterStakeAuthorSplitBps": {
+			"reference": "8000",
+			"source": "BP:97"
+		},
+		"ddrTimeoutSeconds": {
+			"reference": "31536000",
+			"source": "BP:1346",
+			"development": "604800"
+		},
+		"seatSize": {
+			"reference": "1000000000000000000",
+			"source": "BP:92 (configurable; local choice of one whole test utility token in smallest units)"
+		},
+		"roundTargetSize": {
+			"reference": "15",
+			"source": "BP:88"
+		},
+		"cadenceSeconds": {
+			"reference": "604800",
+			"source": "BP:90",
+			"development": "86400"
+		},
+		"commitWindowSeconds": {
+			"policy": true,
+			"source": "fixtures/pools/truth-post-news/relevance-policy.json:42"
+		},
+		"revealWindowSeconds": {
+			"policy": true,
+			"source": "fixtures/pools/truth-post-news/relevance-policy.json:43"
+		},
+		"proofWindowSeconds": {
+			"reference": "172800",
+			"source": "FP:335",
+			"development": "3600"
+		},
+		"randomnessDeadlineSeconds": {
+			"reference": "3600",
+			"source": "BP:985 (configurable; local choice of one hour)"
+		},
+		"coherenceKWad": {
+			"reference": "1250000000000000000",
+			"source": "BP:91"
+		},
+		"epsilonSigmaWad": {
+			"reference": "20000000000000000",
+			"source": "BP:93"
+		},
+		"leakSlashMultiplier": {
+			"reference": "3",
+			"source": "BP:94"
+		},
+		"ethFeePerSeatWei": {
+			"reference": "5000000000000000",
+			"source": "FP:289"
+		},
+		"appealAdmissionSeconds": {
+			"reference": "259200",
+			"source": "FP:370",
+			"development": "3600"
+		},
+		"appealFundingSeconds": {
+			"reference": "259200",
+			"source": "FP:370",
+			"development": "3600"
+		},
+		"appealContributionMultiplierWad": {
+			"reference": "2000000000000000000",
+			"source": "FP:385"
+		},
+		"authorReputationDecayBpsPerEpoch": {
+			"reference": "100",
+			"source": "BP:98"
+		},
+		"authorReputationDecayEpochSeconds": {
+			"reference": "2592000",
+			"source": "BP:98"
+		},
+		"authorBustSlashBps": {
+			"reference": "5000",
+			"source": "BP:99"
+		},
+		"authorChallengeFailedRepRewardUnits": {
+			"reference": "1",
+			"source": "BP:100 (raw reputation units before ledger scaling)"
+		}
+	}
+}

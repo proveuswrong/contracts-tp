@@ -14,11 +14,28 @@ enum Profile {
 }
 
 string constant RELEVANCE_POLICY = ".relevancePolicy";
-uint256 constant LOCAL_SEAT_UNITS = 1e18;
+
+struct NewsSettings {
+    string profiles;
+    string refs;
+    Profile profile;
+}
+
+using {parameter} for NewsSettings;
+
+function parameter(NewsSettings memory settings, string memory name) view returns (bytes memory) {
+    string memory key = string.concat(".parameters.", name);
+    if (settings.profiles.readBoolOr(string.concat(key, ".policy"), false)) {
+        return settings.refs.parseRaw(string.concat(RELEVANCE_POLICY, ".", name));
+    }
+    string memory overrideKey = string.concat(key, ".development");
+    bool useOverride = settings.profile == Profile.Development && settings.profiles.keyExists(overrideKey);
+    return abi.encode(settings.profiles.readUint(useOverride ? overrideKey : string.concat(key, ".reference")));
+}
 
 function newsPool(Profile profile, address mockArbitrator) view returns (PoolConfig memory config) {
     string memory refs = StdConstants.VM.readFile("../fixtures/policy-refs.json");
-    bool development = profile == Profile.Development;
+    NewsSettings memory values = NewsSettings(StdConstants.VM.readFile("../fixtures/news-profiles.json"), refs, profile);
     config.slug = refs.readString(".slug");
     config.name = refs.readString(".name");
     config.topicDescription = refs.readString(".topicDescription");
@@ -26,42 +43,38 @@ function newsPool(Profile profile, address mockArbitrator) view returns (PoolCon
     config.claimTemplate = policyRef(refs, ".claimTemplate");
     config.evidencePolicy = policyRef(refs, ".evidencePolicy");
     config.relevancePolicy = policyRef(refs, RELEVANCE_POLICY);
-    config.withdrawalCooldownSeconds = development ? 1 days : 7 days;
-    config.protocolGracePeriodSeconds = development ? 1 days : 7 days;
+    config.withdrawalCooldownSeconds = abi.decode(values.parameter("withdrawalCooldownSeconds"), (uint64));
+    config.protocolGracePeriodSeconds = abi.decode(values.parameter("protocolGracePeriodSeconds"), (uint64));
     config.challenge = ChallengeParams({
-        minChallengeStakeWei: 0.0125 ether,
-        challengeTaxBps: 50,
-        counterStakeAuthorSplitBps: 8000,
-        ddrTimeoutSeconds: development ? 7 days : 365 days,
+        minChallengeStakeWei: abi.decode(values.parameter("minChallengeStakeWei"), (uint256)),
+        challengeTaxBps: abi.decode(values.parameter("challengeTaxBps"), (uint16)),
+        counterStakeAuthorSplitBps: abi.decode(values.parameter("counterStakeAuthorSplitBps"), (uint16)),
+        ddrTimeoutSeconds: abi.decode(values.parameter("ddrTimeoutSeconds"), (uint64)),
         arbitrator: mockArbitrator,
         arbitratorExtraData: "",
         ddrProviderId: keccak256("MockArbitrator")
     });
     config.relevance = RelevanceParams({
-        seatSize: LOCAL_SEAT_UNITS,
-        roundTargetSize: 15,
-        cadenceSeconds: development ? 1 days : 1 weeks,
-        commitWindowSeconds: abi.decode(
-            refs.parseRaw(string.concat(RELEVANCE_POLICY, ".commitWindowSeconds")), (uint64)
-        ),
-        revealWindowSeconds: abi.decode(
-            refs.parseRaw(string.concat(RELEVANCE_POLICY, ".revealWindowSeconds")), (uint64)
-        ),
-        proofWindowSeconds: development ? 1 hours : 48 hours,
-        randomnessDeadlineSeconds: 1 hours,
-        coherenceKWad: 1.25e18,
-        epsilonSigmaWad: 0.02e18,
-        leakSlashMultiplier: 3,
-        ethFeePerSeatWei: 0.005 ether,
-        appealAdmissionSeconds: development ? 1 hours : 72 hours,
-        appealFundingSeconds: development ? 1 hours : 72 hours,
-        appealContributionMultiplierWad: 2e18
+        seatSize: abi.decode(values.parameter("seatSize"), (uint256)),
+        roundTargetSize: abi.decode(values.parameter("roundTargetSize"), (uint32)),
+        cadenceSeconds: abi.decode(values.parameter("cadenceSeconds"), (uint64)),
+        commitWindowSeconds: abi.decode(values.parameter("commitWindowSeconds"), (uint64)),
+        revealWindowSeconds: abi.decode(values.parameter("revealWindowSeconds"), (uint64)),
+        proofWindowSeconds: abi.decode(values.parameter("proofWindowSeconds"), (uint64)),
+        randomnessDeadlineSeconds: abi.decode(values.parameter("randomnessDeadlineSeconds"), (uint64)),
+        coherenceKWad: abi.decode(values.parameter("coherenceKWad"), (uint128)),
+        epsilonSigmaWad: abi.decode(values.parameter("epsilonSigmaWad"), (uint128)),
+        leakSlashMultiplier: abi.decode(values.parameter("leakSlashMultiplier"), (uint16)),
+        ethFeePerSeatWei: abi.decode(values.parameter("ethFeePerSeatWei"), (uint256)),
+        appealAdmissionSeconds: abi.decode(values.parameter("appealAdmissionSeconds"), (uint64)),
+        appealFundingSeconds: abi.decode(values.parameter("appealFundingSeconds"), (uint64)),
+        appealContributionMultiplierWad: abi.decode(values.parameter("appealContributionMultiplierWad"), (uint128))
     });
     config.reputation = ReputationParams({
-        authorReputationDecayBpsPerEpoch: 100,
-        authorReputationDecayEpochSeconds: 30 days,
-        authorBustSlashBps: 5000,
-        authorChallengeFailedRepReward: 1
+        authorReputationDecayBpsPerEpoch: abi.decode(values.parameter("authorReputationDecayBpsPerEpoch"), (uint16)),
+        authorReputationDecayEpochSeconds: abi.decode(values.parameter("authorReputationDecayEpochSeconds"), (uint64)),
+        authorBustSlashBps: abi.decode(values.parameter("authorBustSlashBps"), (uint16)),
+        authorChallengeFailedRepReward: abi.decode(values.parameter("authorChallengeFailedRepRewardUnits"), (uint128))
     });
 }
 
