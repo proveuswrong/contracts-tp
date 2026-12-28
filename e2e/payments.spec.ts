@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { expect, test } from "@playwright/test";
 import {
 	type PreparedCall,
-	parseDeploymentConfig,
 	prepareCollectFees,
 	prepareSetFeeReceivingAddress,
 	readCollectionReceipt,
@@ -10,12 +8,10 @@ import {
 	submitPreparedCall,
 } from "@truth-post/sdk";
 import {
-	getSyntheticAccount,
 	STACK_CHAIN_ID,
 	STACK_HOST,
 	SYNTHETIC_ACCOUNTS,
 } from "@truth-post/stack/config";
-import { revertChain, snapshotChain } from "@truth-post/stack/rpc";
 import {
 	type Address,
 	createPublicClient,
@@ -24,25 +20,26 @@ import {
 	isHash,
 } from "viem";
 import { foundry } from "viem/chains";
+import { expect, test } from "./fixtures.ts";
 
 const localReceiptPollMs = 100;
 
 test("a bystander finds a rejected batch member without a wallet and retries only its unpaid fee", async ({
 	page,
-	request,
+	deployment,
+	chain,
+	wallet,
+	stack,
 }) => {
-	const deployment = parseDeploymentConfig(
-		await (await request.get("/runtime-config.json")).json(),
-	);
 	assert.equal(deployment.profile, "development");
 	assert.equal(deployment.chainId, STACK_CHAIN_ID);
 	assert(
 		deployment.rpcUrl && new URL(deployment.rpcUrl).hostname === STACK_HOST,
 	);
-	const chain = foundry;
+	assert.equal(deployment.rpcUrl, stack.urls.rpc);
 	const transport = http(deployment.rpcUrl);
 	const publicClient = createPublicClient({
-		chain,
+		chain: foundry,
 		transport,
 		pollingInterval: localReceiptPollMs,
 	});
@@ -52,7 +49,7 @@ test("a bystander finds a rejected batch member without a wallet and retries onl
 	async function send(account: Address, call: PreparedCall) {
 		const tx = await submitPreparedCall({
 			publicClient,
-			walletClient: createWalletClient({ account, chain, transport }),
+			walletClient: createWalletClient({ account, chain: foundry, transport }),
 			call,
 		});
 		const receipt = await tx.waitForReceipt();
@@ -67,13 +64,13 @@ test("a bystander finds a rejected batch member without a wallet and retries onl
 	);
 	const [blocked, payable] = balances.filter(({ amount }) => amount > 0n);
 	assert(blocked && payable, "Seed at least two service fee entitlements");
-	const payer = getSyntheticAccount("deployer").address;
+	const payer = wallet.getAccount("deployer").address;
 	const redirect = (receiver: Address) =>
 		send(
 			blocked.address,
 			prepareSetFeeReceivingAddress({ deployment, receiver }),
 		);
-	const snapshot = await snapshotChain(deployment.rpcUrl);
+	const snapshot = await chain.snapshot();
 	try {
 		const nonCollection = await redirect(deployment.addresses.utilityToken);
 		const hash = await send(
@@ -120,10 +117,8 @@ test("a bystander finds a rejected batch member without a wallet and retries onl
 		});
 		await expect(members.nth(1)).toContainText("Paid");
 		await expect(members.nth(2)).toContainText("No payment");
-		await button("Connect wallet").click();
-		await page
-			.getByLabel("Synthetic account", { exact: true })
-			.selectOption(payer);
+		await expect(button("Connect wallet")).toBeVisible();
+		await wallet.connectSynthetic(payer);
 		await button("Retry payment").click();
 		await button("Confirm transaction").click();
 		await expect(
@@ -156,6 +151,6 @@ test("a bystander finds a rejected batch member without a wallet and retries onl
 		await field.fill(nonCollection);
 		await expect(members).toHaveCount(0);
 	} finally {
-		expect(await revertChain(deployment.rpcUrl, snapshot)).toBe(true);
+		expect(await chain.revert(snapshot)).toBe(true);
 	}
 });

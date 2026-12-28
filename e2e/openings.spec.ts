@@ -1,18 +1,15 @@
-import { expect, test } from "@playwright/test";
-import { computeLeakSealHash, parseDeploymentConfig } from "@truth-post/sdk";
+import { computeLeakSealHash } from "@truth-post/sdk";
 import { relevanceEngineAbi } from "@truth-post/sdk/abis";
 import { decodeFunctionData, keccak256, stringToHex } from "viem";
+import { expect, test } from "./fixtures.ts";
 
 type Vault = typeof import("../apps/web/src/actions/openings.ts");
 const modulePath = "/src/actions/openings.ts";
 
 test("a seal is ready for signing only with its reporter nonce readable and recoverable", async ({
 	page,
-	request,
+	deployment,
 }) => {
-	const deployment = parseDeploymentConfig(
-		await (await request.get("/runtime-config.json")).json(),
-	);
 	const report = {
 		roundId: 1n,
 		accused: deployment.addresses.poolRegistry,
