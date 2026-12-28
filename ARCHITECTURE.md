@@ -131,25 +131,23 @@ generates, so one build reads any deployment and the app never imports the stack
 and is the only code that touches `window.history`. `apps/web/src/shell/theme.ts` owns the
 reader's light, dark or system theme choice: it alone reads and writes it in local storage and sets
 the document root's theme.
-`apps/web/src/shell/ShellContext.tsx` loads that record once and is the web app's only read path:
+`apps/web/src/shell/ShellContext.tsx` loads the deployment once for indexed and document reads:
 `useRead` goes through `readWithFailover` over the configured indexers, and `useContent` through
 the content client over the configured gateways, and each result names the source that answered.
 
-Everything that needs a wallet lives in `apps/web/src/actions` and reaches the reading surfaces
-only through the `ActionExtension` that `apps/web/src/actions/index.ts` exports, typed in
-`apps/web/src/shell/extension.ts`: extra routes, a provider, and panels for named slots that
-receive the read model of the page around them. A slot with no panel renders nothing, so every
-reading page works with no wallet.
+`apps/web/src/actions/index.ts` connects the wallet and transaction provider through the
+`ActionExtension` in `apps/web/src/shell/extension.ts`. It supports extra routes and panels receiving the surrounding page's
+read model. Reading never requires a wallet. A shared review dialog shows the signer, network,
+costs and consequences before publishing documents or asking the wallet to sign. It tracks
+submission and receipts independently of page navigation.
 Reading pages and actions both build on `apps/web/src/ui`, the shared accessible primitives; its
 `ToastProvider` owns the transient notifications and their expiry.
 Article bodies fetched from gateways are untrusted: `apps/web/src/format/markdown.ts` parses a
 small Markdown subset into a tree that React renders as elements, never as HTML, and keeps only
 http, https and mailto links.
 
-`packages/sdk/scripts/generate-abis.ts` builds the browser-safe `@truth-post/sdk/abis`
-module from Foundry contract artifacts and the Solidity enumerations in their source files.
-It checks source hashes against build metadata before emitting the application binary
-interfaces and enum ordinals, so readers and writers share the same encoding.
+`packages/sdk/scripts/generate-abis.ts` checks source hashes against Foundry build metadata,
+then emits shared application binary interfaces and enum ordinals in `@truth-post/sdk/abis`.
 
 The browser-safe `@truth-post/sdk` entry point exposes `packages/sdk/src/write` for live
 contract quotes, typed call preparation and receipt decoding. Decoders accept events only from
@@ -157,11 +155,10 @@ the configured emitter: a mined transaction can still report a rejected payment.
 calls and test-token minting require a development profile, the local chain identifier and
 the corresponding adapter. Ordinary token approval does not require a faucet.
 
-The ballot form verifies new and recovered openings against the chosen
-network, engine and curator locally. Commitment and leak hashes use the encoding generated
-from `contracts/src/core/relevance/RelevanceHashes.sol` by `generateHashes.ts`. The library separates preparing a
-call from submitting it so the exact destination, value and data reviewed by the signer are the
-ones checked against the configured network and simulated before submission.
+The ballot form verifies new and recovered openings against the network, engine and
+curator locally. Commitment and leak hashes use
+encoding generated from `contracts/src/core/relevance/RelevanceHashes.sol`. The library
+simulates the reviewed destination, value and data on the configured network before submission.
 
 `apps/web/src/wallet` checks the signing account and network independently of reading. It uses
 injected wallets or, only on a verified loopback development chain, the node's unlocked synthetic

@@ -1,5 +1,7 @@
 import { type Schema, validate } from "@truth-post/content";
-import { getAddress, isAddress, zeroAddress } from "viem";
+import { getAddress, isAddress, size, zeroAddress, zeroHash } from "viem";
+
+export const hashBytes = size(zeroHash);
 
 export function checked<T>(schema: Schema<T>, value: unknown): T {
 	const result = validate(schema, value);
@@ -10,6 +12,12 @@ export function checked<T>(schema: Schema<T>, value: unknown): T {
 				.join(" · "),
 		);
 	return result.value;
+}
+
+export function fieldNames<Key extends string>(...names: Key[]) {
+	return Object.fromEntries(names.map((name) => [name, name])) as {
+		[K in Key]: K;
+	};
 }
 
 export function value(data: FormData, key: string) {

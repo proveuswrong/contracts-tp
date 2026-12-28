@@ -16,7 +16,19 @@ import {
 } from "@truth-post/sdk";
 import { isHex, zeroHash } from "viem";
 import { integer } from "./amounts.ts";
-import { address, checked, value } from "./input.ts";
+import { address, checked, fieldNames, hashBytes, value } from "./input.ts";
+
+export const poolFields = fieldNames(
+	"name",
+	"slug",
+	"topicDescription",
+	"ddrProviderId",
+	"arbitrator",
+	"arbitratorExtraData",
+	"claimTemplate",
+	"evidencePolicy",
+	"relevancePolicy",
+);
 
 type Settings = Omit<typeof defaults, "illustrativeOnly">;
 type FieldNames<T> = Record<keyof T, string>;
@@ -30,7 +42,7 @@ export const challenge = {
 	minChallengeStakeWei: "Minimum counter-stake (wei)",
 	challengeTaxBps: "Challenge tax (basis points)",
 	counterStakeAuthorSplitBps:
-		"Author share of failed counter-stake (basis points)",
+		"Author share of a counter-stake lost on the merits (basis points)",
 	ddrTimeoutSeconds: "Dispute timeout (seconds)",
 } satisfies FieldNames<
 	Omit<ChallengeParams, "arbitrator" | "arbitratorExtraData" | "ddrProviderId">
@@ -44,7 +56,7 @@ export const relevance = {
 	proofWindowSeconds: "Proof window (seconds)",
 	randomnessDeadlineSeconds: "Randomness deadline (seconds)",
 	coherenceKWad: "Coherence K (scaled)",
-	epsilonSigmaWad: "Deviation floor (scaled)",
+	epsilonSigmaWad: "Dispersion floor (scaled)",
 	leakSlashMultiplier: "Leak slash multiplier",
 	ethFeePerSeatWei: "Service fee per seat (wei)",
 	appealAdmissionSeconds: "Appeal admission (seconds)",
@@ -55,7 +67,8 @@ export const reputation = {
 	authorReputationDecayBpsPerEpoch: "Reputation decay per epoch (basis points)",
 	authorReputationDecayEpochSeconds: "Reputation epoch (seconds)",
 	authorBustSlashBps: "Reputation lost on debunking (basis points)",
-	authorChallengeFailedRepReward: "Reward for a failed challenge (scaled)",
+	authorChallengeFailedRepReward:
+		"Author reputation per successful court defense (whole units)",
 } satisfies FieldNames<ReputationParams>;
 
 export function keys<T extends object>(object: T) {
@@ -97,26 +110,34 @@ function policy<T>(data: FormData, key: string, schema: Schema<T>) {
 
 const hexDigitsPerByte = 2;
 export async function stagePool(data: FormData) {
-	const ddrProviderId = value(data, "ddrProviderId");
-	const arbitratorExtraData = value(data, "arbitratorExtraData");
+	const ddrProviderId = value(data, poolFields.ddrProviderId);
+	const arbitratorExtraData = value(data, poolFields.arbitratorExtraData);
 	if (
 		!isHex(ddrProviderId) ||
 		ddrProviderId.length !== zeroHash.length ||
 		ddrProviderId === zeroHash
 	)
-		throw new Error("Enter a nonzero 32-byte provider identifier.");
+		throw new Error(`Enter a nonzero ${hashBytes}-byte provider identifier.`);
 	if (
 		!isHex(arbitratorExtraData) ||
 		(arbitratorExtraData.length - "0x".length) % hexDigitsPerByte !== 0
 	)
 		throw new Error("Enter whole hexadecimal bytes for arbitrator data.");
 	const bundle = await buildPoolPackageBundle({
-		slug: value(data, "slug"),
-		name: value(data, "name"),
-		topicDescription: value(data, "topicDescription"),
-		claimTemplate: policy(data, "claimTemplate", ClaimTemplateSchema),
-		evidencePolicy: policy(data, "evidencePolicy", EvidencePolicySchema),
-		relevancePolicy: policy(data, "relevancePolicy", RelevancePolicySchema),
+		slug: value(data, poolFields.slug),
+		name: value(data, poolFields.name),
+		topicDescription: value(data, poolFields.topicDescription),
+		claimTemplate: policy(data, poolFields.claimTemplate, ClaimTemplateSchema),
+		evidencePolicy: policy(
+			data,
+			poolFields.evidencePolicy,
+			EvidencePolicySchema,
+		),
+		relevancePolicy: policy(
+			data,
+			poolFields.relevancePolicy,
+			RelevancePolicySchema,
+		),
 	});
 	const pkg = checked(PoolPackageSchema, bundle.poolPackage);
 	const config = {
@@ -130,7 +151,7 @@ export async function stagePool(data: FormData) {
 		...parameters(data, timing),
 		challenge: {
 			...parameters(data, challenge),
-			arbitrator: address(value(data, "arbitrator")),
+			arbitrator: address(value(data, poolFields.arbitrator)),
 			arbitratorExtraData,
 			ddrProviderId,
 		},
