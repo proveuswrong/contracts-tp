@@ -12,3 +12,10 @@ at server startup, and rejects `stopFollowing` or positive `serveStaleBlocks` wh
 the read model. Verified claim-manifest search fetches `ClaimManifest` blobs through
 `@truth-post/content`'s verify-before-use client and caches immutable verified manifests in
 per-resolver memory.
+
+`packages/indexer/src/cli.ts` (`@truth-post/indexer/cli`) is the runnable process entry point. It
+parses CLI flags and environment-variable fallbacks from one option table, validates the deployment
+record with `parseDeploymentConfig`, creates an optional instance state directory, probes live
+chain head via JSON-RPC `eth_blockNumber` for lag reporting, wires gateway-backed manifest search
+when gateways are supplied, and exposes a `createReadModel` hook (defaulting to an empty
+deployment-scoped in-memory `ReadModel` until the chain-following projection plugs in).
