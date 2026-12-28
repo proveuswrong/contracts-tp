@@ -14,12 +14,16 @@ function skipped(provenance: Provenance): string {
 
 /**
  * Where the page's record came from and how fresh it is, announced politely when it changes,
- * with a control that re-reads every record on the page.
+ * with a control that re-reads every record on the page. `asOfBlock` is the block the record
+ * itself was computed at; without it, the source's block from the check before the read is a
+ * lower bound.
  */
 export function DataSources({
 	answer: { provenance, refreshing },
+	asOfBlock,
 }: {
 	answer: ReadAnswer<unknown>;
+	asOfBlock?: bigint;
 }) {
 	const { refresh } = useShell();
 	const freshness = provenance.freshness;
@@ -34,8 +38,10 @@ export function DataSources({
 			<div role="status" aria-label="Data sources">
 				<p>
 					Read from <strong>{provenance.label}</strong>
-					{freshness ? (
-						<> at block {formatInteger(freshness.headBlock)}</>
+					{asOfBlock !== undefined ? (
+						<> at block {formatInteger(asOfBlock)}</>
+					) : freshness ? (
+						<>, synced to at least block {formatInteger(freshness.headBlock)}</>
 					) : null}
 					{provenance.lagBlocks > 0n ? (
 						<>, {formatInteger(provenance.lagBlocks)} blocks behind the chain</>

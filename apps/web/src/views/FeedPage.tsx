@@ -201,7 +201,7 @@ function FeedBody({
 	return (
 		<div aria-busy={feed.refreshing}>
 			{spec.ordered ? <OrderSwitch order={feed.data.order} /> : null}
-			<DataSources answer={feed} />
+			<DataSources answer={feed} asOfBlock={feed.data.asOfBlock} />
 			<p className="meta">
 				{items.length} {items.length === 1 ? "claim" : "claims"}
 				{spec.ordered ? `, ordered by ${orderLabel.toLowerCase()}` : null}.
