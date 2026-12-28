@@ -9,7 +9,8 @@
   "dependencies": {
     "@truth-post/content": "workspace:*",
     "@truth-post/sdk": "workspace:*",
-    "viem": "catalog:"
+    "viem": "catalog:",
+    "@truth-post/stack": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0"

@@ -7,7 +7,9 @@
     "typecheck": "pnpm -r typecheck",
     "test:ts": "pnpm -r test",
     "test:contracts": "cd contracts && forge test",
-    "lint": "biome check ."
+    "lint": "biome check .",
+    "dev": "node scripts/dev.ts",
+    "test:e2e": "pnpm --filter @truth-post/e2e test:e2e"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

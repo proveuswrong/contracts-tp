@@ -13,7 +13,8 @@ The specification revisions it implements are pinned in the README.
 | Client library | `packages/sdk` | Contract bindings, chain reads, and the single definition of feed eligibility and ranking |
 | Indexer | `packages/indexer` | A replaceable read model rebuilt from chain events, served over HTTP |
 | Interface | `apps/web` | The reader, author, challenger and curator product; readable without a wallet |
-| End to end | `e2e`, `scripts`, `fixtures` | Local stack orchestration, synthetic fixtures, browser tests |
+| Local stack | `scripts`, `fixtures` | Orchestration of the chain, deployment, gateways, indexers and interface; the one definition of local ports and paths, exported for the browser tests; synthetic fixtures |
+| Browser tests | `e2e` | End-to-end journeys against the local stack |
 
 ## Contracts
 

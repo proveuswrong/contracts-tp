@@ -63,6 +63,9 @@ importers:
       '@truth-post/sdk':
         specifier: workspace:*
         version: link:../packages/sdk
+      '@truth-post/stack':
+        specifier: workspace:*
+        version: link:../scripts
       viem:
         specifier: 'catalog:'
         version: 2.58.13(typescript@7.0.2)
@@ -84,6 +87,21 @@ importers:
 
   packages/sdk:
     dependencies:
+      viem:
+        specifier: 'catalog:'
+        version: 2.58.13(typescript@7.0.2)
+
+  scripts:
+    dependencies:
+      '@truth-post/content':
+        specifier: workspace:*
+        version: link:../packages/content
+      '@truth-post/indexer':
+        specifier: workspace:*
+        version: link:../packages/indexer
+      '@truth-post/sdk':
+        specifier: workspace:*
+        version: link:../packages/sdk
       viem:
         specifier: 'catalog:'
         version: 2.58.13(typescript@7.0.2)

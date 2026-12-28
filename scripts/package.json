@@ -1,0 +1,13 @@
+{
+  "name": "@truth-post/stack",
+  "private": true,
+  "type": "module",
+  "exports": { "./config": "./stack-config.ts" },
+  "scripts": { "typecheck": "tsc --noEmit", "test": "node --test" },
+  "dependencies": {
+    "@truth-post/content": "workspace:*",
+    "@truth-post/indexer": "workspace:*",
+    "@truth-post/sdk": "workspace:*",
+    "viem": "catalog:"
+  }
+}
