@@ -37,9 +37,10 @@ cannot be forwarded, so each receiver's gas use is bounded and a caller cannot f
 
 ### Accuracy
 
-The news pool registry fixes three policy references and pool economics. The claim registry owns
-revision history, bond-time and eligibility through `ICurationSubject`; the reputation ledger tracks
-only pool-author pairs. `contracts/src/core/challenge` sees a pinned target through
+The news pool registry fixes three policy references and pool economics. At creation it checks
+ordinary reservations and deadline sequences against the arithmetic limits in `RelevanceRules`.
+The claim registry owns revision history, bond-time and eligibility through `ICurationSubject`;
+the reputation ledger tracks only pool-author pairs. `contracts/src/core/challenge` sees a pinned target through
 `IChallengeSubject`, not the news profile. It owns queue escrow, pull credits, provider callbacks
 and dispute records. External adapters report phases and timeout funding shares separately from
 the binary arbitrator callback. Anyone can drive phases and verdicts in the development mock;

@@ -5,6 +5,7 @@ import {PoolFixture} from "./PoolFixture.sol";
 import {IPoolRegistry, PoolConfig, Pool, PoolStatus} from "../../src/truthpost/PoolRegistryApi.sol";
 import {PoolRegistry, APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE} from "../../src/truthpost/PoolRegistry.sol";
 import {BPS} from "../../src/core/PoolTypes.sol";
+import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 
 contract PoolRegistryTest is PoolFixture {
     PoolRegistry private pools;
@@ -48,6 +49,37 @@ contract PoolRegistryTest is PoolFixture {
         pools.deprecatePool(id);
         vm.expectRevert(IPoolRegistry.NotPoolCreator.selector);
         pools.setSuccessor(id, 0);
+    }
+
+    function testRejectFirstUnrepresentableOrdinaryBudget() public {
+        PoolConfig memory p = config(address(this));
+        p.relevance.roundTargetSize = 2;
+        p.relevance.ethFeePerSeatWei = type(uint256).max / p.relevance.roundTargetSize;
+        uint256 poolId = pools.createPool(p);
+        assertEq(pools.relevanceParams(poolId).ethFeePerSeatWei, p.relevance.ethFeePerSeatWei);
+        ++p.relevance.ethFeePerSeatWei;
+        _invalid(p);
+        p.relevance.roundTargetSize = 0;
+        _invalid(p);
+    }
+
+    function testRejectOverflowingRelevanceTimetables() public {
+        PoolConfig memory p = config(address(this));
+        p.relevance.cadenceSeconds =
+            RelevanceRules.MAX_DURATION_SECONDS - p.relevance.appealAdmissionSeconds - p.relevance.appealFundingSeconds;
+        uint256 poolId = pools.createPool(p);
+        assertEq(pools.relevanceParams(poolId).cadenceSeconds, p.relevance.cadenceSeconds);
+        ++p.relevance.cadenceSeconds;
+        _invalid(p);
+        p = config(address(this));
+        p.relevance.appealFundingSeconds = type(uint64).max;
+        _invalid(p);
+        p = config(address(this));
+        p.relevance.proofWindowSeconds = type(uint64).max;
+        _invalid(p);
+        p = config(address(this));
+        p.relevance.randomnessDeadlineSeconds = type(uint64).max;
+        _invalid(p);
     }
 
     function testRejectInvalidBoundaryParameters() public {

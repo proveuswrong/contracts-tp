@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {PolicyRef, ChallengeParams, RelevanceParams, WAD, BPS} from "../core/PoolTypes.sol";
+import {RelevanceRules} from "../core/relevance/RelevanceRules.sol";
 import {IPoolRegistry, PoolConfig, Pool, PoolStatus, ReputationParams} from "./PoolRegistryApi.sol";
 
 uint128 constant APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE = uint128(WAD) / 2;
@@ -41,6 +42,7 @@ contract PoolRegistry is IPoolRegistry {
                 || r.randomnessDeadlineSeconds == 0 || r.coherenceKWad == 0 || r.epsilonSigmaWad == 0
                 || r.appealAdmissionSeconds == 0 || r.appealFundingSeconds == 0
                 || r.appealContributionMultiplierWad <= APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE
+                || !RelevanceRules.representable(r)
         ) revert InvalidPoolConfig();
     }
 
