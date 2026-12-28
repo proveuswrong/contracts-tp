@@ -25,6 +25,19 @@ contract AppealPaperExamplesTest is AppealTestBase {
         return _collectAs(address(this), contributionId);
     }
 
+    function _paySettling(uint256 contributionId, uint256 poolId, uint256 remainderWei)
+        internal
+        returns (uint256 paid)
+    {
+        vm.expectCall(
+            address(side),
+            remainderWei,
+            abi.encodeCall(IPoolBudgetCredit.credit, (poolId, IPoolBudgetCredit.Inflow.AppealRoundingRemainder))
+        );
+        paid = _pay(contributionId);
+        assertEq(side.roundingRemainderCredited(), remainderWei);
+    }
+
     /// Three positions 0.20, 0.60 and 0.90, final 0.70, pot 500: weights 2:10:5 give 58, 294 and 147,
     /// and the remaining wei is credited to the pool budget.
     function test_threePositionsShareFiveHundredByInverseDistance() public {
@@ -36,10 +49,10 @@ contract AppealPaperExamplesTest is AppealTestBase {
         appeals.commitAppealJury(levelId);
         uint256 next = _issueAppeal(levelId, 700, 100);
         _toAdmissionClose(next);
-        assertEq(_pay(low), 58);
+        assertEq(_paySettling(low, POOL, ONE_WEI), 58);
         assertEq(_pay(mid), 294);
         assertEq(_pay(high), 147);
-        assertEq(side.roundingRemainderCredited(), 1);
+        assertEq(side.roundingRemainderCredited(), ONE_WEI);
     }
 
     function _smallContest() internal returns (uint256 levelId, uint256 eighty, uint256 twenty) {
@@ -65,9 +78,9 @@ contract AppealPaperExamplesTest is AppealTestBase {
     function test_twoPositionsWithoutContestFee() public {
         (uint256 levelId, uint256 eighty, uint256 twenty) = _smallContest();
         _toAdmissionClose(_issueAppeal(levelId, 700, 0));
-        assertEq(_pay(eighty), 166);
+        assertEq(_paySettling(eighty, SMALL_POOL, ONE_WEI), 166);
         assertEq(_pay(twenty), 33);
-        assertEq(side.roundingRemainderCredited(), 1);
+        assertEq(side.roundingRemainderCredited(), ONE_WEI);
     }
 
     /// An intermediate 0.70 that is appealed and replaced by a final 0.30 pays by 0.30, not 0.70,
