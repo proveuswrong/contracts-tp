@@ -59,10 +59,18 @@ abstract contract RelevanceFixture is ProtocolFixture {
         assertNotEq(roundId, 0, "No funded ordinary round");
     }
 
-    function draw(uint256 roundId) internal {
+    function stakeSeveralRounds() internal {
+        stake(curator, SEAT_CAPACITY_MULTIPLE * ordinaryLock);
+    }
+
+    function makeRandomnessVisible() internal {
         uint256 currentBlock = vm.getBlockNumber();
         vm.roll(currentBlock + BLOCKS_UNTIL_HASH_VISIBLE);
         vm.setBlockhash(currentBlock, keccak256(abi.encode(currentBlock)));
+    }
+
+    function draw(uint256 roundId) internal {
+        makeRandomnessVisible();
         engine.draft(roundId);
         assertEq(uint256(engine.round(roundId).status), uint256(RoundStatus.CommitOpen));
     }
@@ -102,7 +110,7 @@ abstract contract RelevanceFixture is ProtocolFixture {
     }
 
     function ordinaryRuling() internal returns (uint256 item, uint256 roundId, uint256 level) {
-        stake(curator, SEAT_CAPACITY_MULTIPLE * ordinaryLock);
+        stakeSeveralRounds();
         (item, roundId) = schedule();
         level = issue(roundId, INITIAL_REPORT);
     }

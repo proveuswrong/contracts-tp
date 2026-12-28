@@ -143,7 +143,8 @@ contract ParticipantJourneysTest is RelevanceFixture {
 
     function test_exitDuringAnAppealKeepsItsDrawnRetryDeadlinesFeeAndReturnedBond() public {
         (uint256 item,, uint256 level) = ordinaryRuling();
-        contest(level);
+        (uint256 low, uint256 high) = contest(level);
+        topUp(ordinaryReserve);
         uint256 failing = startJury(level);
         LevelRecord memory committed = appeals.level(level);
         draw(failing);
@@ -159,17 +160,32 @@ contract ParticipantJourneysTest is RelevanceFixture {
         vm.warp(exitAt > retryAt ? exitAt : retryAt);
         uint256 retry = engine.retryJury(committed.juryId);
         draw(retry);
+        bytes memory positions = _positions(low, high);
+        bytes memory reserved = abi.encode(budget.budget(pool));
         bytes memory timetable = abi.encode(engine.round(retry).timetable);
         vm.prank(author);
         claims.completeWithdrawal(item);
         assertEq(uint256(current(item).operationalState), uint256(OperationalState.Withdrawn));
         assertEq(abi.encode(engine.round(retry).timetable), timetable);
         assertEq(abi.encode(appeals.level(level)), abi.encode(committed));
+        assertEq(_positions(low, high), positions);
+        assertEq(abi.encode(budget.budget(pool)), reserved);
         vote(retry, APPEAL_REPORT);
         complete(retry);
-        assertNotEq(appeals.levelReferencing(retry), 0);
+        uint256 next = appeals.levelReferencing(retry);
+        assertEq(
+            appeals.level(next).admissionClosesAt, vm.getBlockTimestamp() + config.relevance.appealAdmissionSeconds
+        );
+        contest(next);
+        assertNotEq(startJury(next), 0);
         assertEq(budget.entitlement(curator), ordinaryReserve + committed.feeCeilingWei);
         assertEq(challenges.creditOf(author), BOND);
         assertEq(current(item).authorBondWei, 0);
+    }
+
+    function _positions(uint256 low, uint256 high) private view returns (bytes memory) {
+        uint256 lowPosition = appeals.contribution(low).positionId;
+        uint256 highPosition = appeals.contribution(high).positionId;
+        return abi.encode(appeals.position(lowPosition), appeals.position(highPosition));
     }
 }
