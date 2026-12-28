@@ -55,6 +55,8 @@ entitlement. Challenge, dispute and evidence records come from the challenge man
 rather than its events, so a dispute's phase is the arbitrator's at the read block even when no
 event has recorded it. `createChainSourceHandle` offers these reads to failover as a source of kind
 `chain` whose freshness is the chain head; a pool record from it has no health, which summarizes
-indexed history, and reads that need an indexer reject with `IndexerRequiredError`. Its tests
+indexed history, and reads that need an indexer reject with `IndexerRequiredError`. Its claim
+details take rounds, appeal chains and the confidence percentile from the event projection, folded
+over the deployment's logs up to the block the views were read at. Its tests
 deploy the protocol onto a fresh anvil from the contracts directory, configurable through
 `TRUTH_POST_CONTRACTS_DIR`.

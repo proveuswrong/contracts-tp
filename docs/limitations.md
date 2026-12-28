@@ -40,6 +40,15 @@ anyone can drive and that is not decentralized adjudication (AC-2), an open-mint
 block-hash randomness source that a block producer can bias (RL-15). An outcome produced through them
 is not evidence about how a real court or randomness source would behave.
 
+## Reading without an indexer
+
+When no indexer answers, a claim detail is read from the chain directly. Its round and appeal
+summaries (settlements, slashing and reward totals, appeal positions and contributions) have one
+derivation, the event projection that indexers also run, so the fallback and an indexer agree on them
+by construction rather than by independent check; they are cross-checked against contract views
+only where views exist. The fallback replays every log since deployment for each claim read, so its
+cost grows with the length of the chain.
+
 ## Implementation limits
 
 These are recorded once in `open-questions.md`:

@@ -1,6 +1,7 @@
 import { resolveDeploymentId } from "../deployment.ts";
 import type { SourceHandle } from "../failover.ts";
 import type { ReadSource } from "../read-source.ts";
+import { readClaimDetail } from "./detail.ts";
 import { readPool, readPoolBudget } from "./pools.ts";
 import type { ChainSource } from "./source.ts";
 
@@ -24,8 +25,8 @@ function indexerOnly(read: string): () => Promise<never> {
 }
 
 /**
- * A failover source that answers single records from contract views of one deployment, with no
- * indexer. An answer read from chain is read at one head block, so its parts agree. Pool health is
+ * A failover source that answers pool records and claim details from one deployment's chain, with
+ * no indexer. An answer read from chain is read at one head block, so its parts agree. Pool health is
  * null, since it summarizes indexed history; reads that need an indexer reject with
  * `IndexerRequiredError`.
  */
@@ -54,7 +55,11 @@ export function createChainSourceHandle(
 		},
 		getPoolHealth: indexerOnly("pool health"),
 		getFeed: indexerOnly("a feed"),
-		getClaim: indexerOnly("a claim detail"),
+		async getClaim(poolId, claimId, requested) {
+			return isOther(requested)
+				? null
+				: readClaimDetail(source, poolId, claimId, await head());
+		},
 		listPoolRounds: indexerOnly("listing rounds"),
 		getRound: indexerOnly("a round"),
 		getAppealChain: indexerOnly("an appeal chain"),
