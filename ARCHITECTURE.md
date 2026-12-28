@@ -31,6 +31,12 @@ The two assets never share a ledger. Ether funds author bonds, challenges, the p
 budget, appeal positions and service fees. The utility token backs curator seats and is the only
 asset slashed or redistributed for coherence, non-participation and leaks.
 
+## Interface
+
+`apps/web/src/wallet` checks the signing account and network independently of reading. It uses
+injected wallets or, only on a verified loopback development chain, the node's unlocked synthetic
+accounts; no private keys enter the application.
+
 ## Off-chain read path
 
 The interface reads from an indexer when one is healthy and falls back to direct chain reads plus
