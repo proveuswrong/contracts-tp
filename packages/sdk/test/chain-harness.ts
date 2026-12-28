@@ -25,6 +25,7 @@ export const SECOND_POOL = 2n;
 const COMPILATION_CACHE = "solidity-files-cache.json";
 const LISTENING = /Listening on (\S+)\r?\n/;
 const RECEIPT_POLL_MS = 50;
+const NO_HEAD_CACHE_MS = 0;
 
 export interface LocalChain {
 	readonly source: ChainSource;
@@ -151,6 +152,7 @@ function connect(
 				chain,
 				transport: http(url),
 				pollingInterval: RECEIPT_POLL_MS,
+				cacheTime: NO_HEAD_CACHE_MS,
 			}),
 		},
 		wallet: createWalletClient({
