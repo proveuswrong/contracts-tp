@@ -21,8 +21,8 @@ BP-0102-b,BP,Default Truth Post News Pool,RULE,Use FP-0397-e for the default poo
 BP-0104-a,BP,Default Truth Post News Pool,RULE,No fixed appeal depth.,specified,Appeal chains,,planned,
 BP-0104-b,BP,Default Truth Post News Pool,RULE,Require timely filing per ruling.,specified,Appeal chains,,planned,
 BP-0104-c,BP,Default Truth Post News Pool,RULE,Require fresh funding per level.,specified,Appeal chains,,planned,
-BP-0105-a,BP,Default Truth Post News Pool,RULE,Allow a positive alternative ETH service fee fixed at creation.,specified,contracts/src/truthpost/PoolRegistry.sol,,implemented,
-BP-0106-a,BP,Default Truth Post News Pool,RULE,Ordinary reservation = jury size times the configured ETH fee per seat.,specified,contracts/src/core/relevance/RelevanceRules.sol,,implemented,
+BP-0105-a,BP,Default Truth Post News Pool,RULE,Allow a positive alternative ETH service fee fixed at creation.,specified,contracts/src/truthpost/PoolRegistry.sol,contracts/test/accuracy/PoolRegistry.t.sol::testRejectFirstUnrepresentableOrdinaryBudget; testFuzzDiscoveryNeverMutatesThePolicyPackage,tested,
+BP-0106-a,BP,Default Truth Post News Pool,RULE,Ordinary reservation = jury size times the configured ETH fee per seat.,specified,contracts/src/core/relevance/RelevanceRules.sol,contracts/test/relevance/RelevanceRules.t.sol::test_LargestParametersAreRepresentableAndFitAtTheHorizon,tested,
 BP-0108-a,BP,Default Truth Post News Pool,RULE,"Reference deployment: Protocol grace period: 7 days (604,800 seconds)",specified,Local deployment,,planned,
 BP-0112-a,BP,Parameter Status And Calibration Limits,RULE,Present defaults as illustrative and unvalidated.,specified,Local deployment,,planned,
 BP-0116-a,BP,Parameter Status And Calibration Limits,RULE,Use the same fixed per-seat rate for initial and appeal service.,specified,Budget ledger,,planned,
@@ -1320,7 +1320,7 @@ FP-0287-b,FP,Relevance layer,RULE,Consider fees and stake jointly before calibra
 FP-0289-a,FP,Relevance layer,RULE,Workload of 20 to 30 active minutes per item for one seat is provisional only.,specified,Local deployment,,planned,
 FP-0289-b,FP,Relevance layer,RULE,"No timer, report or research requirement for fee.",specified,Round engine,,planned,
 FP-0289-c,FP,Relevance layer,RULE,Use provisional reference rate of 0.005 ETH per seat.,specified,Local deployment,,planned,
-FP-0289-d,FP,Relevance layer,RULE,Allow positive pool-specific rate at creation.,specified,contracts/src/truthpost/PoolRegistry.sol,,implemented,
+FP-0289-d,FP,Relevance layer,RULE,Allow positive pool-specific rate at creation.,specified,contracts/src/truthpost/PoolRegistry.sol,contracts/test/accuracy/PoolRegistry.t.sol::testRejectFirstUnrepresentableOrdinaryBudget,tested,
 FP-0289-e,FP,Relevance layer,RULE,Do not retrofit existing pools or frozen terms.,specified,contracts/src/truthpost/PoolRegistry.sol,,implemented,
 FP-0291-a,FP,Relevance layer,RULE,Only distance slashes fund token rewards.,specified,Stake ledger,,planned,
 FP-0291-b,FP,Relevance layer,RULE,No minted or base reward.,specified,Stake ledger,,planned,
@@ -1862,6 +1862,8 @@ FP-0513-c,FP,Permissionless collection of internal ETH entitlements,RULE,Specify
 FP-0513-d,FP,Permissionless collection of internal ETH entitlements,RULE,Resolve appeal targets outside the representable range.,open,Appeal chains,,blocked,O-15
 FP-0513-e,FP,Permissionless collection of internal ETH entitlements,RULE,Determine the pool deposit representation bound.,open,Stake ledger,,blocked,O-15
 FP-0513-f,FP,Permissionless collection of internal ETH entitlements,RULE,Determine the representable jury size range.,open,Round engine,,blocked,O-15
+FP-0513-g,FP,Permissionless collection of internal ETH entitlements,RULE,Determine the supported timestamp horizon and duration sequences.,open,contracts/src/core/relevance/RelevanceRules.sol; contracts/src/truthpost/PoolRegistry.sol,contracts/test/accuracy/PoolRegistry.t.sol::testRejectOverflowingRelevanceTimetables; contracts/test/relevance/RelevanceRules.t.sol::test_OneUnitPastAnyBoundIsRejected,blocked,O-15; AC-13
+FP-0513-h,FP,Permissionless collection of internal ETH entitlements,RULE,Determine the numeric bound on the ordinary reservation at pool creation.,open,contracts/src/core/relevance/RelevanceRules.sol; contracts/src/truthpost/PoolRegistry.sol,contracts/test/accuracy/PoolRegistry.t.sol::testRejectFirstUnrepresentableOrdinaryBudget; contracts/test/relevance/RelevanceRules.t.sol::test_LargestParametersAreRepresentableAndFitAtTheHorizon,blocked,O-15; AC-13
 FP-0515-a,FP,Permissionless collection of internal ETH entitlements,RULE,"Avoid presenting funding, stake or jury size as guaranteed correction or independence.",specified,apps/web,,planned,
 FP-0519-a,FP,Confidence,RULE,"Confidence denotes accumulated bond-time, not truth.",specified,apps/web,,planned,
 FP-0522-a,FP,Confidence,RULE,Confidence = sum over active intervals of active bond times interval length.,specified,contracts/src/truthpost/ClaimRegistry.sol,contracts/test/accuracy/ClaimRegistry.t.sol::testFuzzEffectiveBlockSplitsIntegral,tested,
