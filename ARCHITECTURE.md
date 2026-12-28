@@ -115,6 +115,9 @@ receive the read model of the page around them. A slot with no panel renders not
 reading page works with no wallet.
 Reading pages and actions both build on `apps/web/src/ui`, the shared accessible primitives; its
 `ToastProvider` owns the transient notifications and their expiry.
+Article bodies fetched from gateways are untrusted: `apps/web/src/format/markdown.ts` parses a
+small Markdown subset into a tree that React renders as elements, never as HTML, and keeps only
+http, https and mailto links.
 
 `packages/sdk/scripts/generate-abis.ts` builds the browser-safe `@truth-post/sdk/abis`
 module from Foundry contract artifacts and the Solidity enumerations in their source files.
