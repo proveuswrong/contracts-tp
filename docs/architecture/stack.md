@@ -25,3 +25,7 @@ documents via `@truth-post/content` so content identifiers and hashes stay singl
 via SDK transactions; only local Anvil time advances out of band. Contract views verify the
 state-keyed manifest of pool, claim, challenge, round, level and contribution identifiers
 before atomic publication and on repeat runs.
+
+`e2e/protocol` runs a private chain and gateways without a browser. It checks the development
+profile against the deployed pool and compares direct reads with registry views at the same
+block, including the separate blocks of a publication and its withdrawal request.
