@@ -62,13 +62,15 @@ async function compareSnapshot(
 			const listed = await indexer.getPools(deploymentId);
 			assert.equal(listed.length, poolIds.length);
 			for (const id of poolIds) {
-				const [pool, record] = await Promise.all([
+				const [pool, budget, record] = await Promise.all([
 					sdk.readPool(source, id, block),
+					sdk.readPoolBudget(source, id, block),
 					indexer.getPool(id, deploymentId),
 				]);
-				assert(record && pool);
+				assert(record && pool && budget);
 				assert.equal(pool.poolId, id);
 				assert.deepEqual(record.pool, pool);
+				assert.deepEqual(record.budget, budget);
 				assert.deepEqual(
 					listed.find((p) => p.poolId === id),
 					pool,
@@ -116,14 +118,13 @@ async function compareSnapshot(
 					block,
 				);
 				const displayPercentile = percentiles.get(claimId) ?? null;
-				assert.equal(
-					served.confidence.confidenceIntegral,
-					claim.confidenceIntegral,
-				);
-				assert.deepEqual(
-					served.confidence.displayPercentile,
+				assert.deepEqual(served.confidence, {
+					claimId,
+					confidenceIntegral: claim.confidenceIntegral,
+					lastAccrualBlock: claim.lastConfidenceAccrualBlock,
+					accrualState: claim.confidenceAccrualState,
 					displayPercentile,
-				);
+				});
 			}
 			checkSeedCoverage(seed, details);
 		},
