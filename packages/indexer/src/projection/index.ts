@@ -1,10 +1,22 @@
 export {
+	applyProjectedEvent,
 	bigintSqrtFloor,
+	compareLogOrder,
 	computeStdDevWad,
+	createEmptyProjectionState,
 	cumulativeContributionShare,
+	type DecodedLogEvent,
+	type DeploymentProjectionState,
+	decodeRawContractLog,
+	INDEXED_CONTRACTS,
+	type IndexedContractName,
 	inverseDistanceAllocations,
+	logEventKey,
+	type MaterializeOptions,
+	materializeDeploymentDataset,
+	projectDeploymentEvents,
 	scaledAppealDistance,
-} from "./appeal-math.ts";
+} from "@truth-post/sdk";
 export {
 	type BlockTimestampResolver,
 	type ChainFollower,
@@ -17,20 +29,6 @@ export {
 	type FollowerRpcClient,
 	NO_BLOCK_NUMBER_CACHE_MS,
 } from "./follower.ts";
-export {
-	applyProjectedEvent,
-	compareLogOrder,
-	createEmptyProjectionState,
-	type DecodedLogEvent,
-	type DeploymentProjectionState,
-	decodeRawContractLog,
-	INDEXED_CONTRACTS,
-	type IndexedContractName,
-	logEventKey,
-	type MaterializeOptions,
-	materializeDeploymentDataset,
-	projectDeploymentEvents,
-} from "./reducer.ts";
 export {
 	createProjectionStore,
 	type ProjectionStore,

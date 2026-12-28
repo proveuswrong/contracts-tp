@@ -1,11 +1,11 @@
-import type { DeploymentConfig } from "@truth-post/sdk";
-import type { Address, Log, PublicClient } from "viem";
 import {
 	compareLogOrder,
 	type DecodedLogEvent,
+	type DeploymentConfig,
 	decodeRawContractLog,
 	INDEXED_CONTRACTS,
-} from "./reducer.ts";
+} from "@truth-post/sdk";
+import type { Address, Log, PublicClient } from "viem";
 import type { ProjectionStore } from "./store.ts";
 
 export const DEFAULT_POLL_INTERVAL_MS = 500;

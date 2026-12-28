@@ -2,18 +2,16 @@ import {
 	API_VERSION,
 	type Claim,
 	createInMemoryReadSource,
+	type DecodedLogEvent,
 	type DeploymentConfig,
 	type IndexerHealth,
 	type InMemoryDataset,
+	projectDeploymentEvents,
 	type ReadSource,
+	recordDeploymentLog,
 } from "@truth-post/sdk";
 import type { Address } from "viem";
 import type { ReadModel } from "../server/read-model.ts";
-import {
-	type DecodedLogEvent,
-	projectDeploymentEvents,
-	recordDeploymentLog,
-} from "./reducer.ts";
 
 const ZERO_BIGINT = 0n;
 

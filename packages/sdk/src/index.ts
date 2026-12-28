@@ -6,6 +6,7 @@ export * from "./failover.ts";
 export * from "./feed.ts";
 export * from "./fixtures.ts";
 export * from "./math.ts";
+export * from "./projection/index.ts";
 export * from "./read-source.ts";
 export * from "./types.ts";
 export * from "./write/index.ts";

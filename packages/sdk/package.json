@@ -5,7 +5,8 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./abis": "./generated/abis.ts",
-		"./node": "./src/node.ts"
+		"./node": "./src/node.ts",
+		"./projection": "./src/projection/index.ts"
 	},
 	"scripts": {
 		"gen:abis": "node scripts/generate-abis.ts",

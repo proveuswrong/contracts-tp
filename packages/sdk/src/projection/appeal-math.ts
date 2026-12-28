@@ -1,4 +1,4 @@
-import { PROPOSAL_GRID, REPORT_GRID, WAD } from "@truth-post/sdk";
+import { PROPOSAL_GRID, REPORT_GRID, WAD } from "../constants.ts";
 
 const ZERO = 0n;
 const ONE = 1n;
