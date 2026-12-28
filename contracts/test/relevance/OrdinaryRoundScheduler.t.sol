@@ -11,10 +11,6 @@ contract OrdinaryRoundSchedulerTest is RelevanceFixture {
     uint256 internal constant OTHER = 9;
     uint256 internal constant EARLIER_ID = 8;
 
-    function oneReservation() internal pure returns (uint256) {
-        return RelevanceRules.ordinaryReservationWei(params());
-    }
-
     function post(uint256 itemId) internal {
         subject.post(scheduler, POOL, itemId, 1);
     }

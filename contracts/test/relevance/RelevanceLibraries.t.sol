@@ -18,7 +18,6 @@ contract RelevanceLibrariesTest is Test {
     uint16 internal constant MEAN = 500;
     uint16 internal constant SIGMA = 100;
     uint16 internal constant FLOOR_BAND = 50;
-    uint16 internal constant BEYOND_FULL_SLASH_SIGMAS = 3;
 
     ItemDueQueue.Queue internal queue;
 
@@ -46,7 +45,9 @@ contract RelevanceLibrariesTest is Test {
         (coherent, penalty) = assessed(MEAN + SIGMA + SIGMA / 2, ref);
         assertFalse(coherent);
         assertEq(penalty, HALF_WEIGHT);
-        (, penalty) = assessed(MEAN + BEYOND_FULL_SLASH_SIGMAS * SIGMA, ref);
+        (, penalty) = assessed(uint16(MEAN + CoherenceMath.FULL_SLASH_RATIO * SIGMA), ref);
+        assertEq(penalty, WEIGHT);
+        (, penalty) = assessed(uint16(MEAN + (CoherenceMath.FULL_SLASH_RATIO + 1) * SIGMA), ref);
         assertEq(penalty, WEIGHT);
     }
 

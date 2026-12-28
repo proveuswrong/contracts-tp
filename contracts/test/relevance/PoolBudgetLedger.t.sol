@@ -4,7 +4,8 @@ pragma solidity ^0.8.30;
 import {RelevanceFixture} from "./RelevanceFixture.sol";
 import {PoolBudgetLedger} from "../../src/core/relevance/PoolBudgetLedger.sol";
 import {IPoolBudgetCredit} from "../../src/core/interfaces/IPoolBudgetCredit.sol";
-import {CollectionResult} from "../../src/core/relevance/IPoolBudgetLedger.sol";
+import {CollectionResult, IPoolBudgetLedger} from "../../src/core/relevance/IPoolBudgetLedger.sol";
+import {PullPayment} from "../../src/core/PullPayment.sol";
 
 /// Receiver that burns every unit of gas it is given.
 contract GasBurner {
@@ -13,10 +14,28 @@ contract GasBurner {
     }
 }
 
+/// Receiver that tries to collect another owner's entitlement while being paid.
+contract ReentrantCollector {
+    PoolBudgetLedger internal immutable ledger;
+    address internal immutable victim;
+
+    constructor(PoolBudgetLedger ledger_, address victim_) {
+        ledger = ledger_;
+        victim = victim_;
+    }
+
+    receive() external payable {
+        address[] memory owners = new address[](1);
+        owners[0] = victim;
+        ledger.collect(owners);
+    }
+}
+
 contract PoolBudgetLedgerTest is RelevanceFixture {
     uint256 internal constant BATCH_GAS = 3_000_000;
     uint256 internal constant JURY = 1;
     uint256 internal constant ROUND = 1;
+    uint256 internal constant BELOW_CAPPED_COLLECTION_GAS = PullPayment.RECEIVER_CALL_GAS;
 
     function test_CreditRejectsZeroValueAndAnUnregisteredPool() public {
         vm.expectRevert(PoolBudgetLedger.ZeroAmount.selector);
@@ -78,5 +97,54 @@ contract PoolBudgetLedgerTest is RelevanceFixture {
         assertEq(uint8(results[2]), uint8(CollectionResult.Paid));
         assertEq(carol.balance, FEE);
         assertEq(budget.entitlement(bob), FEE);
+    }
+
+    function test_APauseClearsOnlyWhenCreditsCoverOneReservation() public {
+        uint256 required = oneReservation();
+        fund(required - 2);
+        vm.prank(address(engine));
+        assertFalse(budget.reserveOrdinary(POOL, JURY, required));
+        assertTrue(budget.budget(POOL).pausedForInsufficientFunds);
+        fund(1);
+        assertTrue(budget.budget(POOL).pausedForInsufficientFunds);
+        vm.expectEmit(address(budget));
+        emit IPoolBudgetLedger.FundingPauseCleared(POOL);
+        fund(1);
+        assertFalse(budget.budget(POOL).pausedForInsufficientFunds);
+    }
+
+    function test_ReserveUpToTakesOnlyTheUnencumberedBudgetAndOncePerJury() public {
+        uint256 available = FEE;
+        fund(available);
+        vm.startPrank(address(engine));
+        assertEq(budget.reserveUpTo(POOL, JURY, 2 * available), available);
+        vm.expectRevert(PoolBudgetLedger.ReservationExists.selector);
+        budget.reserveUpTo(POOL, JURY, 0);
+        vm.stopPrank();
+        (uint256 poolId, uint256 amount) = budget.reservation(JURY);
+        assertEq(poolId, POOL);
+        assertEq(amount, available);
+        assertEq(budget.budget(POOL).unencumberedWei, 0);
+    }
+
+    function test_ACappedCollectionWithTooLittleGasRevertsAndKeepsTheEntitlement() public {
+        threeEntitlements();
+        vm.prank(dave);
+        vm.expectRevert(PullPayment.InsufficientCollectionGas.selector);
+        budget.collect{gas: BELOW_CAPPED_COLLECTION_GAS}(one(alice));
+        assertEq(budget.entitlement(alice), FEE);
+    }
+
+    function test_AReceiverReenteringCollectionIsRejectedAndNothingIsPaidTwice() public {
+        threeEntitlements();
+        address collector = address(new ReentrantCollector(budget, bob));
+        vm.prank(alice);
+        budget.setReceivingAddress(collector);
+        vm.prank(alice);
+        CollectionResult[] memory results = budget.collect(one(alice));
+        assertEq(uint8(results[0]), uint8(CollectionResult.TransferRejected));
+        assertEq(budget.entitlement(alice), FEE);
+        assertEq(budget.entitlement(bob), FEE);
+        assertEq(collector.balance, 0);
     }
 }

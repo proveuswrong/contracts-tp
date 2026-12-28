@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {Test} from "forge-std/Test.sol";
 import {ChallengeParams, RelevanceParams, WAD} from "../../src/core/PoolTypes.sol";
 import {IPoolParams} from "../../src/core/interfaces/IPoolParams.sol";
@@ -227,6 +228,10 @@ abstract contract RelevanceFixture is Test {
         token.approve(address(stakes), amount);
         stakes.deposit(poolId, amount);
         vm.stopPrank();
+    }
+
+    function oneReservation() internal pure returns (uint256) {
+        return RelevanceRules.ordinaryReservationWei(params());
     }
 
     function fund(uint256 amount) internal {

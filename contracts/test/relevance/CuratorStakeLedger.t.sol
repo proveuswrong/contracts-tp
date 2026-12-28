@@ -3,6 +3,7 @@ pragma solidity ^0.8.30;
 
 import {RelevanceFixture} from "./RelevanceFixture.sol";
 import {CuratorStakeLedger} from "../../src/core/relevance/CuratorStakeLedger.sol";
+import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {ITransferToken, CheckedTransfer} from "../../src/core/relevance/ITransferToken.sol";
 
 /// A token whose transfer calls report failure through their return value instead of reverting.
@@ -89,5 +90,17 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
             vm.prank(alice);
             ledger.deposit(POOL, L);
         }
+    }
+
+    function test_PoolStakeStopsAtItsRepresentationBound() public {
+        stake(alice, RelevanceRules.MAX_POOL_STAKE - 1);
+        token.mint(bob, 2);
+        vm.startPrank(bob);
+        token.approve(address(stakes), 2);
+        vm.expectRevert(CuratorStakeLedger.PoolStakeBoundExceeded.selector);
+        stakes.deposit(POOL, 2);
+        stakes.deposit(POOL, 1);
+        vm.stopPrank();
+        assertEq(stakes.stakeOf(POOL, bob).deposited, 1);
     }
 }
