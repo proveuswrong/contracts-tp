@@ -4,6 +4,7 @@ import {
 	formatFraction,
 	formatFractionParts,
 	isArchiveEligible,
+	isTerminalRoundStatus,
 	type RelevanceRound,
 } from "@truth-post/sdk";
 import { etherUnits } from "viem";
@@ -80,7 +81,7 @@ export function ClaimScore({
 	return <RelevanceScore score={score} final={final} />;
 }
 
-/** The score a relevance round issued; a cancelled round's missing score is final. */
+/** The score a relevance round issued; a terminal round's missing score is final. */
 export function RoundScore({
 	round,
 	label,
@@ -92,7 +93,7 @@ export function RoundScore({
 		<RelevanceScore
 			score={round.relevanceScore}
 			label={label}
-			final={round.status === "Cancelled"}
+			final={isTerminalRoundStatus(round.status)}
 		/>
 	);
 }
