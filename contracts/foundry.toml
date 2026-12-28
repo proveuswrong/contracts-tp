@@ -10,7 +10,7 @@ optimizer = true
 optimizer_runs = 200
 via_ir = false
 bytecode_hash = "none"
-fs_permissions = [{ access = "read-write", path = "../.dev" }, { access = "read", path = "../fixtures" }]
+fs_permissions = [{ access = "read-write", path = "../.dev" }, { access = "read", path = "../fixtures" }, { access = "read", path = "./out" }]
 
 [fuzz]
 runs = 256
