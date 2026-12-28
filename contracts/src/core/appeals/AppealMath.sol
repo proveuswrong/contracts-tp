@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
-import {WAD} from "../PoolTypes.sol";
+import {RelevanceParams, WAD} from "../PoolTypes.sol";
 import {RelevanceRules} from "../relevance/RelevanceRules.sol";
 
 /// @notice Exact integer arithmetic for appeal terms and settlement. Unsigned big integers are
@@ -24,19 +24,20 @@ library AppealMath {
     uint256 private constant SPARE_LIMBS = 2;
     uint256 private constant MAX_CANDIDATE_CORRECTIONS = 3;
 
-    /// @notice `J_max = plannedSeats * feePerSeat` and `C = ceil(kappa * J_max)`; `target == 0`
-    /// when the seats exceed `MAX_ROUND_SEATS`, `C` exceeds `MAX_POSITION_TARGET_WEI`, or
+    /// @notice `J_max` is the seat fee of `plannedSeats` (`RelevanceRules.seatFeesWei`) and
+    /// `C = ceil(kappa * J_max)`; both are zero when the seats exceed `MAX_ROUND_SEATS` or `J_max`
+    /// is zero or unrepresentable, and `target == 0` when `C` exceeds `MAX_POSITION_TARGET_WEI` or
     /// `2C > J_max` fails.
-    function positionTerms(uint256 plannedSeats, uint256 feePerSeatWei, uint256 multiplierWad)
+    function positionTerms(RelevanceParams memory params, uint256 plannedSeats)
         internal
         pure
         returns (uint256 feeCeilingWei, uint256 targetWei)
     {
         bool seatsRepresentable = plannedSeats != 0 && plannedSeats <= RelevanceRules.MAX_ROUND_SEATS;
-        if (!seatsRepresentable || feePerSeatWei == 0 || feePerSeatWei > type(uint256).max / plannedSeats) {
-            return (0, 0);
-        }
-        feeCeilingWei = plannedSeats * feePerSeatWei;
+        (bool feeFits, uint256 fee) = RelevanceRules.trySeatFeesWei(params, plannedSeats);
+        if (!seatsRepresentable || !feeFits || fee == 0) return (0, 0);
+        feeCeilingWei = fee;
+        uint256 multiplierWad = params.appealContributionMultiplierWad;
         if (multiplierWad > type(uint256).max / feeCeilingWei) return (feeCeilingWei, 0);
         uint256 scaled = multiplierWad * feeCeilingWei;
         uint256 ceiling = scaled / WAD + (scaled % WAD == 0 ? 0 : 1);

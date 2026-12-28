@@ -239,6 +239,15 @@ contract AppealOutcomesTest is AppealTestBase {
         assertEq(_targetFor(feePerSeat, KAPPA_THREE_QUARTERS, SINGLE_SEAT), roundedUpTarget);
     }
 
+    /// One ordinary seat plans two appeal seats, so a fee above half of `uint256` overflows `J_max`;
+    /// the level gets no position target instead of one from the wrapped, nonzero `2 * wrapResidue`.
+    function test_overflowingFeeCeilingGivesNoTerms() public {
+        uint256 halfWord = type(uint256).max / 2 + 1;
+        uint256 wrapResidue = 1;
+        uint256 feeOverHalfWord = halfWord + wrapResidue;
+        assertEq(_targetFor(feeOverHalfWord, KAPPA_THREE_QUARTERS, SINGLE_SEAT), 0);
+    }
+
     /// Terms whose position target exceeds the representable range admit no proposal, so the
     /// ruling becomes final at admission closure.
     function test_unrepresentableTermsLeaveTheRulingUnappealable() public {

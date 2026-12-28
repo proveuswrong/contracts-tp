@@ -367,8 +367,7 @@ contract AppealChains is IAppealChains {
         lvl.scoreNumerator = ruling.weightedReportSum;
         lvl.scoreDenominator = REPORT_GRID * ruling.validSeats;
         lvl.plannedSeats = APPEAL_SEAT_MULTIPLIER * ruling.plannedSeats;
-        (lvl.feeCeilingWei, lvl.positionTargetWei) =
-            AppealMath.positionTerms(lvl.plannedSeats, params.ethFeePerSeatWei, params.appealContributionMultiplierWad);
+        (lvl.feeCeilingWei, lvl.positionTargetWei) = AppealMath.positionTerms(params, lvl.plannedSeats);
         _chains[chainId].latestLevelId = levelId;
         _levelByRuling[ruling.roundId] = levelId;
         emit LevelOpened(

@@ -7,7 +7,7 @@ import {AssessmentTarget} from "../../src/core/interfaces/ICurationSubject.sol";
 import {IPoolParams} from "../../src/core/interfaces/IPoolParams.sol";
 import {IPoolBudgetCredit} from "../../src/core/interfaces/IPoolBudgetCredit.sol";
 import {AppealChains} from "../../src/core/appeals/AppealChains.sol";
-import {AppealMath} from "../../src/core/appeals/AppealMath.sol";
+import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {
     IAppealJuryProvider,
     IContestFeeSink,
@@ -60,9 +60,7 @@ contract RelevanceSideDouble is IPoolParams, IAppealJuryProvider, IContestFeeSin
     {
         require(msg.sender == address(appeals), "only appeals");
         RelevanceParams memory params = _params[request.poolId];
-        (uint256 feeCeiling,) = AppealMath.positionTerms(
-            request.plannedSeats, params.ethFeePerSeatWei, params.appealContributionMultiplierWad
-        );
+        uint256 feeCeiling = RelevanceRules.seatFeesWei(params, request.plannedSeats);
         uint256 available = unencumberedBudget[request.poolId];
         poolReservedWei = available < feeCeiling ? available : feeCeiling;
         unencumberedBudget[request.poolId] = available - poolReservedWei;
