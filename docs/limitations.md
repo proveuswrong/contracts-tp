@@ -22,6 +22,16 @@ production readiness. Source abbreviations (FP, BP) and line citations (`L`) are
 - Competitive pool selection is an untested, conditional hypothesis, not a correction mechanism this
   implementation relies on or demonstrates (FP L961; BP L786, L793).
 
+## Deterrence and adjudication
+
+- Leak reports change ownership between addresses but do not penalize a coalition: a leaker and a
+  cooperating reporter, possibly one actor, keep their combined tokens and fee (BP L1235).
+- Capture resistance of the external court is conditional on its token market and an attacker's
+  budget; nothing here is a protocol-level guarantee against capture (BP L1328).
+- Appeals do not guarantee correction: neither sufficient funding nor a larger jury does, an unopposed
+  proposal can prevail by forfeiture regardless of merits, and the admission window does not establish
+  truthful reporting or independent judgment (FP L515).
+
 ## Development adapters
 
 The local stack runs on development stand-ins, never production components: a mock arbitrator that
