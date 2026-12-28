@@ -39,9 +39,10 @@ via SDK transactions; only local Anvil time advances out of band. Contract views
 state-keyed manifest of pool, claim, challenge, round, level and contribution identifiers
 before atomic publication and on repeat runs.
 
-`e2e/protocol` runs a private chain and gateways without a browser. It checks the development
-profile against the deployed pool and compares direct reads with registry views at the same
-block, including the separate blocks of a publication and its withdrawal request.
+`e2e/protocol` runs a private chain, gateways and indexer without a browser. It compares
+registry views, direct reads and indexed responses at the same block and checks feed order
+against the direct cohort. Publishing during a pause and requesting withdrawal while the
+indexer is offline exercise lag reporting, replay after restart and subsequent live updates.
 
 `e2e/playwright.config.ts`, `e2e/global-setup.ts`, and `e2e/fixtures.ts` provide the single-worker
 Playwright browser harness. Global setup boots one seeded local stack on an offset port range

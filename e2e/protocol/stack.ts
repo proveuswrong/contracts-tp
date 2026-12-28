@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import path from "node:path";
 import type { TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import * as sdk from "@truth-post/sdk";
 import {
 	DEV_PATHS,
 	FIXTURE_PATHS,
 	resolveStackPorts,
 	resolveStackUrls,
+	SERVICE_IDS,
 	STACK_PORT_ENV_VARS,
 } from "@truth-post/stack/config";
 import { findFreePort } from "@truth-post/stack/ports";
@@ -16,13 +18,16 @@ import { seedScenario } from "@truth-post/stack/seed";
 import {
 	deployProtocol,
 	resolveRepoRoot,
+	SERVICE_NAMES,
 	startAnvilChain,
 	startGateways,
+	startIndexer,
 } from "@truth-post/stack/services";
 import { createPublicClient, createWalletClient, http } from "viem";
 import { foundry } from "viem/chains";
 
 const POLL_MS = 100;
+const SYNC_TIMEOUT_MS = 20_000;
 
 async function privatePorts() {
 	const env: Record<string, string> = {};
@@ -54,7 +59,7 @@ export async function protocolStack(t: TestContext) {
 	const ports = await privatePorts();
 	const urls = resolveStackUrls(ports);
 	await startAnvilChain({ supervisor, port: ports.chain });
-	const { deployment } = await deployProtocol({
+	const { deployment, deploymentPath } = await deployProtocol({
 		repoRoot,
 		rpcUrl: urls.rpc,
 		profile: "development",
@@ -83,6 +88,47 @@ export async function protocolStack(t: TestContext) {
 		pollingInterval: POLL_MS,
 	});
 	const config = sdk.parseDeploymentConfig(deployment);
+	const port = ports.indexerPrimary;
+	const baseUrl = urls.indexers.find(
+		(url) => new URL(url).port === String(port),
+	);
+	assert(baseUrl);
+	const indexer = sdk.createIndexerClient({ baseUrl });
+	const name = SERVICE_NAMES.indexerPrimary;
+	const start = () =>
+		startIndexer({
+			supervisor,
+			repoRoot,
+			name,
+			indexerId: SERVICE_IDS.indexerPrimary,
+			port,
+			rpcUrl: urls.rpc,
+			deploymentPath,
+			gatewayUrls: urls.gateways,
+			dataDir: path.join(scratch, DEV_PATHS.indexerPrimaryStore),
+			enableFaultSwitches: true,
+		});
+	async function checkHead(
+		expectedHead: bigint,
+		chainHeadBlock = expectedHead,
+	) {
+		const deadline = Date.now() + SYNC_TIMEOUT_MS;
+		let health = await indexer.getHealth();
+		while (
+			(health.headBlock !== expectedHead ||
+				health.chainHeadBlock !== chainHeadBlock) &&
+			Date.now() < deadline
+		) {
+			await delay(POLL_MS);
+			health = await indexer.getHealth();
+		}
+		assert.partialDeepStrictEqual(health, {
+			headBlock: expectedHead,
+			chainHeadBlock,
+			lagBlocks: chainHeadBlock - expectedHead,
+			lastError: null,
+		});
+	}
 	const read = sdk.createContractReads({
 		publicClient: client,
 		deployment: config,
@@ -109,6 +155,10 @@ export async function protocolStack(t: TestContext) {
 	return {
 		source: { client, config },
 		seed,
+		indexer,
+		start,
+		stop: () => supervisor.stop(name),
+		checkHead,
 		async publish() {
 			const receipt = await send(
 				sdk.prepareCreateClaim({ deployment: config, poolId, content, value }),

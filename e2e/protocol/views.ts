@@ -22,15 +22,23 @@ export function contractViews(
 		abi: contracts.poolRegistry,
 		address: addresses.poolRegistry,
 	}).read;
+	const ledger = getContract({
+		client,
+		abi: contracts.poolBudgetLedger,
+		address: addresses.poolBudgetLedger,
+	}).read;
 	const claims = getContract({
 		client,
 		abi: contracts.claimRegistry,
 		address: addresses.claimRegistry,
 	}).read;
 
-	async function checkPool(pool: sdk.Pool) {
+	async function checkPool({ pool, budget, health }: sdk.PoolRecord) {
 		const { poolId } = pool;
-		const stored = await registry.pool([poolId], at);
+		const [stored, funds] = await Promise.all([
+			registry.pool([poolId], at),
+			ledger.budget([poolId], at),
+		]);
 		const { challenge, relevance, reputation, ...metadata } = stored.config;
 		assert.partialDeepStrictEqual(pool, {
 			...metadata,
@@ -42,6 +50,21 @@ export function contractViews(
 			createdAt: stored.createdAt,
 			status: poolStatusNames[stored.status],
 			successorPoolId: stored.successorPoolId || null,
+		});
+		assert.partialDeepStrictEqual(budget, {
+			...funds,
+			poolId,
+			deploymentId,
+			lastCreditedAt: funds.lastCreditedAt || null,
+			lastDebitedAt: funds.lastDebitedAt || null,
+		});
+		assert.partialDeepStrictEqual(health, {
+			poolId,
+			deploymentId,
+			budget,
+			indexerHeadBlock: blockNumber,
+			chainHeadBlock: blockNumber,
+			lagBlocks: 0n,
 		});
 	}
 
