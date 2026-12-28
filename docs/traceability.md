@@ -22,7 +22,7 @@ across sources or sections are separate checks, not distinct features or tests.
   a provisional behavior. Not-applicable records a scope exclusion.
   A module name is a target until replaced with an implementation path. Test references give
   the file and case name; a mock-provider case checks only the local adapter boundary.
-  Cases on planned rows cover part of a rule, such as refunds but not jury fees.
+  Cases on planned or implemented rows cover part of a rule, such as refunds but not jury fees.
 
 Run `node docs/traceability.mjs` after edits to validate identifiers and refresh the table.
 
@@ -30,9 +30,9 @@ Run `node docs/traceability.mjs` after edits to validate identifiers and refresh
 
 | Status | specified | conflicting | underspecified | open | Total |
 | --- | --- | --- | --- | --- | --- |
-| planned | 804 | 0 | 2 | 0 | 806 |
-| implemented | 462 | 1 | 5 | 0 | 468 |
-| tested | 588 | 4 | 1 | 0 | 593 |
+| planned | 461 | 0 | 0 | 0 | 461 |
+| implemented | 714 | 1 | 8 | 0 | 723 |
+| tested | 675 | 4 | 1 | 0 | 680 |
 | blocked | 0 | 2 | 10 | 21 | 33 |
-| not-applicable | 41 | 0 | 0 | 0 | 41 |
-| Total | 1895 | 7 | 18 | 21 | 1941 |
+| not-applicable | 44 | 0 | 0 | 0 | 44 |
+| Total | 1894 | 7 | 19 | 21 | 1941 |
