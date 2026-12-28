@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
@@ -301,5 +302,64 @@ describe("services", () => {
 			await fs.rm(tmpDir, { recursive: true, force: true });
 		}
 		assert.equal(remaining.length, 0);
+	});
+
+	it("rejects stale deploy locks, times out on held locks, and releases the lock on failed deploy", async () => {
+		const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "tp-deploy-lock-"));
+		const fakeContractsDir = path.join(tmpDir, "contracts");
+		const lockPath = path.join(tmpDir, DEV_PATHS.deployLock);
+		await fs.mkdir(fakeContractsDir, { recursive: true });
+		await fs.mkdir(path.dirname(lockPath), { recursive: true });
+
+		const SHORT_LOCK_TIMEOUT_MS = 150;
+		const exitedChild = spawn(process.execPath, ["-e", ""], {
+			stdio: "ignore",
+		});
+		const exitedPid = exitedChild.pid;
+		assert.ok(typeof exitedPid === "number");
+		await new Promise<void>((resolve) =>
+			exitedChild.once("exit", () => resolve()),
+		);
+
+		try {
+			await fs.writeFile(lockPath, `${exitedPid}:stale-token\n`, "utf8");
+			await assert.rejects(
+				() =>
+					deployProtocol({
+						repoRoot: tmpDir,
+						rpcUrl: "http://127.0.0.1:1",
+						contractsDir: fakeContractsDir,
+						lockTimeoutMs: SHORT_LOCK_TIMEOUT_MS,
+					}),
+				/Stale Foundry deploy lock/,
+			);
+
+			await fs.writeFile(lockPath, `${process.pid}:live-token\n`, "utf8");
+			await assert.rejects(
+				() =>
+					deployProtocol({
+						repoRoot: tmpDir,
+						rpcUrl: "http://127.0.0.1:1",
+						contractsDir: fakeContractsDir,
+						lockTimeoutMs: SHORT_LOCK_TIMEOUT_MS,
+					}),
+				/Timed out waiting for Foundry deploy lock/,
+			);
+
+			await fs.unlink(lockPath);
+			await assert.rejects(
+				() =>
+					deployProtocol({
+						repoRoot: tmpDir,
+						rpcUrl: "http://127.0.0.1:1",
+						contractsDir: fakeContractsDir,
+						lockTimeoutMs: SHORT_LOCK_TIMEOUT_MS,
+					}),
+				/forge deploy/,
+			);
+			await assert.rejects(() => fs.stat(lockPath), { code: "ENOENT" });
+		} finally {
+			await fs.rm(tmpDir, { recursive: true, force: true });
+		}
 	});
 });

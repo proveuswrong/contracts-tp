@@ -1,3 +1,5 @@
+import path from "node:path";
+
 export {
 	ANVIL_DEFAULT_MNEMONIC,
 	getSyntheticAccount,
@@ -61,6 +63,7 @@ const DEV_INDEXERS_DIR = `${DEV_ROOT}/indexers` as const;
 export const DEV_PATHS = {
 	root: DEV_ROOT,
 	deployment: `${DEV_ROOT}/deployment.json`,
+	deployLock: `${DEV_ROOT}/.forge-deploy.lock`,
 	runtimeConfig: `${DEV_ROOT}/runtime-config.json`,
 	seed: `${DEV_ROOT}/seed.json`,
 	stateDir: `${DEV_ROOT}/stack-state`,
@@ -173,3 +176,36 @@ export function resolveStackUrls(
 }
 
 export const STACK_URLS: StackUrls = resolveStackUrls(STACK_PORTS, STACK_HOST);
+
+export const STACK_CHECKOUT_ENV_VARS = {
+	contractsDir: "TRUTH_POST_CONTRACTS_DIR",
+	indexerDir: "TRUTH_POST_INDEXER_DIR",
+} as const;
+
+const DEFAULT_CHECKOUT_SUBDIRS = {
+	contractsDir: "contracts",
+	indexerDir: "packages/indexer",
+} as const;
+
+export interface StackCheckoutDirs {
+	readonly contractsDir: string;
+	readonly indexerDir: string;
+}
+
+export function resolveCheckoutDirs(
+	repoRoot: string,
+	env: Readonly<Record<string, string | undefined>> = process.env,
+): StackCheckoutDirs {
+	const rawContracts = env[STACK_CHECKOUT_ENV_VARS.contractsDir]?.trim();
+	const rawIndexer = env[STACK_CHECKOUT_ENV_VARS.indexerDir]?.trim();
+	return {
+		contractsDir:
+			rawContracts && rawContracts.length > 0
+				? path.resolve(rawContracts)
+				: path.join(repoRoot, DEFAULT_CHECKOUT_SUBDIRS.contractsDir),
+		indexerDir:
+			rawIndexer && rawIndexer.length > 0
+				? path.resolve(rawIndexer)
+				: path.join(repoRoot, DEFAULT_CHECKOUT_SUBDIRS.indexerDir),
+	};
+}

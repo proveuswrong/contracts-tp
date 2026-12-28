@@ -1,13 +1,15 @@
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createContentClient, GATEWAY_ROUTES } from "@truth-post/content";
-import type { DeploymentProfile } from "@truth-post/sdk";
+import { type DeploymentProfile, INDEXER_ROUTES } from "@truth-post/sdk";
 import {
 	DEV_PATHS,
 	DEV_RESET_TARGETS,
 	getSyntheticAccount,
+	resolveCheckoutDirs,
 	SERVICE_IDS,
 	STACK_CHAIN_ID,
 	STACK_HOST,
@@ -15,6 +17,7 @@ import {
 	type StackUrls,
 	SYNTHETIC_ACCOUNTS,
 } from "../stack-config.ts";
+import { writeJsonAtomic } from "./json-file.ts";
 import {
 	type PoolPolicyBundle,
 	verifyPolicyFixtures,
@@ -24,26 +27,31 @@ import {
 	waitForHttpHealth,
 	waitForRpcReady,
 } from "./ports.ts";
-import type {
-	ChildProcessSpec,
-	ManagedChild,
-	ProcessSupervisor,
+import {
+	type ChildProcessSpec,
+	isProcessAlive,
+	type ManagedChild,
+	type ProcessSupervisor,
 } from "./process-manager.ts";
 import {
 	type DeploymentRecord,
 	readDeploymentRecord,
 } from "./runtime-config.ts";
 
-const DEFAULT_DEPLOY_FILE = "deployment.json" as const;
+const DEFAULT_DEPLOY_FILE = path.basename(DEV_PATHS.deployment);
 const DEFAULT_DEPLOY_PROFILE: DeploymentProfile = "development";
 const DEFAULT_READY_TIMEOUT_MS = 20_000;
+const DEPLOY_LOCK_TIMEOUT_MS = 60_000;
+const DEPLOY_LOCK_POLL_MS = 100;
+const LOCK_RECORD_SEPARATOR = ":" as const;
+const LOCK_FILE_MODE = 0o600;
+const DECIMAL_RADIX = 10;
 const ERROR_OUTPUT_TAIL_CHARS = 1_500;
 const SAFE_BASENAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
 const RUNTIME_CONFIG_ENV_VAR = "TRUTH_POST_RUNTIME_CONFIG" as const;
 const RUNTIME_CONFIG_ROUTE = "/runtime-config.json" as const;
-const INDEXER_HEALTH_ROUTE = "/health" as const;
 const GATEWAY_CLI_RELATIVE_PATH = "packages/content/src/gateway.ts" as const;
-const INDEXER_CLI_RELATIVE_PATH = "packages/indexer/src/cli.ts" as const;
+const INDEXER_CLI_SUBPATH = "src/cli.ts" as const;
 const SDK_DIR_RELATIVE = "packages/sdk" as const;
 const SDK_GEN_ABIS_SUBPATH = "scripts/generate-abis.ts" as const;
 const WEB_DIR_RELATIVE = "apps/web" as const;
@@ -269,12 +277,132 @@ export async function generateSdkAbis(repoRoot: string): Promise<void> {
 	});
 }
 
+interface LockRecord {
+	readonly pid: number;
+	readonly token: string;
+	readonly raw: string;
+}
+
+async function readLockRecord(lockPath: string): Promise<LockRecord | null> {
+	let raw: string;
+	try {
+		raw = await fsp.readFile(lockPath, "utf8");
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+			return null;
+		}
+		throw error;
+	}
+	const trimmed = raw.trim();
+	const separatorIndex = trimmed.indexOf(LOCK_RECORD_SEPARATOR);
+	if (separatorIndex <= 0) {
+		return null;
+	}
+	const pid = Number.parseInt(trimmed.slice(0, separatorIndex), DECIMAL_RADIX);
+	const token = trimmed.slice(separatorIndex + LOCK_RECORD_SEPARATOR.length);
+	if (!Number.isInteger(pid) || pid <= 0 || token.length === 0) {
+		return null;
+	}
+	return { pid, token, raw: trimmed };
+}
+
+async function withDeployLock<T>(
+	lockPath: string,
+	work: () => Promise<T>,
+	timeoutMs: number = DEPLOY_LOCK_TIMEOUT_MS,
+): Promise<T> {
+	const token = crypto.randomUUID();
+	const record = `${process.pid}${LOCK_RECORD_SEPARATOR}${token}`;
+	const tempPath = `${lockPath}.${process.pid}.${token}.tmp`;
+	const deadline = Date.now() + timeoutMs;
+	let attempted = false;
+	try {
+		await fsp.writeFile(tempPath, `${record}\n`, {
+			encoding: "utf8",
+			mode: LOCK_FILE_MODE,
+		});
+		for (;;) {
+			if (attempted && Date.now() >= deadline) {
+				throw new Error(
+					`Timed out waiting for Foundry deploy lock at ${lockPath}`,
+				);
+			}
+			attempted = true;
+			try {
+				await fsp.link(tempPath, lockPath);
+				break;
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+					throw error;
+				}
+				const existing = await readLockRecord(lockPath);
+				if (existing !== null && !isProcessAlive(existing.pid)) {
+					const rechecked = await readLockRecord(lockPath);
+					if (rechecked?.raw === existing.raw) {
+						throw new Error(
+							`Stale Foundry deploy lock at ${lockPath} owned by exited PID ${existing.pid}; remove it after verifying no deploy is running`,
+						);
+					}
+					continue;
+				}
+				const remainingMs = deadline - Date.now();
+				if (remainingMs > 0) {
+					await new Promise((resolve) =>
+						setTimeout(resolve, Math.min(DEPLOY_LOCK_POLL_MS, remainingMs)),
+					);
+				}
+			}
+		}
+	} finally {
+		await fsp.unlink(tempPath).catch(() => undefined);
+	}
+
+	let result: T | undefined;
+	let workError: unknown;
+	let failed = false;
+	try {
+		result = await work();
+	} catch (error) {
+		workError = error;
+		failed = true;
+	}
+
+	let releaseError: unknown;
+	try {
+		const current = await readLockRecord(lockPath);
+		if (current?.raw === record) {
+			await fsp.unlink(lockPath);
+		}
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+			releaseError = error;
+		}
+	}
+
+	if (failed && releaseError !== undefined) {
+		throw new AggregateError(
+			[workError, releaseError],
+			"Foundry deploy failed and lock release also failed",
+		);
+	}
+	if (failed) {
+		throw workError;
+	}
+	if (releaseError !== undefined) {
+		throw releaseError;
+	}
+	return result as T;
+}
+
 export async function deployProtocol(options: {
 	readonly repoRoot: string;
 	readonly rpcUrl: string;
 	readonly profile?: DeploymentProfile;
 	readonly deploymentFile?: string;
+	readonly deploymentPath?: string;
 	readonly sender?: string;
+	readonly contractsDir?: string;
+	readonly lockTimeoutMs?: number;
 }): Promise<{
 	readonly deploymentPath: string;
 	readonly deployment: DeploymentRecord;
@@ -284,40 +412,62 @@ export async function deployProtocol(options: {
 	);
 	const profile = options.profile ?? DEFAULT_DEPLOY_PROFILE;
 	const sender = options.sender ?? getSyntheticAccount("deployer").address;
-	const contractsDir = path.join(options.repoRoot, "contracts");
+	const contractsDir = await fsp.realpath(
+		options.contractsDir ?? resolveCheckoutDirs(options.repoRoot).contractsDir,
+	);
 	const devDir = path.join(options.repoRoot, DEV_PATHS.root);
+	const forgeRootDir = path.dirname(contractsDir);
+	const forgeDevDir = path.join(forgeRootDir, DEV_PATHS.root);
 	await fsp.mkdir(devDir, { recursive: true });
+	await fsp.mkdir(forgeDevDir, { recursive: true });
 
-	await runCommand({
-		command: "forge",
-		args: ["build"],
-		cwd: contractsDir,
-		label: "forge build",
-	});
+	const deploymentPath =
+		options.deploymentPath ?? path.join(devDir, deploymentFile);
+	const lockPath = path.join(forgeRootDir, DEV_PATHS.deployLock);
+	const tempForgeFile = `.deploy-${process.pid}-${crypto.randomUUID()}.json`;
+	const tempForgeOutputPath = path.join(forgeDevDir, tempForgeFile);
 
-	await runCommand({
-		command: "forge",
-		args: [
-			"script",
-			"script/Deploy.s.sol:Deploy",
-			"--rpc-url",
-			options.rpcUrl,
-			"--broadcast",
-			"--unlocked",
-			"--sender",
-			sender,
-		],
-		cwd: contractsDir,
-		env: {
-			...process.env,
-			TRUTH_POST_PROFILE: profile,
-			TRUTH_POST_DEPLOYMENT_FILE: deploymentFile,
+	const deployment = await withDeployLock(
+		lockPath,
+		async () => {
+			try {
+				await runCommand({
+					command: "forge",
+					args: ["build"],
+					cwd: contractsDir,
+					label: "forge build",
+				});
+
+				await runCommand({
+					command: "forge",
+					args: [
+						"script",
+						"script/Deploy.s.sol:Deploy",
+						"--rpc-url",
+						options.rpcUrl,
+						"--broadcast",
+						"--unlocked",
+						"--sender",
+						sender,
+					],
+					cwd: contractsDir,
+					env: {
+						...process.env,
+						TRUTH_POST_PROFILE: profile,
+						TRUTH_POST_DEPLOYMENT_FILE: tempForgeFile,
+					},
+					label: "forge deploy",
+				});
+
+				const record = await readDeploymentRecord(tempForgeOutputPath);
+				await writeJsonAtomic(deploymentPath, record);
+				return record;
+			} finally {
+				await fsp.unlink(tempForgeOutputPath).catch(() => undefined);
+			}
 		},
-		label: "forge deploy",
-	});
-
-	const deploymentPath = path.join(devDir, deploymentFile);
-	const deployment = await readDeploymentRecord(deploymentPath);
+		options.lockTimeoutMs,
+	);
 	return { deploymentPath, deployment };
 }
 
@@ -476,17 +626,20 @@ export async function startIndexer(options: {
 	readonly deploymentPath: string;
 	readonly gatewayUrls: readonly string[];
 	readonly dataDir: string;
+	readonly indexerDir?: string;
 	readonly host?: string;
 	readonly corsOrigin?: string;
 	readonly enableFaultSwitches?: boolean;
 	readonly readyTimeoutMs?: number;
 }): Promise<ManagedChild> {
 	const host = options.host ?? STACK_HOST;
+	const indexerDir =
+		options.indexerDir ?? resolveCheckoutDirs(options.repoRoot).indexerDir;
 	await assertPortsFree([{ name: options.name, port: options.port }], host);
 	await fsp.mkdir(options.dataDir, { recursive: true });
 
 	const args = [
-		path.join(options.repoRoot, INDEXER_CLI_RELATIVE_PATH),
+		path.join(indexerDir, INDEXER_CLI_SUBPATH),
 		"--host",
 		host,
 		"--port",
@@ -510,7 +663,7 @@ export async function startIndexer(options: {
 		args.push("--enable-fault-switches");
 	}
 
-	const healthUrl = `http://${host}:${options.port}${INDEXER_HEALTH_ROUTE}`;
+	const healthUrl = `http://${host}:${options.port}${INDEXER_ROUTES.health.path}`;
 	return startSupervisedService(
 		options.supervisor,
 		{
@@ -534,6 +687,7 @@ export async function startIndexers(options: {
 	readonly rpcUrl: string;
 	readonly deploymentPath: string;
 	readonly gatewayUrls: readonly string[];
+	readonly indexerDir?: string;
 	readonly host?: string;
 	readonly dataDirs?: readonly [string, string];
 	readonly corsOrigin?: string;
@@ -555,6 +709,9 @@ export async function startIndexers(options: {
 		deploymentPath: options.deploymentPath,
 		gatewayUrls: options.gatewayUrls,
 		host,
+		...(options.indexerDir !== undefined
+			? { indexerDir: options.indexerDir }
+			: {}),
 		...(options.corsOrigin !== undefined
 			? { corsOrigin: options.corsOrigin }
 			: {}),

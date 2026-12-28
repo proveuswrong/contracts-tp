@@ -5,6 +5,7 @@
 	"exports": {
 		"./config": "./stack-config.ts",
 		"./services": "./lib/services.ts",
+		"./runner": "./lib/stack-runner.ts",
 		"./faults": "./lib/faults.ts",
 		"./process-manager": "./lib/process-manager.ts",
 		"./ports": "./lib/ports.ts",
@@ -15,6 +16,7 @@
 	"scripts": {
 		"typecheck": "tsc --noEmit",
 		"test": "node --test '**/*.test.ts'",
+		"dev": "node dev.ts",
 		"stack:reset": "node reset.ts",
 		"stack:time": "node time.ts",
 		"stack:fault": "node fault.ts"
