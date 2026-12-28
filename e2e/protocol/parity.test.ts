@@ -98,6 +98,13 @@ async function compareSnapshot(
 				details.push(served);
 				assert.deepEqual(served.claim, claim);
 				assert.equal(served.currentBlock, block);
+				const adjudication = await sdk.readClaimAdjudication(
+					source,
+					claimId,
+					block,
+				);
+				const { challenges, disputes, evidence } = served;
+				assert.deepEqual({ challenges, disputes, evidence }, adjudication);
 				assert.deepEqual(
 					served.pool,
 					await sdk.readPool(source, poolId, block),
