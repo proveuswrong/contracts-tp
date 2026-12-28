@@ -112,6 +112,11 @@ reading page works with no wallet.
 Reading pages and actions both build on `apps/web/src/ui`, the shared accessible primitives; its
 `ToastProvider` owns the transient notifications and their expiry.
 
+`packages/sdk/scripts/generate-abis.ts` builds the browser-safe `@truth-post/sdk/abis`
+module from Foundry contract artifacts and the Solidity enumerations in their source files.
+It checks source hashes against build metadata before emitting the application binary
+interfaces and enum ordinals, so readers and writers share the same encoding.
+
 The browser-safe `@truth-post/sdk` entry point exports the transaction and hash functions from
 `packages/sdk/src/write`. The ballot form verifies new and recovered openings against the chosen
 network, engine and curator locally. Commitment and leak hashes use the encoding generated
