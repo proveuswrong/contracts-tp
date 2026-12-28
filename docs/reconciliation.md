@@ -39,6 +39,8 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Accuracy appeal crowdfunding | OPEN (O-2) | BP L1368-1372 forbids a Truth Post appeal layer; Kleros v1 has no side crowdfunding |
 | Ruling 0 (refusal to arbitrate) | OPEN (O-12) | BP L1334 defines two rulings only |
 | Evidence window end | OPEN (O-8) | BP L419 |
+| `Evidence` keyed by dispute (BP L1336) | RB | ERC-1497 keys `Evidence` by evidence group, and `Dispute` links the group (BP L1337), so each challenge has a group from filing and queued-challenge evidence is emitted on it |
+| Pre-challenge author evidence in a later dispute | OPEN (O-17) | BP L404 allows it but gives it no group |
 | Arbitration cost drift for queued challenges | OPEN (O-13) | BP L923, L927 |
 | One MetaEvidence per pool | RB | BP L1338 |
 | Queue cancellation window | RB | BP L927, L929-930 |
