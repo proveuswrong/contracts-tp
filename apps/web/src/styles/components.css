@@ -118,6 +118,7 @@
 
 .field {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--space-1);
 	margin-bottom: var(--space-4);
 	font-family: var(--font-sans);
@@ -150,6 +151,7 @@
 	background: var(--paper-raised);
 	color: var(--ink);
 	min-height: 2.75rem;
+	min-width: 0;
 }
 
 .field [aria-invalid="true"] {
