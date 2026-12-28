@@ -1,9 +1,0 @@
-packages:
-  - packages/*
-  - apps/*
-  - e2e
-  - scripts
-minimumReleaseAge: 17280
-catalog:
-  viem: 2.58.13
-useNodeVersion: 24.22.3

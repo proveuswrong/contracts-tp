@@ -23,6 +23,10 @@ across sources or sections are separate checks, not distinct features or tests.
   a provisional behavior. Not-applicable records a scope exclusion.
   A module name is a target until replaced with an implementation path. Test references give
   the file and case name; a mock-provider case checks only the local adapter boundary.
+  The implementation is three repositories and this matrix lists only the modules and tests kept
+  in this one. A cell entry `see indexer` or `see webapp` means that repository holds further
+  evidence for the obligation: its evidence index lists the modules and tests under the same
+  identifier.
   Cases on planned or implemented rows cover part of a rule, such as refunds but not jury fees.
 
 Run `node docs/traceability.mjs` after edits to validate identifiers and refresh the table.
