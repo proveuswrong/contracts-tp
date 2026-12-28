@@ -25,7 +25,8 @@ production readiness. Source abbreviations (FP, BP) and line citations (`L`) are
 ## Deterrence and adjudication
 
 - Leak reports change ownership between addresses but do not penalize a coalition: a leaker and a
-  cooperating reporter, possibly one actor, keep their combined tokens and fee (BP L1235).
+  cooperating reporter, possibly one actor or the accused itself, keep their combined tokens and fee,
+  and an early self-report pre-empts any later honest report (BP L1235; `reconciliation.md`).
 - Capture resistance of the external court is conditional on its token market and an attacker's
   budget; nothing here is a protocol-level guarantee against capture (BP L1328).
 - Appeals do not guarantee correction: neither sufficient funding nor a larger jury does, an unopposed

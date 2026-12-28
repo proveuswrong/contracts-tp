@@ -79,6 +79,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Gap | Class | Basis and applicability |
 |---|---|---|
 | Leak-proof construction and the mempool front-running hazard | OPEN (O-5) | FP L333-341, L513; BP L1395. Lead ruling: implement FP literally and leave the deadline change to the author. #209 makes the leak proof reveal-independent, and BP sets the news leak multiplier; implemented as RL-8 |
+| Self-report of a leak (reporter is the accused curator) | RB | No identity exclusion is imposed, and a coalition, including one actor with two addresses, keeps the transferred tokens and fee (BP L1235; FP L341). A self-report is the single-address case: its net leak penalty is zero and its earlier registration outranks a later honest report. FP L333 requires independent possession only in the sense of not learning the opening from public data. Recorded as a limitation |
 | Leak penalty enforcement moment | OPEN (O-16) | FP L341 acknowledges the withdrawal window before enforcement without fixing when enforcement happens |
 | Stake finalization (`Pending -> Active`) | OPEN (O-6) | BP L805, L952 |
 | Auto-exit after missed rounds | OPEN (O-7) | BP L1004 is a SHOULD. Lead ruling: not implemented; non-participation events are emitted (RL-10) |
