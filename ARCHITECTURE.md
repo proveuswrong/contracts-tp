@@ -84,6 +84,7 @@ bound; once the hold has ended, the later of its key and `t_clear + cadence`), s
 `RelevanceRules` is the single definition of the quorum test, of "one cadence after an
 anchor" (hold resumption, ordinary replacement, appeal retry) and of which pool parameters
 are representable.
+Representation, timing and liveness choices are in `docs/decisions/relevance.md`.
 
 ### Appeals
 
