@@ -1,0 +1,36 @@
+{
+	"schema": "truth-post/claim-template/v1",
+	"templateVersion": 1,
+	"requiredFields": [
+		"headline",
+		"summary",
+		"propositions",
+		"timeframe",
+		"articleBodyCid",
+		"initialEvidenceCids"
+	],
+	"fieldValidationRules": {
+		"headline": {
+			"description": "Archived wire-style headline from the deprecated synthetic pool.",
+			"minLength": 10,
+			"maxLength": 140,
+			"mustBeNonEmpty": true
+		}
+	},
+	"allowedSourceClasses": ["municipal-register", "synthetic-outlet-report"],
+	"challengeabilityRequirements": {
+		"requireExplicitPropositions": true,
+		"requireTimeframe": true,
+		"requireFalsifiabilityCriteria": true,
+		"guidelines": [
+			"Legacy Wire is deprecated; new synthetic claims belong in the successor Truth Post News pool."
+		]
+	},
+	"amendmentPolicy": {
+		"allowAmendments": false,
+		"requireRevisionSummary": true,
+		"resetsCurrentRevisionAdjudication": true,
+		"preservesPriorAdjudicationHistory": true,
+		"notes": "Deprecated archive pool retained read-only for successor discovery and historical verification."
+	}
+}

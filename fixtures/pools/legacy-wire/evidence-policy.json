@@ -1,0 +1,23 @@
+{
+	"schema": "truth-post/evidence-policy/v1",
+	"policyVersion": 1,
+	"admissibleSourceClasses": ["municipal-register", "synthetic-outlet-report"],
+	"canonicalSources": [
+		{
+			"name": "Legacy Wire Synthetic Bulletin (Archived)",
+			"sourceClass": "synthetic-outlet-report",
+			"uri": "https://legacy-wire.example.invalid/archive",
+			"description": "Fictional archived news wire superseded by Truth Post News."
+		}
+	],
+	"tieBreakRules": [
+		"Official municipal notices supersede archived wire dispatches."
+	],
+	"insufficientEvidenceRule": "Unverified historical summaries without a linked record do not pass review.",
+	"nonFalsifiabilityRule": "Unverifiable commentary is debunked as NonFalsifiable.",
+	"evidenceFreshnessRules": {
+		"requireRetrievalTimestamp": true,
+		"requireOpenFileFormats": true,
+		"notes": "Archived evidence documents retain their original synthetic retrieval timestamps."
+	}
+}

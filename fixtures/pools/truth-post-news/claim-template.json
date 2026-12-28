@@ -1,0 +1,58 @@
+{
+	"schema": "truth-post/claim-template/v1",
+	"templateVersion": 1,
+	"requiredFields": [
+		"headline",
+		"summary",
+		"propositions",
+		"timeframe",
+		"articleBodyCid",
+		"initialEvidenceCids"
+	],
+	"fieldValidationRules": {
+		"headline": {
+			"description": "Concise, falsifiable headline naming the synthetic subject and action.",
+			"minLength": 12,
+			"maxLength": 160,
+			"mustBeNonEmpty": true
+		},
+		"summary": {
+			"description": "Plain-language summary of the claim scope and core evidence.",
+			"minLength": 24,
+			"maxLength": 600,
+			"mustBeNonEmpty": true
+		},
+		"propositions": {
+			"description": "At least one atomic proposition with explicit falsifiability criteria.",
+			"mustBeNonEmpty": true
+		},
+		"timeframe": {
+			"description": "Bounded reporting window with UTC timestamps or clear calendar scope.",
+			"mustBeNonEmpty": true
+		}
+	},
+	"allowedSourceClasses": [
+		"municipal-register",
+		"public-dataset",
+		"signed-official-notice",
+		"synthetic-outlet-report",
+		"independent-audit"
+	],
+	"challengeabilityRequirements": {
+		"requireExplicitPropositions": true,
+		"requireTimeframe": true,
+		"requireFalsifiabilityCriteria": true,
+		"guidelines": [
+			"State each verifiable proposition separately so challengers can target a single claim.",
+			"Avoid vague adjectives without measurable thresholds or named synthetic records.",
+			"Attach at least one content-addressed primary evidence document at publication."
+		]
+	},
+	"amendmentPolicy": {
+		"allowAmendments": true,
+		"requireRevisionSummary": true,
+		"resetsCurrentRevisionAdjudication": true,
+		"preservesPriorAdjudicationHistory": true,
+		"notes": "Amending a claim publishes a new revision manifest, invalidates the prior revision's adopted relevance score, and retains the full historical adjudication record."
+	}
+}

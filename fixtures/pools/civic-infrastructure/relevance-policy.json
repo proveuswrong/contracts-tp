@@ -1,0 +1,40 @@
+{
+	"schema": "truth-post/relevance-policy/v1",
+	"policyVersion": 1,
+	"scoringQuestion": "How materially does this synthetic infrastructure claim affect regional transit, water, or grid reliability?",
+	"scoreRange": {
+		"min": 0,
+		"max": 1,
+		"gridStep": 0.001,
+		"interpretation": "0.000 marks cosmetic or immaterial works; 1.000 marks critical regional capacity or safety changes."
+	},
+	"scoringRubric": [
+		{
+			"scoreBand": "0.000 - 0.249",
+			"minScore": 0,
+			"maxScore": 0.249,
+			"label": "Routine maintenance",
+			"description": "Minor scheduled upkeep with no expected service interruption."
+		},
+		{
+			"scoreBand": "0.250 - 0.599",
+			"minScore": 0.25,
+			"maxScore": 0.599,
+			"label": "Corridor impact",
+			"description": "Localized capacity change or schedule shift on a single synthetic route or district."
+		},
+		{
+			"scoreBand": "0.600 - 1.000",
+			"minScore": 0.6,
+			"maxScore": 1,
+			"label": "System-wide impact",
+			"description": "Major budget overrun, safety directive, or multi-corridor capacity change."
+		}
+	],
+	"timelinessRule": "Ongoing multi-quarter capital works retain relevance while milestones remain active.",
+	"commitWindowSeconds": 3600,
+	"revealWindowSeconds": 3600,
+	"coherenceRule": "Curators within the pool coherence band earn the round seat fee; outliers are slashed proportionally.",
+	"nonParticipationRule": "Missed commitments or reveals forfeit round eligibility and trigger stake slashing.",
+	"preRevealLeakRule": "Proven pre-reveal score leaks incur the pool leak slash multiplier."
+}

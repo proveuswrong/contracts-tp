@@ -125,5 +125,9 @@ local loopback service ports, `.dev/` runtime paths and development timing defau
 deterministic Anvil test accounts derived in `scripts/synthetic-accounts.ts`. Only `scripts` and
 `e2e` import this module; gateways and indexers receive endpoints via CLI flags, and `apps/web`
 reads the generated runtime configuration file so the interface remains independent of the stack.
-`scripts/lib/` owns port readiness probes, Anvil JSON-RPC time travel and validated, atomic
-runtime-config generation for the file read by `apps/web`.
+`scripts/lib/` owns port readiness probes, Anvil JSON-RPC time travel, validated atomic
+runtime-config generation for the file read by `apps/web`, and pool policy-fixture hashing.
+`fixtures/pools/` holds the synthetic pool policy documents (`truth-post-news`,
+`civic-infrastructure`, `legacy-wire`); `scripts/lib/policy-fixtures.ts` derives each pool's
+`pool-package.json` and `fixtures/policy-refs.json` (consumed by Foundry deployment) from those
+documents via `@truth-post/content` so content identifiers and hashes stay single-sourced.

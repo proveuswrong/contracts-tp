@@ -1,0 +1,53 @@
+{
+	"schema": "truth-post/claim-template/v1",
+	"templateVersion": 1,
+	"requiredFields": [
+		"headline",
+		"summary",
+		"propositions",
+		"timeframe",
+		"geography",
+		"articleBodyCid",
+		"initialEvidenceCids"
+	],
+	"fieldValidationRules": {
+		"headline": {
+			"description": "Headline naming the fictional civic asset, project milestone, or metric.",
+			"minLength": 12,
+			"maxLength": 160,
+			"mustBeNonEmpty": true
+		},
+		"geography": {
+			"description": "Named synthetic district, corridor, or municipal utility zone.",
+			"minLength": 3,
+			"maxLength": 120,
+			"mustBeNonEmpty": true
+		},
+		"propositions": {
+			"description": "Quantitative project schedule, budget, or service-level propositions.",
+			"mustBeNonEmpty": true
+		}
+	},
+	"allowedSourceClasses": [
+		"engineering-inspection",
+		"municipal-register",
+		"public-dataset",
+		"independent-audit"
+	],
+	"challengeabilityRequirements": {
+		"requireExplicitPropositions": true,
+		"requireTimeframe": true,
+		"requireFalsifiabilityCriteria": true,
+		"guidelines": [
+			"Cite the exact synthetic contract identifier, route number, or substation code.",
+			"State numeric tolerances for cost, schedule, or capacity figures."
+		]
+	},
+	"amendmentPolicy": {
+		"allowAmendments": true,
+		"requireRevisionSummary": true,
+		"resetsCurrentRevisionAdjudication": true,
+		"preservesPriorAdjudicationHistory": true,
+		"notes": "Updated inspection schedules require a new revision and re-assessment before carrying a relevance score."
+	}
+}

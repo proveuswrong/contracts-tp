@@ -1,0 +1,36 @@
+{
+	"schema": "truth-post/evidence-policy/v1",
+	"policyVersion": 1,
+	"admissibleSourceClasses": [
+		"engineering-inspection",
+		"municipal-register",
+		"public-dataset",
+		"independent-audit"
+	],
+	"canonicalSources": [
+		{
+			"name": "Bayside Transit Capital Ledger (Synthetic)",
+			"sourceClass": "municipal-register",
+			"uri": "https://transit.bayside.example.invalid/ledger",
+			"description": "Fictional capital-works register tracking synthetic rail, bridge, and ferry milestones."
+		},
+		{
+			"name": "Harbor Grid Telemetry Board (Synthetic)",
+			"sourceClass": "public-dataset",
+			"uri": "https://grid.harbor.example.invalid/metrics",
+			"description": "Fictional open-format substation load and outage log."
+		}
+	],
+	"tieBreakRules": [
+		"Signed engineering inspection logs supersede press briefings.",
+		"Audited capital expenditure ledgers outweigh provisional contractor estimates."
+	],
+	"insufficientEvidenceRule": "Claims citing unlogged verbal contractor updates without documentary records fail template review.",
+	"nonFalsifiabilityRule": "Open-ended quality claims without a measurable capacity, schedule, or cost threshold are NonFalsifiable.",
+	"evidenceFreshnessRules": {
+		"maxAgeDaysForBreakingNews": 90,
+		"requireRetrievalTimestamp": true,
+		"requireOpenFileFormats": true,
+		"notes": "Capital-works evidence remains admissible across quarterly inspection cycles when retrieval timestamps are recorded."
+	}
+}

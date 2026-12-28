@@ -1,0 +1,23 @@
+{
+	"slug": "truth-post-news",
+	"name": "Truth Post News (Synthetic Local)",
+	"topicDescription": "Synthetic local-development news pool featuring invented outlets (Meridian Dispatch, Harborline Chronicle) and fictional municipal and science reports.",
+	"packageHash": "0xba804a8301a3786569622f732ba5f8386637e212cabcb1fce72a197d2c32cd6a",
+	"claimTemplate": {
+		"version": 1,
+		"cid": "bafkreibwejsivdo6xbq6mhlii6np2xz542qub7lnfan3s4lyzkz52qnj6i",
+		"contentHash": "0x3622648a8ddeb861e61d68479afd5f3de6a140fd6d281bb97178cab3dd41a9f2"
+	},
+	"evidencePolicy": {
+		"version": 1,
+		"cid": "bafkreigolwc4c6ckc73betedrzjh7pza4t2zaklnsnwgj6n53me766xnae",
+		"contentHash": "0xce5d85c1784a17f6124c838e527fbf20e4f590296d936c64f9bddb09ff7aed01"
+	},
+	"relevancePolicy": {
+		"version": 1,
+		"cid": "bafkreidbnkrioxylnshayffdfvosmtkv2zd4xgnbgaxfjxhatgcljrkrrq",
+		"contentHash": "0x616aa2875f0b6c8e0c14a32d5d264d55d647cb99a1302e54dce09984b4c5518c",
+		"commitWindowSeconds": 3600,
+		"revealWindowSeconds": 3600
+	}
+}

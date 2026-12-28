@@ -1,0 +1,33 @@
+{
+	"schema": "truth-post/relevance-policy/v1",
+	"policyVersion": 1,
+	"scoringQuestion": "How relevant was this archived synthetic dispatch during the Legacy Wire operating period?",
+	"scoreRange": {
+		"min": 0,
+		"max": 1,
+		"gridStep": 0.001,
+		"interpretation": "Archived relevance rubric preserved for historical scores; active scoring occurs in the successor pool."
+	},
+	"scoringRubric": [
+		{
+			"scoreBand": "0.000 - 0.499",
+			"minScore": 0,
+			"maxScore": 0.499,
+			"label": "Low archive relevance",
+			"description": "Minor historical synthetic bulletin."
+		},
+		{
+			"scoreBand": "0.500 - 1.000",
+			"minScore": 0.5,
+			"maxScore": 1,
+			"label": "High archive relevance",
+			"description": "Notable historical synthetic report retained for reference."
+		}
+	],
+	"timelinessRule": "No new ordinary rounds are scheduled once the pool is deprecated.",
+	"commitWindowSeconds": 3600,
+	"revealWindowSeconds": 3600,
+	"coherenceRule": "Historical rounds followed the standard median coherence rule.",
+	"nonParticipationRule": "Historical rounds penalized missed commitments and reveals.",
+	"preRevealLeakRule": "Historical rounds penalized proven pre-reveal leaks."
+}

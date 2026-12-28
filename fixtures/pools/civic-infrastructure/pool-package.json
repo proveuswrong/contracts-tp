@@ -1,0 +1,21 @@
+{
+	"schema": "truth-post/pool-package/v1",
+	"slug": "civic-infrastructure",
+	"name": "Civic Infrastructure Monitor (Synthetic Local)",
+	"topicDescription": "Alternative synthetic pool with distinct staking, cadence, and relevance rubric parameters focused on fictional regional transit and utility projects.",
+	"claimTemplate": {
+		"version": 1,
+		"cid": "bafkreiend4oq6fw5crg2fzw74uhpymarfj5ny5u3b66mtdrrvy3lxyi5oy",
+		"contentHash": "0x8d1f1d0f16dd144da2e6dfe50efc30112a7adc769b0fbcc98e31ae36bbe11d76"
+	},
+	"evidencePolicy": {
+		"version": 1,
+		"cid": "bafkreihxnjx3vwpuoucuiejueipv2u5k5vezob3nm5hbagt7agdw33zza4",
+		"contentHash": "0xf76a6fbad9f47505441134221f5d53aaed4997076d674e101a7f01876def3907"
+	},
+	"relevancePolicy": {
+		"version": 1,
+		"cid": "bafkreiatwwbk6vdoljyh2276de43pfamyixqop4ep2no3iipasjymf4fye",
+		"contentHash": "0x13b582af546e5a707d6bfe1939b7940cc22f073f847e9aeda10f0493861785c1"
+	}
+}

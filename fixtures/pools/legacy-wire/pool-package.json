@@ -1,0 +1,21 @@
+{
+	"schema": "truth-post/pool-package/v1",
+	"slug": "legacy-wire",
+	"name": "Legacy Wire Archive (Synthetic Deprecated Pool)",
+	"topicDescription": "Deprecated synthetic news pool superseded by Truth Post News to exercise successor-pool discovery and archival reading.",
+	"claimTemplate": {
+		"version": 1,
+		"cid": "bafkreifqryfwnswqfs346lw5q3shvp3lmlznay76wkhuoplrn56mtf2w34",
+		"contentHash": "0xb08e0b66cad02cb7cf2edd86e47abf6b62f2d063feb28f473d716f7cc99756df"
+	},
+	"evidencePolicy": {
+		"version": 1,
+		"cid": "bafkreidsrrthlxx2ebbfdck7gtctjvnvlxus2alppwxctqdcevpsntjt3e",
+		"contentHash": "0x728c6675defa204251895f34c534d5b55de92d016f7dae29c062255f26cd33d9"
+	},
+	"relevancePolicy": {
+		"version": 1,
+		"cid": "bafkreih7j6c6epdvafhzcassgonkkbuunsvwm2kaiyopptef2y5daewr54",
+		"contentHash": "0xff4f85e23c75014f910252339aa506946cab666940461cf7cc85d63a3012d1ef"
+	}
+}

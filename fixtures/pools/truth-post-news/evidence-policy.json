@@ -1,0 +1,44 @@
+{
+	"schema": "truth-post/evidence-policy/v1",
+	"policyVersion": 1,
+	"admissibleSourceClasses": [
+		"municipal-register",
+		"public-dataset",
+		"signed-official-notice",
+		"synthetic-outlet-report",
+		"independent-audit"
+	],
+	"canonicalSources": [
+		{
+			"name": "Portside Municipal Gazette (Synthetic)",
+			"sourceClass": "municipal-register",
+			"uri": "https://gazette.portside.example.invalid/records",
+			"description": "Fictional city register for municipal ordinances, transit budgets, and port disclosures."
+		},
+		{
+			"name": "Northbay Open Telemetry Archive (Synthetic)",
+			"sourceClass": "public-dataset",
+			"uri": "https://telemetry.northbay.example.invalid/datasets",
+			"description": "Fictional open-format environmental and utility measurement archive."
+		},
+		{
+			"name": "Meridian Dispatch Reference Desk (Synthetic)",
+			"sourceClass": "synthetic-outlet-report",
+			"uri": "https://meridian.example.invalid/archive",
+			"description": "Invented local newsroom used exclusively for synthetic reference-stack fixtures."
+		}
+	],
+	"tieBreakRules": [
+		"Primary municipal registers and signed notices outweigh secondary summaries.",
+		"Later official corrections supersede earlier preliminary releases when both are authenticated.",
+		"Raw open-format datasets with reproducible hashes outweigh unverified transcriptions."
+	],
+	"insufficientEvidenceRule": "If neither author nor challenger supplies verifiable records resolving the challenged proposition, the claim fails only when the template required primary proof at publication.",
+	"nonFalsifiabilityRule": "A claim whose central proposition lacks any observable condition that could refute it is debunked under NonFalsifiable.",
+	"evidenceFreshnessRules": {
+		"maxAgeDaysForBreakingNews": 30,
+		"requireRetrievalTimestamp": true,
+		"requireOpenFileFormats": true,
+		"notes": "All synthetic fixture evidence items record ISO-8601 publication and retrieval timestamps in open JSON or plain-text formats."
+	}
+}
