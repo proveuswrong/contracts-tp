@@ -88,11 +88,15 @@ representation choices are in `docs/decisions/appeals.md`.
 `packages/content` owns deterministic RFC 8785 canonical JSON, Web Crypto SHA-256 hashing,
 IPFS CIDv1 (raw codec, sha2-256 multihash, lowercase base32) mapped 1-to-1 with on-chain `bytes32`
 content hashes, single-source schemas and validators for the policy stack and claim documents, the
-default news pool policy bundle, and non-blocking semantic linting (`@truth-post/content`). The
-root export is browser-safe and consumed by `apps/web`, `packages/indexer`, `packages/sdk` and
-`scripts`. At its boundary, every content identifier maps losslessly to its 32-byte SHA-256 digest,
-callers verify bytes against their CID before use, and semantic lint warnings never block
-publication.
+default news pool policy bundle, non-blocking semantic linting, verified multi-gateway
+fetch/publish (`@truth-post/content`), and the local HTTP content gateway
+(`@truth-post/content/gateway`). The root export is browser-safe and consumed by `apps/web`,
+`packages/indexer`, `packages/sdk` and `scripts`. Each local gateway stores blobs in its configured
+filesystem directory (identified by a persisted `.store-id` file) and holds opt-in fault switches in
+per-process memory. At its boundary, every fetched blob is verified against its CID before use,
+every stored blob is keyed strictly by the CID of its bytes, publish redundancy groups receipts
+sharing any resolved endpoint, `storeId`, or `gatewayId` into one independent pin, and semantic lint
+warnings never block publication.
 
 ## Interface
 

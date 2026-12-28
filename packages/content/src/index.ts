@@ -19,6 +19,18 @@ export {
 	verifyBytesAgainstCid,
 } from "./cid.ts";
 export {
+	type ContentClient,
+	type ContentClientConfig,
+	ContentFetchError,
+	createContentClient,
+	type FetchAttempt,
+	type GatewayEndpoint,
+	type GatewayHealthReport,
+	type PublishFailure,
+	type PublishResult,
+	type VerifiedFetchResult,
+} from "./client.ts";
+export {
 	type AddressedDocument,
 	buildDefaultNewsPoolPackage,
 	buildPoolPackageBundle,
@@ -82,6 +94,7 @@ export {
 	lintClaimSubmission,
 	lintPolicyAgainstChain,
 } from "./lint.ts";
+export { GATEWAY_ROUTES } from "./protocol.ts";
 export {
 	type Infer,
 	type OptionalSchema,
