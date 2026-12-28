@@ -1,4 +1,8 @@
-import { ReadUnavailableError } from "@truth-post/sdk";
+import {
+	formatInteger,
+	type Provenance,
+	ReadUnavailableError,
+} from "@truth-post/sdk";
 import { Notice } from "../ui/index.ts";
 
 function reasonOf(error: unknown): string {
@@ -46,10 +50,34 @@ function SourcesFailure({
 	);
 }
 
-export function NotFound({ what }: { what: string }) {
+/**
+ * A record the answering source does not have. With its provenance the notice names that source
+ * and the block it had read to, since a record created after that block may exist but is unseen;
+ * without provenance the identifier itself is invalid.
+ */
+export function NotFound({
+	what,
+	provenance,
+}: {
+	what: string;
+	provenance?: Provenance;
+}) {
+	const freshness = provenance?.freshness;
 	return (
 		<Notice tone="neutral" title={`${what} not found`}>
-			<p>No record with this identifier exists in this deployment.</p>
+			{provenance ? (
+				<p>
+					{provenance.label} has no record with this identifier in this
+					deployment
+					{freshness ? (
+						<> as of block {formatInteger(freshness.headBlock)}</>
+					) : null}
+					. A record created after the last block it has read is not shown until
+					a source reads it.
+				</p>
+			) : (
+				<p>This is not a valid identifier for a record in this deployment.</p>
+			)}
 		</Notice>
 	);
 }

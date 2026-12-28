@@ -436,7 +436,8 @@ export function RoundPage({ params }: RouteProps) {
 		return <ReadFailure error={detail.error} what="The round" />;
 	const data = detail.data;
 	const round = data?.rounds.find((candidate) => candidate.roundId === roundId);
-	if (!data || !round) return <NotFound what="Round" />;
+	if (!data || !round)
+		return <NotFound what="Round" provenance={detail.provenance} />;
 	const status = ROUND_STATUS[round.status];
 	return (
 		<div aria-busy={detail.refreshing}>

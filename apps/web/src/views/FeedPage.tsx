@@ -242,7 +242,8 @@ export function FeedPage({
 	if (pool.state === "loading") return <Loading what="pool" />;
 	if (pool.state === "error")
 		return <ReadFailure error={pool.error} what="The pool" />;
-	if (pool.data === null) return <NotFound what="Pool" />;
+	if (pool.data === null)
+		return <NotFound what="Pool" provenance={pool.provenance} />;
 	const order = orderFromQuery(query);
 	return (
 		<>

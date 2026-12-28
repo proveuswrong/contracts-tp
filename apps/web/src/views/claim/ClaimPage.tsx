@@ -179,7 +179,8 @@ export function ClaimPage({ params }: RouteProps) {
 	if (detail.state === "loading") return <Loading what="claim" />;
 	if (detail.state === "error")
 		return <ReadFailure error={detail.error} what="The claim" />;
-	if (detail.data === null) return <NotFound what="Claim" />;
+	if (detail.data === null)
+		return <NotFound what="Claim" provenance={detail.provenance} />;
 	return (
 		<div aria-busy={detail.refreshing}>
 			<DataSources answer={detail} />

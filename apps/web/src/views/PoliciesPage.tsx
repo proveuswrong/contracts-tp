@@ -328,7 +328,8 @@ export function PoliciesPage({ params }: RouteProps) {
 	if (record.state === "loading") return <Loading what="policies" />;
 	if (record.state === "error")
 		return <ReadFailure error={record.error} what="The pool" />;
-	if (record.data === null) return <NotFound what="Pool" />;
+	if (record.data === null)
+		return <NotFound what="Pool" provenance={record.provenance} />;
 	const { pool } = record.data;
 	return (
 		<>
