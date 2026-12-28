@@ -15,7 +15,6 @@ import { createProcessSupervisor } from "@truth-post/stack/process-manager";
 import { seedScenario } from "@truth-post/stack/seed";
 import {
 	deployProtocol,
-	publishPolicyFixturesToGateways,
 	resolveRepoRoot,
 	startAnvilChain,
 	startGateways,
@@ -42,7 +41,6 @@ export async function protocolStack(t: TestContext) {
 	const dev = path.join(repoRoot, DEV_PATHS.root);
 	await mkdir(dev, { recursive: true });
 	const scratch = await mkdtemp(path.join(dev, "protocol-"));
-	const deploymentFile = `${path.basename(scratch)}.json`;
 	const supervisor = createProcessSupervisor({
 		stateDir: path.join(scratch, DEV_PATHS.stateDir),
 		logsDir: path.join(scratch, DEV_PATHS.logsDir),
@@ -51,7 +49,6 @@ export async function protocolStack(t: TestContext) {
 	t.after(async () => {
 		await supervisor.stopAll();
 		uninstall();
-		await rm(path.join(dev, deploymentFile), { force: true });
 		await rm(scratch, { force: true, recursive: true });
 	});
 	const ports = await privatePorts();
@@ -61,7 +58,7 @@ export async function protocolStack(t: TestContext) {
 		repoRoot,
 		rpcUrl: urls.rpc,
 		profile: "development",
-		deploymentFile,
+		deploymentPath: path.join(scratch, DEV_PATHS.deployment),
 	});
 	await startGateways({
 		supervisor,
@@ -72,7 +69,6 @@ export async function protocolStack(t: TestContext) {
 			path.join(scratch, DEV_PATHS.gatewaySecondaryStore),
 		],
 	});
-	await publishPolicyFixturesToGateways(repoRoot, urls);
 	await symlink(
 		path.join(repoRoot, FIXTURE_PATHS.root),
 		path.join(scratch, FIXTURE_PATHS.root),
