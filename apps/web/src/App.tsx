@@ -20,6 +20,7 @@ import { Notice, ToastProvider } from "./ui/index.ts";
 import { ClaimPage } from "./views/claim/ClaimPage.tsx";
 import { DirectoryPage } from "./views/DirectoryPage.tsx";
 import { FeedPage } from "./views/FeedPage.tsx";
+import { PoolHealthPage, StatusPage } from "./views/HealthPages.tsx";
 import { PoliciesPage } from "./views/PoliciesPage.tsx";
 import { RoundPage } from "./views/RoundPage.tsx";
 
@@ -44,6 +45,8 @@ const READING_ROUTES: readonly RouteDefinition[] = [
 	readingRoute("claim", ClaimPage),
 	readingRoute("round", RoundPage),
 	readingRoute("policies", PoliciesPage),
+	readingRoute("health", PoolHealthPage),
+	readingRoute("status", StatusPage),
 ];
 const FEED_ROUTE = feedRoute(MAIN_FEED);
 

@@ -14,9 +14,11 @@ the document root's theme.
 the content client over the configured gateways, and each result names the source that answered.
 `apps/web/src/App.tsx` composes them: no page renders until that record has loaded and validated;
 otherwise the reader sees why and how the stack provides it. With no indexer
-answering, a feed page says so instead of assembling a partial chain view. Documents are
+answering, a feed or pool health page says so instead of assembling a partial chain view. Documents are
 fetched by the identifiers on the chain record; one that cannot be fetched and verified is
-reported in place and never hides that record.
+reported in place and never hides that record. The system status and pool health pages
+probe every configured indexer and gateway on its own, outside failover, so a reader can see
+which one is not answering.
 
 `apps/web/src/actions/index.ts` registers wallet and transaction providers, pool creation,
 authoring and curation routes, and contextual pool, claim, challenge, round and appeal panels

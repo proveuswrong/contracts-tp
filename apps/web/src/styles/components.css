@@ -358,6 +358,18 @@
 	margin-bottom: var(--space-4);
 }
 
+.table-wrap :is(td, tbody th) {
+	overflow-wrap: anywhere;
+}
+
+.table-wrap :is(th, td):first-child {
+	padding-inline-start: 0;
+}
+
+.table-wrap :is(th, td):last-child {
+	padding-inline-end: 0;
+}
+
 .timeline {
 	--timeline-marker: 1.25rem;
 	--timeline-marker-offset: 0.15rem;

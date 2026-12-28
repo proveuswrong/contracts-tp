@@ -21,7 +21,7 @@ import {
 import { Slot } from "../shell/actionMount.tsx";
 import { DataSources } from "../shell/DataSources.tsx";
 import { useShell } from "../shell/ShellContext.tsx";
-import { useRead } from "../shell/useRead.ts";
+import { INDEXER_ONLY, useRead } from "../shell/useRead.ts";
 import { classes } from "../ui/classes.ts";
 import {
 	ConfidenceValue,
@@ -33,8 +33,6 @@ import {
 import { fallbackHeadline, useClaimManifest } from "./ClaimHeadline.tsx";
 import { PoolHeader } from "./PoolHeader.tsx";
 import { Loading, NotFound, ReadFailure } from "./ReadFailure.tsx";
-
-const INDEXER_ONLY = { indexerOnly: true };
 
 type FeedSpec = {
 	dek: string;

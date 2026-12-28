@@ -12,6 +12,9 @@ export type ReadAnswer<T> = {
 export type ReadState<T> =
 	{ state: "loading" } | { state: "error"; error: unknown } | ReadAnswer<T>;
 
+/** For reads only an indexer can answer, such as ranked feeds and pool health. */
+export const INDEXER_ONLY: ReadRequirement = { indexerOnly: true };
+
 /** The values a read depends on; the read is repeated whenever one of them changes. */
 export type ReadKey = readonly (string | bigint | null)[];
 

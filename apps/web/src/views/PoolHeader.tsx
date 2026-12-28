@@ -39,9 +39,10 @@ export function DeprecatedPoolNotice({ pool }: { pool: Pool }) {
 	);
 }
 
+const POOL_RECORD_PAGES = ["policies", "health"] as const;
+
 export function PoolHeader({ pool, title }: { pool: Pool; title?: string }) {
 	const { location } = useRouter();
-	const policiesPath = poolSubPath(PATTERN.policies, pool.poolId);
 	return (
 		<header className="page-header">
 			<p className="kicker">
@@ -69,9 +70,14 @@ export function PoolHeader({ pool, title }: { pool: Pool; title?: string }) {
 			</nav>
 			<p className="cluster meta">
 				<Link to={authorPath(pool.poolId)}>Post a claim in this pool</Link>
-				<Link to={policiesPath} current={location.pathname === policiesPath}>
-					{PAGE_TITLE.policies}
-				</Link>
+				{POOL_RECORD_PAGES.map((page) => {
+					const to = poolSubPath(PATTERN[page], pool.poolId);
+					return (
+						<Link key={page} to={to} current={location.pathname === to}>
+							{PAGE_TITLE[page]}
+						</Link>
+					);
+				})}
 			</p>
 		</header>
 	);
