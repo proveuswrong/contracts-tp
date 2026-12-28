@@ -5,14 +5,19 @@
 	"exports": {
 		"./config": "./stack-config.ts",
 		"./services": "./lib/services.ts",
+		"./faults": "./lib/faults.ts",
 		"./process-manager": "./lib/process-manager.ts",
 		"./ports": "./lib/ports.ts",
 		"./rpc": "./lib/rpc.ts",
-		"./runtime-config": "./lib/runtime-config.ts"
+		"./runtime-config": "./lib/runtime-config.ts",
+		"./seed": "./seed/index.ts"
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit",
-		"test": "node --test '**/*.test.ts'"
+		"test": "node --test '**/*.test.ts'",
+		"stack:reset": "node reset.ts",
+		"stack:time": "node time.ts",
+		"stack:fault": "node fault.ts"
 	},
 	"dependencies": {
 		"@truth-post/content": "workspace:*",

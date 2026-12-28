@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import fsp from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { createContentClient, GATEWAY_ROUTES } from "@truth-post/content";
 import type { DeploymentProfile } from "@truth-post/sdk";
 import {
@@ -60,6 +61,19 @@ export const SERVICE_NAMES = {
 
 export function resolveRepoRoot(): string {
 	return path.resolve(import.meta.dirname, "../..");
+}
+
+export function runCliMain(
+	importMetaUrl: string,
+	main: () => Promise<void>,
+): void {
+	if (process.argv[1] && fileURLToPath(importMetaUrl) === process.argv[1]) {
+		main().catch((error: unknown) => {
+			const message = error instanceof Error ? error.message : String(error);
+			process.stderr.write(`${message}\n`);
+			process.exitCode = 1;
+		});
+	}
 }
 
 function validateDeploymentBasename(fileName: string): string {
