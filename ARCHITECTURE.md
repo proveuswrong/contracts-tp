@@ -35,6 +35,12 @@ asset slashed or redistributed for coherence, non-participation and leaks.
 trigger calls the receiver with a fixed gas operand and reverts before calling when that gas
 cannot be forwarded, so each receiver's gas use is bounded and a caller cannot fake a rejection.
 
+### Deployment
+
+`contracts/script/NewsPool.sol` builds the local news pool from `fixtures/policy-refs.json`.
+The reference profile uses illustrative parameters, not validated economics. Development shortens
+selected windows without changing the policy package, stake, penalties or fees.
+
 ### Accuracy
 
 The news pool registry fixes three policy references and pool economics. At creation it checks
