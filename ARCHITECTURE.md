@@ -104,6 +104,10 @@ content manifests when none is. Feed eligibility and ranking are computed by one
 client library, which both the indexer and the fallback path call. Content is fetched from any
 configured gateway and verified against its identifier before use.
 
+`packages/sdk` (`@truth-post/sdk`, browser-safe root export plus `@truth-post/sdk/node` for file
+loading) owns the shared deployment-keyed read-model types, `DeploymentConfig` validation, protocol
+constants and exact-fraction arithmetic with truncating display formatting.
+
 ## Local stack
 
 `scripts/stack-config.ts` (exported as `@truth-post/stack/config`) is the single definition of

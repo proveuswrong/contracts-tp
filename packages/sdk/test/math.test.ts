@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { etherUnits } from "viem";
+import {
+	assertProposalHundredths,
+	assertReportThousandths,
+	BPS,
+	compareFractions,
+	deriveRoundRewardFloorWei,
+	formatFraction,
+	formatFractionParts,
+	formatUnits,
+	fraction,
+	fractionToNumber,
+	gcd,
+	multiplyFractions,
+	PROPOSAL_GRID,
+	quoteChallengePricing,
+	REPORT_GRID,
+	WAD,
+} from "../src/index.ts";
+
+describe("exact fraction arithmetic", () => {
+	it("rejects non-positive denominators", () => {
+		assert.equal(gcd(0n, 0n), 0n);
+		assert.throws(() => fraction(1n, 0n), RangeError);
+		assert.throws(() => fraction(1n, -5n), RangeError);
+		assert.throws(
+			() =>
+				compareFractions(
+					{ numerator: 1n, denominator: -2n },
+					{ numerator: 0n, denominator: 1n },
+				),
+			RangeError,
+		);
+		assert.throws(
+			() =>
+				multiplyFractions(
+					{ numerator: 1n, denominator: -2n },
+					{ numerator: 1n, denominator: -3n },
+				),
+			RangeError,
+		);
+	});
+
+	it("orders exact fractions without floating-point loss", () => {
+		const left = fraction(
+			1_000_000_000_000_000_001n,
+			1_000_000_000_000_000_002n,
+		);
+		const right = fraction(
+			1_000_000_000_000_000_002n,
+			1_000_000_000_000_000_003n,
+		);
+		assert.equal(compareFractions(left, right), -1);
+		assert.equal(compareFractions(right, left), 1);
+		assert.equal(compareFractions(fraction(2n, 4n), fraction(1n, 2n)), 0);
+	});
+
+	it("multiplies and reduces exact fractions", () => {
+		assert.deepEqual(multiplyFractions(fraction(6n, 10n), fraction(5n, 8n)), {
+			numerator: 3n,
+			denominator: 8n,
+		});
+		assert.deepEqual(multiplyFractions(fraction(0n, 10n), fraction(5n, 8n)), {
+			numerator: 0n,
+			denominator: 1n,
+		});
+	});
+
+	it("truncates non-terminating scores with ellipsis and renders wei exactly", () => {
+		assert.deepEqual(formatFraction({ numerator: 0n, denominator: 15_000n }), {
+			text: "0.00",
+			exact: true,
+		});
+		assert.deepEqual(
+			formatFraction({ numerator: 2_000n, denominator: 3_000n }, 2, 4),
+			{ text: "0.6666…", exact: false },
+		);
+		assert.deepEqual(
+			formatFraction({ numerator: 995n, denominator: 1_000n }, 2, 2),
+			{ text: "0.99…", exact: false },
+		);
+		assert.deepEqual(
+			formatFraction({ numerator: 3_000n, denominator: 3_000n }, 2, 4),
+			{ text: "1.00", exact: true },
+		);
+		assert.equal(
+			formatFractionParts({ numerator: 820n, denominator: 1_000n }),
+			"820 / 1,000",
+		);
+		assert.equal(formatUnits(1n, etherUnits.wei), "0.000000000000000001");
+		assert.equal(
+			formatUnits(12_500_000_000_000_000n, etherUnits.wei),
+			"0.0125",
+		);
+		assert.equal(
+			formatUnits(1_234_000_000_000_000_000_000n, etherUnits.wei),
+			"1,234",
+		);
+		assert.equal(formatUnits(-5n, 1), "-0.5");
+		assert.throws(
+			() => formatFraction({ numerator: 1n, denominator: 2n }, 4, 2),
+			RangeError,
+		);
+		assert.throws(
+			() => formatFraction({ numerator: 1n, denominator: 2n }, -1, 2),
+			RangeError,
+		);
+		assert.throws(() => formatUnits(1n, -1), RangeError);
+		assert.throws(() => formatUnits(1n, 1.5), RangeError);
+		assert.equal(
+			fractionToNumber({ numerator: 1n, denominator: 10_000_000n }),
+			1e-7,
+		);
+		assert.equal(
+			fractionToNumber({ numerator: 10n ** 303n, denominator: 1n }),
+			1e303,
+		);
+		assert.throws(
+			() => fractionToNumber({ numerator: 1n, denominator: -2n }),
+			RangeError,
+		);
+	});
+});
+
+describe("protocol math and grid validation", () => {
+	it("derives roundRewardFloorWei from target size and per-seat fee", () => {
+		const seatFee = 5_000_000_000_000_000n;
+		assert.equal(
+			deriveRoundRewardFloorWei(15, seatFee),
+			75_000_000_000_000_000n,
+		);
+		assert.throws(() => deriveRoundRewardFloorWei(0, seatFee), RangeError);
+		assert.throws(() => deriveRoundRewardFloorWei(15, 0n), RangeError);
+	});
+
+	it("quotes challenge pricing across the minChallengeStakeWei boundary", () => {
+		const params = {
+			minChallengeStakeWei: 12_500_000_000_000_000n,
+			challengeTaxBps: 50,
+		};
+		const arbFee = 10_000_000_000_000_000n;
+
+		const smallBondQuote = quoteChallengePricing(
+			20_000_000_000_000_000n,
+			params,
+			arbFee,
+		);
+		assert.equal(smallBondQuote.counterStakeWei, 12_500_000_000_000_000n);
+		assert.equal(smallBondQuote.challengeTaxWei, 100_000_000_000_000n);
+		assert.equal(
+			smallBondQuote.totalValueWei,
+			12_500_000_000_000_000n + 100_000_000_000_000n + arbFee,
+		);
+
+		const largeBondQuote = quoteChallengePricing(
+			100_000_000_000_000_000n,
+			params,
+			arbFee,
+		);
+		assert.equal(largeBondQuote.counterStakeWei, 25_000_000_000_000_000n);
+		assert.equal(largeBondQuote.challengeTaxWei, 500_000_000_000_000n);
+		assert.equal(
+			largeBondQuote.totalValueWei,
+			25_000_000_000_000_000n + 500_000_000_000_000n + arbFee,
+		);
+		assert.throws(() => quoteChallengePricing(-1n, params, arbFee), RangeError);
+		assert.throws(() => quoteChallengePricing(1n, params, -1n), RangeError);
+	});
+
+	it("enforces exact report thousandths and proposal hundredths grids", () => {
+		assert.equal(REPORT_GRID, 1_000);
+		assert.equal(PROPOSAL_GRID, 100);
+		assert.equal(BPS, 10_000n);
+		assert.equal(WAD, 10n ** 18n);
+
+		assert.doesNotThrow(() => assertReportThousandths(0));
+		assert.doesNotThrow(() => assertReportThousandths(1_000));
+		assert.throws(() => assertReportThousandths(-1), RangeError);
+		assert.throws(() => assertReportThousandths(1_001), RangeError);
+		assert.throws(() => assertReportThousandths(0.5), RangeError);
+
+		assert.doesNotThrow(() => assertProposalHundredths(0));
+		assert.doesNotThrow(() => assertProposalHundredths(100));
+		assert.throws(() => assertProposalHundredths(-1), RangeError);
+		assert.throws(() => assertProposalHundredths(101), RangeError);
+	});
+});
