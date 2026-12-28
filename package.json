@@ -1,0 +1,17 @@
+{
+  "name": "truth-post",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.34.3",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test:ts": "pnpm -r test",
+    "test:contracts": "cd contracts && forge test",
+    "lint": "biome check ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2"
+  }
+}

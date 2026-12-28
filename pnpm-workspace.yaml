@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+  - apps/*
+  - e2e
+minimumReleaseAge: 17280
+catalog:
+  viem: 2.58.13

@@ -1,0 +1,17 @@
+{
+  "name": "@truth-post/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@truth-post/content": "workspace:*",
+    "@truth-post/sdk": "workspace:*",
+    "viem": "catalog:"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

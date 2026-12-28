@@ -1,0 +1,38 @@
+# Architecture
+
+Truth Post reference implementation: bonded news claims whose accuracy is settled by external
+decentralized dispute resolution (DDR) and whose relevance is scored by drafted, staked curators.
+The specification revisions it implements are pinned in the README.
+
+## Layers
+
+| Layer | Location | Owns |
+|---|---|---|
+| Contracts | `contracts/src` | Canonical accounting and state for pools, claims, challenges, curator stake, relevance rounds, appeals, budgets and reputation |
+| Content | `packages/content` | Canonical JSON, content identifiers, the policy and manifest schemas, linting, local gateways |
+| Client library | `packages/sdk` | Contract bindings, chain reads, and the single definition of feed eligibility and ranking |
+| Indexer | `packages/indexer` | A replaceable read model rebuilt from chain events, served over HTTP |
+| Interface | `apps/web` | The reader, author, challenger and curator product; readable without a wallet |
+| End to end | `e2e`, `scripts`, `fixtures` | Local stack orchestration, synthetic fixtures, browser tests |
+
+## Contracts
+
+`contracts/src/core` is the application-neutral Decentralized Curation mechanism. It never imports
+from `contracts/src/truthpost`; an application plugs in through the interfaces in
+`contracts/src/core/interfaces`. `contracts/src/truthpost` is the news profile. `contracts/src/dev`
+holds development-only adapters (mock arbitrator, test token, block-hash randomness) and is never a
+dependency of the other two.
+
+All contracts are immutable: no owner, pause, upgrade or discretionary intervention. A pool's
+parameters and policy references never change after creation.
+
+The two assets never share a ledger. Ether funds author bonds, challenges, the pool jury-service
+budget, appeal positions and service fees. The utility token backs curator seats and is the only
+asset slashed or redistributed for coherence, non-participation and leaks.
+
+## Off-chain read path
+
+The interface reads from an indexer when one is healthy and falls back to direct chain reads plus
+content manifests when none is. Feed eligibility and ranking are computed by one function in the
+client library, which both the indexer and the fallback path call. Content is fetched from any
+configured gateway and verified against its identifier before use.
