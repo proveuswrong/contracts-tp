@@ -4,9 +4,11 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
-		"./server": "./src/server/index.ts"
+		"./server": "./src/server/index.ts",
+		"./cli": "./src/cli.ts"
 	},
 	"scripts": {
+		"start": "node src/cli.ts",
 		"typecheck": "tsc --noEmit",
 		"test": "node --test 'test/**/*.test.ts'"
 	},

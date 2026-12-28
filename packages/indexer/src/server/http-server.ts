@@ -26,11 +26,12 @@ import { type Address, isAddress } from "viem";
 import type { ContentSearchResolver } from "./content-search.ts";
 import type { ReadModel } from "./read-model.ts";
 
-const DEFAULT_HOST = "127.0.0.1";
-const DEFAULT_PORT = 28561;
-const DEFAULT_CORS_ORIGIN = "*";
+export const DEFAULT_INDEXER_HOST = "127.0.0.1";
+export const DEFAULT_INDEXER_PORT = 28561;
+export const DEFAULT_INDEXER_CORS_ORIGIN = "*";
+export const DEFAULT_ENABLE_FAULT_SWITCHES = false;
 const MAX_BODY_BYTES = 1024 * 1024;
-const UNSIGNED_INT_PATTERN = /^(0|[1-9][0-9]*)$/;
+export const UNSIGNED_INT_PATTERN = /^(0|[1-9][0-9]*)$/;
 const MIN_STALE_BLOCKS = 0;
 const PREFLIGHT_METHOD = "OPTIONS" as const;
 const ALLOWED_METHODS_HEADER = Array.from(
@@ -239,11 +240,12 @@ const ROUTE_ENTRIES = Object.entries(INDEXER_ROUTES) as readonly [
 export async function createIndexerServer(
 	options: IndexerServerOptions,
 ): Promise<IndexerServerHandle> {
-	const host = options.host ?? DEFAULT_HOST;
+	const host = options.host ?? DEFAULT_INDEXER_HOST;
 	const urlHost = formatUrlHost(host);
-	const requestedPort = options.port ?? DEFAULT_PORT;
-	const corsOrigin = options.corsOrigin ?? DEFAULT_CORS_ORIGIN;
-	const enableFaultSwitches = options.enableFaultSwitches ?? false;
+	const requestedPort = options.port ?? DEFAULT_INDEXER_PORT;
+	const corsOrigin = options.corsOrigin ?? DEFAULT_INDEXER_CORS_ORIGIN;
+	const enableFaultSwitches =
+		options.enableFaultSwitches ?? DEFAULT_ENABLE_FAULT_SWITCHES;
 	const { readModel, contentSearch, getChainHeadBlock } = options;
 
 	const initialHealth = await readModel.getHealth();
