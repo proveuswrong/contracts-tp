@@ -41,7 +41,7 @@
 	"timelinessRule": "Curators evaluate relevance as of the round's drafting timestamp; breaking synthetic events score higher than stale routine notices.",
 	"commitWindowSeconds": 3600,
 	"revealWindowSeconds": 3600,
-	"coherenceRule": "Curators whose revealed scores fall within the configured coherence band around the adopted median share the round fee and avoid incoherence slashing.",
+	"coherenceRule": "Every revealing curator earns the round seat fee; curators whose revealed scores fall within the configured coherence band around the adopted mean avoid incoherence slashing and share redistributed stake from outliers.",
 	"nonParticipationRule": "Drafted curators who fail to commit and reveal on time forfeit their round fee and incur the pool's non-participation slash.",
 	"preRevealLeakRule": "Any participant who submits a valid pre-reveal leak proof during the proof window slashes the leaking curator by the leak slash multiplier."
 }
