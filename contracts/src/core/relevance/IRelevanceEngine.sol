@@ -26,6 +26,9 @@ interface IRelevanceEngine {
         uint64 snapshotBlock,
         uint64 randomnessDeadline
     );
+    event RandomnessRequested(
+        uint256 indexed roundId, address indexed source, uint256 indexed requestId, uint256 priceWei
+    );
     event RoundDrafted(
         uint256 indexed roundId,
         bytes32 seed,
@@ -106,6 +109,8 @@ interface IRelevanceEngine {
     function settleSeats(uint256 roundId, address[] calldata curators) external;
     function settleCommittee(uint256 roundId, uint256 maxCurators) external returns (bool done);
 
+    /// @notice The random value the round's draw waits for. A round keeps the source it was opened with.
+    function randomnessOf(uint256 roundId) external view returns (bool available, bytes32 value);
     function round(uint256 roundId) external view returns (RoundView memory);
     function seat(uint256 roundId, address curator) external view returns (SeatView memory);
     function draftedCurators(uint256 roundId) external view returns (address[] memory);

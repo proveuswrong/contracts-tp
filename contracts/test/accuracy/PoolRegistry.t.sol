@@ -5,6 +5,7 @@ import {PoolFixture} from "./PoolFixture.sol";
 import {IPoolRegistry, PoolConfig, Pool, PoolStatus} from "../../src/truthpost/PoolRegistryApi.sol";
 import {PoolRegistry, APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE} from "../../src/truthpost/PoolRegistry.sol";
 import {BPS} from "../../src/core/PoolTypes.sol";
+import {AppealMath} from "../../src/core/appeals/AppealMath.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 
 contract PoolRegistryTest is PoolFixture {
@@ -20,6 +21,7 @@ contract PoolRegistryTest is PoolFixture {
         p.challenge.challengeTaxBps = uint16(bound(tax, 0, BPS));
         uint256 successor = pools.createPool(p);
         p.relevance.appealContributionMultiplierWad = APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE + 1;
+        p.relevance.ethFeePerSeatWei = 1 ether;
         vm.startPrank(creator);
         uint256 id = pools.createPool(p);
         assertNotEq(id, successor);
@@ -129,6 +131,18 @@ contract PoolRegistryTest is PoolFixture {
         _invalid(p);
         p = config(address(this));
         p.minAuthorBondWei = 0;
+        _invalid(p);
+    }
+
+    function testTheRandomnessCeilingIsWhatAnAppealCanPayUntilItsLastDraw() public {
+        PoolConfig memory p = config(address(this));
+        p.relevance.maxRandomnessFeeWei = 0;
+        _invalid(p);
+        uint256 appealSeatFees = AppealMath.seatsToReview(p.relevance.roundTargetSize) * p.relevance.ethFeePerSeatWei;
+        uint256 leftFromTwoContributions = AppealMath.CONTESTED_POSITION_COUNT * appealSeatFees - appealSeatFees;
+        p.relevance.maxRandomnessFeeWei = uint128(leftFromTwoContributions / RelevanceRules.MAX_FAILED_DRAWS);
+        pools.createPool(p);
+        ++p.relevance.maxRandomnessFeeWei;
         _invalid(p);
     }
 }

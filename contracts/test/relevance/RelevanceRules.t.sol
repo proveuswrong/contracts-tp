@@ -14,6 +14,7 @@ contract RelevanceRulesTest is Test {
         p.roundTargetSize = TARGET;
         p.seatSize = RelevanceRules.MAX_POOL_STAKE;
         p.ethFeePerSeatWei = type(uint256).max / TARGET;
+        p.maxRandomnessFeeWei = uint128(type(uint256).max % TARGET);
         p.cadenceSeconds = MAX - 2;
         p.randomnessDeadlineSeconds = MAX;
         p.commitWindowSeconds = MAX - 2;
@@ -28,7 +29,7 @@ contract RelevanceRulesTest is Test {
         assertTrue(RelevanceRules.representable(p));
         uint64 clearedAt = RelevanceRules.TIMESTAMP_HORIZON + p.appealAdmissionSeconds + p.appealFundingSeconds;
         assertEq(RelevanceRules.oneCadenceAfter(clearedAt, p.cadenceSeconds), type(uint64).max);
-        assertEq(RelevanceRules.ordinaryReservationWei(p) / TARGET, p.ethFeePerSeatWei);
+        assertEq(RelevanceRules.ordinaryReservationWei(p, p.maxRandomnessFeeWei), type(uint256).max);
     }
 
     function test_OneUnitPastAnyBoundIsRejected() public pure {
@@ -46,6 +47,9 @@ contract RelevanceRulesTest is Test {
         assertFalse(RelevanceRules.representable(p));
         p = largest();
         p.ethFeePerSeatWei += 1;
+        assertFalse(RelevanceRules.representable(p));
+        p = largest();
+        p.maxRandomnessFeeWei += 1;
         assertFalse(RelevanceRules.representable(p));
         p = largest();
         p.seatSize += 1;

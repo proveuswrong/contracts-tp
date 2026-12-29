@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {ProtocolFixture} from "./ProtocolFixture.sol";
+import {IRandomnessSource} from "../../src/core/interfaces/IRandomnessSource.sol";
 import {TestUtilityToken} from "../../src/dev/TestUtilityToken.sol";
 import {ICuratorStakeLedger} from "../../src/core/relevance/ICuratorStakeLedger.sol";
 import {IPoolBudgetLedger} from "../../src/core/relevance/IPoolBudgetLedger.sol";
@@ -38,7 +39,8 @@ abstract contract RelevanceFixture is ProtocolFixture {
         engine = IRelevanceEngine(modules.relevanceEngine);
         appeals = IAppealChains(modules.appealChains);
         curator = makeAddr("curator");
-        ordinaryReserve = RelevanceRules.ordinaryReservationWei(config.relevance);
+        ordinaryReserve =
+            RelevanceRules.ordinaryReservationWei(config.relevance, IRandomnessSource(modules.randomness).priceWei());
         ordinaryLock = RelevanceRules.seatWeight(config.relevance.roundTargetSize, config.relevance.seatSize);
     }
 

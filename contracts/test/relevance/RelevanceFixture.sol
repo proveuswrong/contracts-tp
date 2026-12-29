@@ -118,6 +118,14 @@ contract FakeAppeals {
         ++exits;
     }
 
+    function affordsRandomness(uint256, uint256) external pure returns (bool) {
+        return true;
+    }
+
+    function buyRandomness(uint256, IRandomnessSource source, uint256 priceWei) external returns (uint256) {
+        return source.request{value: priceWei}();
+    }
+
     function setUnderpay(uint256 amount) external {
         underpay = amount;
     }
@@ -249,8 +257,8 @@ abstract contract RelevanceFixture is Test {
         vm.stopPrank();
     }
 
-    function oneReservation() internal pure returns (uint256) {
-        return RelevanceRules.ordinaryReservationWei(params());
+    function oneReservation() internal view returns (uint256) {
+        return RelevanceRules.ordinaryReservationWei(params(), randomness.priceWei());
     }
 
     function fund(uint256 amount) internal {

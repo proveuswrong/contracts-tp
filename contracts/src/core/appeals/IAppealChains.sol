@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {IRandomnessBuyer} from "../interfaces/IRandomnessSource.sol";
 import {AssessmentTarget} from "../interfaces/ICurationSubject.sol";
 
 /// @notice A valid relevance ruling as issued by the relevance engine. Its score is the exact fraction
@@ -80,6 +81,7 @@ struct LevelRecord {
     uint256 nextLevelId;
     uint256 contestFeeShareWei;
     bool settled;
+    uint256 randomnessWei;
 }
 
 struct PositionRecord {
@@ -187,6 +189,7 @@ interface IAppealChainsEvents {
     event AppealRulingRecorded(
         uint256 indexed levelId, uint256 indexed nextLevelId, uint256 roundId, uint256 contestFeeShareWei
     );
+    event RandomnessBought(uint256 indexed levelId, uint256 amountWei);
     event LevelOutcomeRecorded(uint256 indexed levelId, LevelStatus status, uint64 effectiveAt);
     event TerminalExitApplied(
         uint256 indexed poolId, uint256 indexed itemId, uint256 indexed chainId, ExitEffect effect
@@ -227,6 +230,7 @@ interface IAppealChainsErrors {
     error OrdinaryRulingDuringHold(uint256 poolId, uint256 itemId);
     error PoolReservationExceedsCeiling(uint256 poolReservedWei, uint256 feeCeilingWei);
     error ContestFeeShareExceedsReserve(uint256 contestFeeShareWei, uint256 potReservedWei);
+    error RandomnessUnaffordable(uint256 levelId);
     error LevelNotSettleable(uint256 levelId);
     error NothingToCollect(uint256 contributionId);
     error TransferFailed(address receiver, uint256 amountWei);
@@ -236,14 +240,18 @@ interface IAppealChainsErrors {
 /// @notice Relevance appeal chains: admission windows, score positions, funding, outcomes, shared
 /// juries, chain finality, backer settlement and the ordinary-round hold. Every outcome is a function
 /// of recorded state and time; no transaction needs to record a closure for it to take effect.
-interface IAppealChains is IAppealChainsEvents, IAppealChainsErrors {
+interface IAppealChains is IAppealChainsEvents, IAppealChainsErrors, IRandomnessBuyer {
     function onRulingIssued(IssuedRuling calldata ruling, uint256 contestFeeShareWei) external;
 
-    /// @notice The relevance engine reports that the level's jury exhausted its draws. The level ends without a
-    /// ruling, so the score it appealed stands and every contribution to it is refundable in full.
+    /// @notice The relevance engine reports that the level's jury exhausted its draws or cannot pay for another. The level ends without a
+    /// ruling, so the score it appealed stands. Contesting positions share equally, rounded
+    /// down, what the level has left after paying for randomness; other contributions are refundable in full.
     function onJuryUndrawn(uint256 levelId) external;
 
     function onItemExited(uint256 poolId, uint256 itemId) external;
+
+    /// @notice Whether a contested level can pay `amountWei` more for randomness and still cover its jury.
+    function affordsRandomness(uint256 levelId, uint256 amountWei) external view returns (bool);
 
     /// @notice Admits the position for `proposalHundredths` if absent, open and paid at least the level's
     /// `minFirstContributionWei`, then accepts

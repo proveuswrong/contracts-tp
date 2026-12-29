@@ -42,8 +42,16 @@ production readiness. Source abbreviations (FP, BP) and line citations (`L`) are
 The local stack runs on development stand-ins, never production components: a mock arbitrator that
 anyone can drive and that is not decentralized adjudication (AC-2), an open-mint test token and a
 block-hash randomness source that a block producer can bias (RL-15). That source keeps a value only for
-`BLOCKHASH_HISTORY` blocks, so a draw that a longer emergency stop interrupts cannot be made. Anyone can cancel that attempt from its deadline on. An outcome produced through them
-is not evidence about how a real court or randomness source would behave.
+`BLOCKHASH_HISTORY` blocks, so a draw that a longer emergency stop interrupts cannot be made. Anyone can
+cancel that attempt from its deadline on. An outcome produced through these stand-ins is not evidence
+about how a real court or randomness source would behave.
+
+## Randomness
+
+`ChainlinkRandomness` depends on a service outside the protocol. A value that arrives after the round's
+deadline is not used, and its price is not returned. While Chainlink refuses requests or charges more than a
+pool's ceiling, no round of that pool opens. A contested appeal then waits with its backers' money until requests
+succeed again or a release replaces the source, unless its pot can no longer cover the jury and another draw, and it ends undrawn (RL-18).
 
 ## The power to change code
 

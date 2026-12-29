@@ -22,6 +22,7 @@ library RelevanceRules {
     }
 
     error SeatFeesUnrepresentable();
+    error ReservationUnrepresentable();
 
     /// @notice The ETH fee owed for `seats` seats; every reservation, issuance and seat fee derives from it.
     /// Reverts with `SeatFeesUnrepresentable` when it exceeds `uint256`.
@@ -48,8 +49,27 @@ library RelevanceRules {
         return seats * seatSize;
     }
 
-    function ordinaryReservationWei(RelevanceParams memory params) internal pure returns (uint256) {
-        return seatFeesWei(params, params.roundTargetSize);
+    /// @notice The seat fees of a full round and the price of its randomness.
+    function ordinaryReservationWei(RelevanceParams memory params, uint256 randomnessWei)
+        internal
+        pure
+        returns (uint256 reservation)
+    {
+        bool fits;
+        (fits, reservation) = _tryOrdinaryReservationWei(params, randomnessWei);
+        if (!fits) revert ReservationUnrepresentable();
+    }
+
+    function _tryOrdinaryReservationWei(RelevanceParams memory params, uint256 randomnessWei)
+        private
+        pure
+        returns (bool fits, uint256 reservation)
+    {
+        (bool feesFit, uint256 seatFees) = trySeatFeesWei(params, params.roundTargetSize);
+        unchecked {
+            reservation = seatFees + randomnessWei;
+        }
+        fits = feesFit && reservation >= seatFees;
     }
 
     /// @notice Whether each duration sequence added to one anchor (randomness deadline; commit, reveal, proof;
@@ -60,7 +80,7 @@ library RelevanceRules {
             uint256(params.commitWindowSeconds) + params.revealWindowSeconds + params.proofWindowSeconds;
         uint256 appealSequence =
             uint256(params.appealAdmissionSeconds) + params.appealFundingSeconds + params.cadenceSeconds;
-        (bool reservationFits,) = trySeatFeesWei(params, params.roundTargetSize);
+        (bool reservationFits,) = _tryOrdinaryReservationWei(params, params.maxRandomnessFeeWei);
         return params.randomnessDeadlineSeconds <= MAX_DURATION_SECONDS && roundSequence <= MAX_DURATION_SECONDS
             && appealSequence <= MAX_DURATION_SECONDS && reservationFits && params.seatSize <= MAX_POOL_STAKE;
     }

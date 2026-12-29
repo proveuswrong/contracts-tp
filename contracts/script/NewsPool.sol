@@ -70,7 +70,8 @@ function newsPool(Profile profile, address mockArbitrator) view returns (PoolCon
         appealAdmissionSeconds: abi.decode(values.parameter("appealAdmissionSeconds"), (uint64)),
         appealFundingSeconds: abi.decode(values.parameter("appealFundingSeconds"), (uint64)),
         appealContributionMultiplierWad: abi.decode(values.parameter("appealContributionMultiplierWad"), (uint128)),
-        minFirstContributionWei: abi.decode(values.parameter("minFirstContributionWei"), (uint256))
+        minFirstContributionWei: abi.decode(values.parameter("minFirstContributionWei"), (uint256)),
+        maxRandomnessFeeWei: abi.decode(values.parameter("maxRandomnessFeeWei"), (uint128))
     });
     config.reputation = ReputationParams({
         authorReputationDecayBpsPerEpoch: abi.decode(values.parameter("authorReputationDecayBpsPerEpoch"), (uint16)),

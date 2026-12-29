@@ -2,9 +2,11 @@
 pragma solidity ^0.8.30;
 
 import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol";
+import {IRandomnessSource} from "../interfaces/IRandomnessSource.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
 import {IContestFeeSink} from "../appeals/IAppealChains.sol";
 import {IPoolBudgetLedger, PoolRewardBudget, EthTotals, CollectionResult} from "./IPoolBudgetLedger.sol";
+import {RelevanceParams} from "../PoolTypes.sol";
 import {RelevanceRules} from "./RelevanceRules.sol";
 import {NonReentrant} from "./NonReentrant.sol";
 import {PullPayment} from "../PullPayment.sol";
@@ -110,14 +112,20 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
     }
 
     function earnFromReservation(uint256 juryId, uint256 roundId, uint256 amount) external onlyEngine {
-        Reservation storage held = _reservations[juryId];
-        if (amount > held.amount) revert ExceedsReservation();
-        held.amount -= amount;
-        _budgets[held.poolId].reservedWei -= amount;
-        _budgets[held.poolId].lastDebitedAt = uint64(_time());
-        _totals.reserved -= amount;
+        uint256 poolId = _debitReservation(juryId, amount);
         _recordEarned(roundId, amount);
-        emit ReservationEarned(held.poolId, juryId, roundId, amount);
+        emit ReservationEarned(poolId, juryId, roundId, amount);
+    }
+
+    function buyRandomness(uint256 juryId, IRandomnessSource source, uint256 priceWei)
+        external
+        onlyEngine
+        returns (uint256 requestId)
+    {
+        uint256 poolId = _debitReservation(juryId, priceWei);
+        _totals.randomness += priceWei;
+        emit RandomnessBought(poolId, juryId, priceWei);
+        requestId = source.request{value: priceWei}();
     }
 
     function releaseReservation(uint256 juryId) external onlyEngine returns (uint256 released) {
@@ -176,6 +184,16 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
         return _totals;
     }
 
+    function _debitReservation(uint256 juryId, uint256 amount) private returns (uint256 poolId) {
+        Reservation storage held = _reservations[juryId];
+        if (amount > held.amount) revert ExceedsReservation();
+        poolId = held.poolId;
+        held.amount -= amount;
+        _budgets[poolId].reservedWei -= amount;
+        _budgets[poolId].lastDebitedAt = uint64(_time());
+        _totals.reserved -= amount;
+    }
+
     function _recordEarned(uint256 roundId, uint256 amount) private {
         _earned[roundId] += amount;
         _totals.earnedUnassigned += amount;
@@ -198,7 +216,8 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
 
     function _clearPauseIfFunded(uint256 poolId, PoolRewardBudget storage pool) private {
         if (!pool.pausedForInsufficientFunds) return;
-        uint256 required = RelevanceRules.ordinaryReservationWei(pools.relevanceParams(poolId));
+        RelevanceParams memory params = pools.relevanceParams(poolId);
+        uint256 required = RelevanceRules.ordinaryReservationWei(params, params.maxRandomnessFeeWei);
         if (pool.unencumberedWei >= required) _clearPause(poolId, pool);
     }
 

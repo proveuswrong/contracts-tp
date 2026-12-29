@@ -3,7 +3,7 @@ pragma solidity ^0.8.30;
 
 import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
-import {IRandomnessSource} from "../interfaces/IRandomnessSource.sol";
+import {IRandomnessBuyer, IRandomnessSource} from "../interfaces/IRandomnessSource.sol";
 import {AssessmentTarget} from "../interfaces/ICurationSubject.sol";
 import {RelevanceParams, REPORT_GRID} from "../PoolTypes.sol";
 import {IAppealChains, IAppealJuryProvider, AppealJuryRequest, IssuedRuling} from "../appeals/IAppealChains.sol";
@@ -69,6 +69,8 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         uint256 coherentSeats;
         uint256 slashedTotal;
         uint256 pendingFailureSettlements;
+        IRandomnessSource randomnessSource;
+        uint256 randomnessRequestId;
     }
 
     struct Seat {
@@ -112,6 +114,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
     error UnknownSeal();
     error SealAlreadyOpened();
     error RandomnessUnavailable();
+    error RandomnessTooExpensive(uint256 priceWei, uint256 maxPriceWei);
     error NotRetryable();
     error ContestFeeShareMismatch();
     error ChainNotFinal();
@@ -140,7 +143,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         appeals = appeals_;
     }
 
-    /// @notice Opens an ordinary attempt in `Scheduled` and reserves `roundTargetSize * ethFeePerSeatWei` in the
+    /// @notice Opens an ordinary attempt in `Scheduled` and reserves `ordinaryReservationWei` in the
     /// same step; returns zero, reserving nothing, when the unencumbered budget cannot cover it.
     function openOrdinaryRound(uint256 poolId, uint256 itemId, AssessmentTarget calldata target)
         external
@@ -149,15 +152,16 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         returns (uint256 roundId)
     {
         RelevanceParams memory params = pools.relevanceParams(poolId);
+        uint256 randomnessWei = _randomnessPriceWei(params);
         uint256 juryId = ++_nextJuryId;
-        uint256 reserved = RelevanceRules.ordinaryReservationWei(params);
+        uint256 reserved = RelevanceRules.ordinaryReservationWei(params, randomnessWei);
         if (!budget.reserveOrdinary(poolId, juryId, reserved)) {
             --_nextJuryId;
             return 0;
         }
         _juries[juryId] = _newJury(poolId, itemId, target, RoundKind.Ordinary, ORDINARY_LEVEL, params.roundTargetSize);
         emit JuryOpened(juryId, poolId, itemId, RoundKind.Ordinary, ORDINARY_LEVEL, params.roundTargetSize, reserved);
-        roundId = _openRound(juryId, params);
+        roundId = _openRound(juryId, params, randomnessWei);
     }
 
     /// @notice Reserves `min(unencumbered, plannedSeats * ethFeePerSeatWei)` and opens the jury's first attempt.
@@ -183,7 +187,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         emit JuryOpened(
             juryId, request.poolId, request.itemId, RoundKind.Appeal, request.levelId, plannedSeats, poolReservedWei
         );
-        _openRound(juryId, params);
+        _openRound(juryId, params, _randomnessPriceWei(params));
     }
 
     /// @notice Cancels an ordinary attempt that has not drafted yet and returns its reservation.
@@ -200,16 +204,22 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
 
     /// @notice Opens the next attempt of an appeal jury whose last attempt failed, one cadence after the failure;
     /// the jury keeps its reservation, hold and positions (open question O-3). None opens once
-    /// `MAX_FAILED_DRAWS` attempts could not be drawn.
+    /// `MAX_FAILED_DRAWS` attempts could not be drawn. When the appeal cannot pay its jury and the pool's randomness ceiling, the jury
+    /// is abandoned instead and `roundId` is zero.
     function retryJury(uint256 juryId) external nonReentrant returns (uint256 roundId) {
         Jury storage jury = _juries[juryId];
         if (jury.retryAvailableAt == 0 || _time() < jury.retryAvailableAt) revert NotRetryable();
         jury.retryAvailableAt = 0;
-        roundId = _openRound(juryId, pools.relevanceParams(jury.poolId));
+        RelevanceParams memory params = pools.relevanceParams(jury.poolId);
+        if (!appeals.affordsRandomness(jury.levelId, params.maxRandomnessFeeWei)) {
+            _abandonAppealJury(juryId, jury);
+            return 0;
+        }
+        roundId = _openRound(juryId, params, _randomnessPriceWei(params));
     }
 
     /// @notice Draws seats from the snapshot ticket pool in a pseudorandom order seeded by
-    /// `H(poolId, itemId, roundId, snapshotBlock, randomness(snapshotBlock + 1))`, visiting at most
+    /// `H(poolId, itemId, roundId, snapshotBlock, randomness)`, visiting at most
     /// `min(totalTickets, 3n)` tickets and skipping any whose curator cannot lock one more seat.
     function draft(uint256 roundId) external nonReentrant {
         Round storage r = _rounds[roundId];
@@ -219,7 +229,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
             return _cancel(roundId, CancelReason.RandomnessMissed, true);
         }
         uint256 snapshotBlock = r.timetable.snapshotBlock;
-        (bool available, bytes32 value) = randomness.randomness(snapshotBlock + 1);
+        (bool available, bytes32 value) = randomnessOf(roundId);
         if (!available) revert RandomnessUnavailable();
         uint256 totalTickets = stakes.totalTicketsAt(jury.poolId, snapshotBlock);
         uint256 needed = totalTickets < jury.plannedSeats ? totalTickets : jury.plannedSeats;
@@ -239,6 +249,11 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         r.drawnSeats = uint64(drawn);
         r.status = RoundStatus.CommitOpen;
         emit RoundDrafted(roundId, seed, uint64(drawn), visited, t.commitDeadline, t.revealDeadline, t.proofCutoff);
+    }
+
+    function randomnessOf(uint256 roundId) public view returns (bool available, bytes32 value) {
+        Round storage r = _existingRound(roundId);
+        return r.randomnessSource.randomness(r.randomnessRequestId);
     }
 
     function commit(uint256 roundId, bytes32 commitment) external {
@@ -370,8 +385,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
     }
 
     function round(uint256 roundId) external view returns (RoundView memory v) {
-        Round storage r = _rounds[roundId];
-        if (r.juryId == 0) revert UnknownRound();
+        Round storage r = _existingRound(roundId);
         Jury storage jury = _juries[r.juryId];
         RelevanceParams memory params = pools.relevanceParams(jury.poolId);
         v.poolId = jury.poolId;
@@ -444,8 +458,10 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         jury.plannedSeats = plannedSeats;
     }
 
-    /// @dev The snapshot is the previous block, whose successor's randomness nobody knows yet.
-    function _openRound(uint256 juryId, RelevanceParams memory params) private returns (uint256 roundId) {
+    function _openRound(uint256 juryId, RelevanceParams memory params, uint256 randomnessWei)
+        private
+        returns (uint256 roundId)
+    {
         roundId = ++_nextRoundId;
         Jury storage jury = _juries[juryId];
         jury.currentRoundId = roundId;
@@ -464,6 +480,28 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
             r.timetable.snapshotBlock,
             r.timetable.randomnessDeadline
         );
+        _buyRandomness(roundId, r, jury, randomnessWei);
+    }
+
+    function _existingRound(uint256 roundId) private view returns (Round storage r) {
+        r = _rounds[roundId];
+        if (r.juryId == 0) revert UnknownRound();
+    }
+
+    function _randomnessPriceWei(RelevanceParams memory params) private view returns (uint256 priceWei) {
+        priceWei = randomness.priceWei();
+        if (priceWei > params.maxRandomnessFeeWei) {
+            revert RandomnessTooExpensive(priceWei, params.maxRandomnessFeeWei);
+        }
+    }
+
+    function _buyRandomness(uint256 roundId, Round storage r, Jury storage jury, uint256 priceWei) private {
+        bool appeal = jury.kind == RoundKind.Appeal;
+        IRandomnessBuyer buyer = appeal ? IRandomnessBuyer(appeals) : IRandomnessBuyer(budget);
+        uint256 account = appeal ? jury.levelId : r.juryId;
+        r.randomnessSource = randomness;
+        r.randomnessRequestId = buyer.buyRandomness(account, randomness, priceWei);
+        emit RandomnessRequested(roundId, address(randomness), r.randomnessRequestId, priceWei);
     }
 
     /// @dev Lazy Fisher-Yates shuffle (Durstenfeld, https://doi.org/10.1145/364520.364540) over `[0, totalTickets)`; displaced indices
@@ -528,9 +566,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         emit RoundCancelled(roundId, r.juryId, reason);
         if (jury.kind == RoundKind.Appeal) {
             if (reason != CancelReason.QuorumFailed && ++jury.failedDraws == RelevanceRules.MAX_FAILED_DRAWS) {
-                budget.releaseReservation(r.juryId);
-                appeals.onJuryUndrawn(jury.levelId);
-                return;
+                return _abandonAppealJury(r.juryId, jury);
             }
             uint64 cadence = pools.relevanceParams(jury.poolId).cadenceSeconds;
             jury.retryAvailableAt = RelevanceRules.oneCadenceAfter(uint64(_time()), cadence);
@@ -542,6 +578,11 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         } else if (notifyScheduler) {
             _notifyFailedOrdinary(roundId, jury);
         }
+    }
+
+    function _abandonAppealJury(uint256 juryId, Jury storage jury) private {
+        budget.releaseReservation(juryId);
+        appeals.onJuryUndrawn(jury.levelId);
     }
 
     function _notifyFailedOrdinary(uint256 roundId, Jury storage jury) private {

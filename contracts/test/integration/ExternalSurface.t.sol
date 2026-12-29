@@ -48,7 +48,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
             ),
             Deployed(
                     modules.poolBudgetLedger,
-                    "assignFee,collect,credit,earnFromReservation,receiveContestFeeShare,releaseReservation,"
+                    "assignFee,buyRandomness,collect,credit,earnFromReservation,receiveContestFeeShare,releaseReservation,"
                     "reserveOrdinary,reserveUpTo,setReceivingAddress"
                 ),
             Deployed(
@@ -63,7 +63,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
             ),
             Deployed(
                 modules.appealChains,
-                "collect,collectMany,commitAppealJury,fund,onItemExited,onJuryUndrawn,onRulingIssued,recordOutcome,"
+                "buyRandomness,collect,collectMany,commitAppealJury,fund,onItemExited,onJuryUndrawn,onRulingIssued,recordOutcome,"
                 "setReceivingAddress,settleLevel"
             )
         ];

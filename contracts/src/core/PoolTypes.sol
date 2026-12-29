@@ -37,6 +37,7 @@ struct RelevanceParams {
     uint64 appealFundingSeconds;
     uint128 appealContributionMultiplierWad;
     uint256 minFirstContributionWei;
+    uint128 maxRandomnessFeeWei;
 }
 
 uint256 constant WAD = 1e18;

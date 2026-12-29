@@ -3,6 +3,7 @@ pragma solidity ^0.8.30;
 
 import {RelevanceParams, PROPOSAL_GRID, REPORT_GRID} from "../PoolTypes.sol";
 import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol";
+import {IRandomnessSource} from "../interfaces/IRandomnessSource.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
 import {IPoolBudgetCredit} from "../interfaces/IPoolBudgetCredit.sol";
 import {PullPayment} from "../PullPayment.sol";
@@ -41,7 +42,6 @@ contract AppealChains is IAppealChains, Controlled {
     address public immutable poolBudgetLedger;
 
     uint32 private constant FIRST_LEVEL_DEPTH = 1;
-    uint256 private constant APPEAL_SEAT_MULTIPLIER = 2;
     uint16 private constant UNOPPOSED_POSITION_COUNT = 1;
     uint256 private constant FIRST_CONTRIBUTION_TARGET_DIVISOR = 2;
     bytes32 private constant REENTRANCY_SLOT = keccak256("truthpost.appeals.reentrancy");
@@ -114,6 +114,25 @@ contract AppealChains is IAppealChains, Controlled {
         LevelRecord storage lvl = _levelAwaitingRuling(levelId);
         lvl.undrawnAt = uint64(_time());
         recordOutcome(levelId);
+        uint256 indivisibleWei = _unspentPotWei(lvl) % lvl.fullyFundedCount;
+        if (indivisibleWei != 0) _creditRemainder(_chains[lvl.chainId].poolId, indivisibleWei);
+    }
+
+    function buyRandomness(uint256 levelId, IRandomnessSource source, uint256 priceWei)
+        external
+        onlyRelevanceEngine
+        returns (uint256 requestId)
+    {
+        LevelRecord storage lvl = _levelAwaitingRuling(levelId);
+        if (!affordsRandomness(levelId, priceWei)) revert RandomnessUnaffordable(levelId);
+        lvl.randomnessWei += priceWei;
+        emit RandomnessBought(levelId, priceWei);
+        requestId = source.request{value: priceWei}();
+    }
+
+    function affordsRandomness(uint256 levelId, uint256 amountWei) public view returns (bool) {
+        LevelRecord storage lvl = _existingLevel(levelId);
+        return AppealMath.affordsBesideJury(_unspentPotWei(lvl), lvl.feeCeilingWei, amountWei);
     }
 
     function onItemExited(uint256 poolId, uint256 itemId) external nonReentrant {
@@ -382,7 +401,7 @@ contract AppealChains is IAppealChains, Controlled {
         lvl.referencedRoundId = ruling.roundId;
         lvl.scoreNumerator = ruling.weightedReportSum;
         lvl.scoreDenominator = REPORT_GRID * ruling.validSeats;
-        lvl.plannedSeats = APPEAL_SEAT_MULTIPLIER * ruling.plannedSeats;
+        lvl.plannedSeats = AppealMath.seatsToReview(ruling.plannedSeats);
         (lvl.feeCeilingWei, lvl.positionTargetWei) = AppealMath.positionTerms(params, lvl.plannedSeats);
         lvl.minFirstContributionWei =
             _min(params.minFirstContributionWei, lvl.positionTargetWei / FIRST_CONTRIBUTION_TARGET_DIVISOR);
@@ -513,10 +532,14 @@ contract AppealChains is IAppealChains, Controlled {
         (,, uint256 terminalNumerator, uint256 terminalDenominator) = chainFinality(lvl.chainId);
         emit LevelSettled(levelId, terminalNumerator, terminalDenominator, netPotWei, remainderWei);
         if (remainderWei != 0) {
-            IPoolBudgetCredit(poolBudgetLedger).credit{value: remainderWei}(
-                _chains[lvl.chainId].poolId, IPoolBudgetCredit.Inflow.AppealRoundingRemainder
-            );
+            _creditRemainder(_chains[lvl.chainId].poolId, remainderWei);
         }
+    }
+
+    function _creditRemainder(uint256 poolId, uint256 amountWei) private {
+        IPoolBudgetCredit(poolBudgetLedger).credit{value: amountWei}(
+            poolId, IPoolBudgetCredit.Inflow.AppealRoundingRemainder
+        );
     }
 
     function _allocations(LevelRecord storage lvl, uint256 levelId)
@@ -538,8 +561,12 @@ contract AppealChains is IAppealChains, Controlled {
             );
             ++next;
         }
-        netPotWei = _grossPotWei(lvl) - lvl.contestFeeShareWei;
+        netPotWei = _unspentPotWei(lvl) - lvl.contestFeeShareWei;
         (allocations, remainderWei) = AppealMath.inverseDistanceAllocations(netPotWei, distances);
+    }
+
+    function _unspentPotWei(LevelRecord storage lvl) private view returns (uint256) {
+        return _grossPotWei(lvl) - lvl.randomnessWei;
     }
 
     function _grossPotWei(LevelRecord storage lvl) private view returns (uint256) {
@@ -554,7 +581,12 @@ contract AppealChains is IAppealChains, Controlled {
             return (EntitlementKind.Locked, 0);
         }
         uint256 target = lvl.positionTargetWei;
-        bool contestedPosition = _isFullyFunded(lvl, pos) && _isContestedStatus(status);
+        bool fullyFunded = _isFullyFunded(lvl, pos);
+        if (fullyFunded && status == LevelStatus.CancelledUndrawn) {
+            uint256 refundWei = _unspentPotWei(lvl) / lvl.fullyFundedCount;
+            return (EntitlementKind.Refund, AppealMath.cumulativeShare(refundWei, c.intervalStart, c.amountWei, target));
+        }
+        bool contestedPosition = fullyFunded && _isContestedStatus(status);
         if (!contestedPosition) return (EntitlementKind.Refund, c.amountWei);
         if (status != LevelStatus.Adjudicated || !_isChainFinal(lvl.chainId)) return (EntitlementKind.Locked, 0);
         uint256 allocationWei = lvl.settled ? pos.allocationWei : _viewAllocation(lvl, pos.levelId, c.positionId);

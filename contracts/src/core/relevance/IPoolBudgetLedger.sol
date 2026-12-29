@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {IPoolBudgetCredit} from "../interfaces/IPoolBudgetCredit.sol";
+import {IRandomnessBuyer} from "../interfaces/IRandomnessSource.sol";
 
 struct PoolRewardBudget {
     uint256 unencumberedWei;
@@ -11,7 +12,8 @@ struct PoolRewardBudget {
     bool pausedForInsufficientFunds;
 }
 
-/// @notice ETH conservation: `received == unencumbered + reserved + earnedUnassigned + entitlements + paid`.
+/// @notice ETH conservation: `received == unencumbered + reserved + earnedUnassigned + entitlements + paid +
+/// randomness`.
 struct EthTotals {
     uint256 received;
     uint256 unencumbered;
@@ -19,6 +21,7 @@ struct EthTotals {
     uint256 earnedUnassigned;
     uint256 entitlements;
     uint256 paid;
+    uint256 randomness;
 }
 
 enum CollectionResult {
@@ -30,7 +33,7 @@ enum CollectionResult {
 /// @notice A pool's ETH jury-service budget, jury fee reservations keyed by jury, the fees each issued round
 /// earned, and the internal ETH entitlements of their recipients under the permissionless collection rule.
 /// Holds no utility tokens.
-interface IPoolBudgetLedger is IPoolBudgetCredit {
+interface IPoolBudgetLedger is IPoolBudgetCredit, IRandomnessBuyer {
     event BudgetCredited(
         uint256 indexed poolId, Inflow inflow, address indexed from, uint256 amount, uint256 unencumberedAfter
     );
@@ -40,6 +43,7 @@ interface IPoolBudgetLedger is IPoolBudgetCredit {
     event ReservationReleased(
         uint256 indexed poolId, uint256 indexed juryId, uint256 amount, uint256 unencumberedAfter
     );
+    event RandomnessBought(uint256 indexed poolId, uint256 indexed juryId, uint256 amount);
     /// @notice The part of an issued round's fee drawn from its jury's pool reservation.
     event ReservationEarned(uint256 indexed poolId, uint256 indexed juryId, uint256 indexed roundId, uint256 amount);
     /// @notice An appeal contest's share of an issued round's fee; the round's `RulingIssued` names its jury.

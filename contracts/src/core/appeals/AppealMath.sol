@@ -19,6 +19,8 @@ library AppealMath {
     /// @notice Fully funded positions that make a level contested; two of them must cover `J_max`.
     uint16 internal constant CONTESTED_POSITION_COUNT = 2;
 
+    uint256 private constant SEAT_MULTIPLIER = 2;
+
     uint256 private constant LIMB_BITS = 128;
     uint256 private constant LIMB_MASK = (1 << LIMB_BITS) - 1;
     uint256 private constant SPARE_LIMBS = 2;
@@ -44,6 +46,25 @@ library AppealMath {
         bool contestCoversFee = CONTESTED_POSITION_COUNT * ceiling > feeCeilingWei;
         if (ceiling > MAX_POSITION_TARGET_WEI || !contestCoversFee) return (feeCeilingWei, 0);
         targetWei = ceiling;
+    }
+
+    /// @notice Seats planned for the jury that reviews a ruling of a jury with `reviewedSeats` planned seats.
+    function seatsToReview(uint256 reviewedSeats) internal pure returns (uint256) {
+        return SEAT_MULTIPLIER * reviewedSeats;
+    }
+
+    /// @notice Whether a pot can pay `amountWei` and still every seat of its jury.
+    function affordsBesideJury(uint256 potWei, uint256 feeCeilingWei, uint256 amountWei) internal pure returns (bool) {
+        return potWei >= feeCeilingWei && potWei - feeCeilingWei >= amountWei;
+    }
+
+    /// @notice Whether the smallest contest of a pool, over an ordinary ruling, can pay for `MAX_FAILED_DRAWS` draws beside
+    /// every seat of its jury, or cannot be contested at all. Deeper levels have no less to spare.
+    function contestCoversRandomness(RelevanceParams memory params) internal pure returns (bool) {
+        (uint256 feeCeilingWei, uint256 targetWei) = positionTerms(params, seatsToReview(params.roundTargetSize));
+        bool contestable = targetWei != 0;
+        uint256 needed = RelevanceRules.MAX_FAILED_DRAWS * params.maxRandomnessFeeWei;
+        return !contestable || affordsBesideJury(CONTESTED_POSITION_COUNT * targetWei, feeCeilingWei, needed);
     }
 
     /// @notice `|proposal / grid - numerator / denominator|` scaled by `grid * denominator`.

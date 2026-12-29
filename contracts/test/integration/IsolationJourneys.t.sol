@@ -67,8 +67,8 @@ contract IsolationJourneysTest is RelevanceFixture {
         assertEq(budget.totals().reserved, 0);
         assertEq(stakes.available(pool, curator), ordinaryLock);
         topUp(1);
-        assertFalse(budget.budget(pool).pausedForInsufficientFunds);
         assertEq(scheduler.processDue(pool, 1), 1);
+        assertFalse(budget.budget(pool).pausedForInsufficientFunds);
         assertEq(budget.budget(pool).reservedWei, ordinaryReserve);
         assertEq(budget.budget(pool).unencumberedWei, 0);
         assertEq(budget.budget(other).unencumberedWei, ordinaryReserve);

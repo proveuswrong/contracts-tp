@@ -16,6 +16,7 @@ This file is the map; invariants, boundary guarantees and rationale are in
 | News profile | `contracts/src/truthpost` | The pool registry, the claim registry and the reputation ledger |
 | Releases | `contracts/src/release` | The permanent address of every module, which code each one runs until the power to change it ends, and the pause, emergency stop, deposit caps and protocol clock |
 | Court adapter | `contracts/src/court` | The connection to Kleros v2, which decides accuracy disputes and collects their appeal funds |
+| Randomness | `contracts/src/randomness` | Verifiable random values bought from Chainlink, one per round |
 | Development adapters | `contracts/src/dev` | Mock arbitrator, test token, block-hash randomness |
 | Deployment | `contracts/script` | The local deployment and the news pool built from the fixtures |
 | Fixtures | `fixtures` | Pool parameter profiles and the synthetic pool policies with their pinned references |
@@ -23,7 +24,8 @@ This file is the map; invariants, boundary guarantees and rationale are in
 
 ## What talks to what
 
-The contracts depend on nothing off chain. The core never imports from the news profile; an
+The contracts depend on two services outside the protocol: the court for rulings and Chainlink for the
+random value each draw waits for. The core never imports from the news profile; an
 application plugs in through the interfaces in `contracts/src/core/interfaces`. The development
 adapters are never a dependency of the other two.
 
@@ -49,6 +51,8 @@ hold.
   code, after announcing it on chain and waiting as long as the deployment's terms say, and only until
   the owner gives that power up or its end date passes. No one can extend it. This departs from the
   blueprint, which asks for immutable contracts from the start (REL-1 in `docs/decisions/releases.md`).
+  From the first live deployment on, a release leaves existing records where they are and only
+  adds new ones (REL-5).
   Until then, users trust the owner with everything the modules hold.
 - While that power lasts, the owner or a guardian can pause new deposits and ordinary rounds, and can stop
   every module for days at a time. A pause never blocks a challenge or an exit; a stop blocks everything
@@ -79,8 +83,13 @@ hold.
   `docs/decisions/relevance.md`).
 - A new appeal proposal needs a minimum first contribution, so delaying the jury with an unfunded one ties
   up money (AP-11 in `docs/decisions/appeals.md`).
-- An appeal whose jury repeatedly cannot be drawn ends without a ruling: the appealed score stands and
-  its contributions are refundable (RL-16 in `docs/decisions/relevance.md`).
+- An appeal whose jury repeatedly cannot be drawn, or whose money cannot cover the jury and another draw at
+  the ceiling, ends without a ruling: the appealed score stands and its contributions are refundable. The
+  contesting positions bear what its draws cost and an indivisible remainder of a few wei (RL-16 and RL-18
+  in `docs/decisions/relevance.md`).
+- Every round buys the random value for its draw when it opens and keeps that source across releases. The
+  pool's budget pays or, for an appeal, the money raised for it. A pool sets the most a value may cost, and
+  a pool whose smallest contest could not pay it for `MAX_FAILED_DRAWS` draws is refused (RL-17 and RL-18).
 - A relevance score belongs to one revision and is never inherited by the next.
 
 ## Decisions and limits

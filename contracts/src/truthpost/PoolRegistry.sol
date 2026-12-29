@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {PolicyRef, ChallengeParams, RelevanceParams, WAD, BPS} from "../core/PoolTypes.sol";
+import {AppealMath} from "../core/appeals/AppealMath.sol";
 import {RelevanceRules} from "../core/relevance/RelevanceRules.sol";
 import {IPoolRegistry, PoolConfig, Pool, PoolStatus, ReputationParams} from "./PoolRegistryApi.sol";
 
@@ -42,8 +43,9 @@ contract PoolRegistry is IPoolRegistry {
                 || r.commitWindowSeconds == 0 || r.revealWindowSeconds == 0 || r.proofWindowSeconds == 0
                 || r.randomnessDeadlineSeconds == 0 || r.coherenceKWad == 0 || r.epsilonSigmaWad == 0
                 || r.appealAdmissionSeconds == 0 || r.appealFundingSeconds == 0 || r.minFirstContributionWei == 0
+                || r.maxRandomnessFeeWei == 0
                 || r.appealContributionMultiplierWad <= APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE
-                || !RelevanceRules.representable(r)
+                || !RelevanceRules.representable(r) || !AppealMath.contestCoversRandomness(r)
         ) revert InvalidPoolConfig();
     }
 

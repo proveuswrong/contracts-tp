@@ -97,6 +97,10 @@
 			"reference": "10000000000000000",
 			"source": "author decision; the rule is AP-11 in docs/decisions/appeals.md"
 		},
+		"maxRandomnessFeeWei": {
+			"reference": "2000000000000000",
+			"source": "implementation choice; the rule is RL-17 in docs/decisions/relevance.md"
+		},
 		"authorReputationDecayBpsPerEpoch": {
 			"reference": "100",
 			"source": "BP:98"
