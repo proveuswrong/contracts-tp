@@ -45,7 +45,6 @@ contract ChallengeManager is IChallengeManager {
     mapping(uint256 => bool) private metaEmitted;
     mapping(uint256 => uint256[]) private queueHistory;
     mapping(uint256 => bool) private mooted;
-    mapping(uint256 => bool) private refused;
     mapping(uint256 => FeeTopUp) private topUps;
     bool private transient entered;
 
@@ -264,7 +263,7 @@ contract ChallengeManager is IChallengeManager {
 
     function dispute(uint256 id) external view returns (AccuracyDispute memory) {
         if (disputes[id].challengeId == 0) revert NoDispute();
-        if (challenges[id].status == ChallengeStatus.Active && !refused[id]) return _mirror(disputes[id]);
+        if (challenges[id].status == ChallengeStatus.Active) return _mirror(disputes[id]);
         return disputes[id];
     }
 
@@ -286,17 +285,17 @@ contract ChallengeManager is IChallengeManager {
     function rule(uint256 externalId, uint256 ruling) external protected {
         uint256 id = externalToInternal[msg.sender][externalId];
         AccuracyDispute storage d = _activeDispute(id);
-        if (refused[id] || ruling > BINARY_RULINGS) revert InvalidRuling();
+        if (ruling > BINARY_RULINGS) revert InvalidRuling();
         emit Ruling(IArbitrator(msg.sender), externalId, ruling);
         AccuracyDispute memory result = _mirror(d);
         result.phase = DisputePhase.Finalized;
         result.finalRuling = AdjudicationOutcome(ruling);
         result.finalizedAt = block.timestamp;
         _storeDispute(result);
-        if (result.finalRuling != AdjudicationOutcome.Unchallenged) {
-            _settle(id, result.finalRuling, AdjudicationSource.DDR);
+        if (result.finalRuling == AdjudicationOutcome.Unchallenged) {
+            _settle(id, AdjudicationOutcome.ChallengeFailed, AdjudicationSource.Refusal);
         } else {
-            refused[id] = true;
+            _settle(id, result.finalRuling, AdjudicationSource.DDR);
         }
     }
 
@@ -322,7 +321,7 @@ contract ChallengeManager is IChallengeManager {
         uint256 stake = c.quote.counterStakeWei;
         if (outcome == AdjudicationOutcome.Debunked) {
             _credit(c.challenger, stake + c.quote.bondAtChallengeOpenWei);
-        } else if (source == AdjudicationSource.Timeout) {
+        } else if (source != AdjudicationSource.DDR) {
             _credit(c.challenger, stake);
         } else {
             uint256 authorShare = stake * pools.challengeParams(c.poolId).counterStakeAuthorSplitBps / BPS;
@@ -437,17 +436,14 @@ contract ChallengeManager is IChallengeManager {
     }
 
     function resolveTimeout(uint256 id) external protected {
-        AccuracyDispute storage d = _activeDispute(id);
+        _activeDispute(id);
         Challenge storage c = challenges[id];
         ChallengeTarget memory target = subject.challengeTarget(c.claimId);
         if (msg.sender != target.author && msg.sender != c.challenger) revert NotParty();
         if (block.timestamp < c.activatedAt + pools.challengeParams(c.poolId).ddrTimeoutSeconds) revert WrongWindow();
-        (bool authorMet, bool challengerMet) = IDisputeAdapter(d.arbitrator).paidShares(d.externalDisputeId);
         try this.dispute(id) returns (AccuracyDispute memory latest) {
             _storeDispute(latest);
         } catch {}
-        AdjudicationOutcome outcome =
-            challengerMet && !authorMet ? AdjudicationOutcome.Debunked : AdjudicationOutcome.ChallengeFailed;
-        _settle(id, outcome, AdjudicationSource.Timeout);
+        _settle(id, AdjudicationOutcome.ChallengeFailed, AdjudicationSource.Timeout);
     }
 }

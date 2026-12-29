@@ -23,9 +23,8 @@ ordinary reservations and deadline sequences against the arithmetic limits in `R
 The claim registry owns revision history, bond-time and eligibility through `ICurationSubject`;
 the reputation ledger tracks only pool-author pairs. `contracts/src/core/challenge` sees a pinned target through
 `IChallengeSubject`, not the news profile. It owns queue escrow, pull credits, provider callbacks
-and dispute records. External adapters report phases and timeout funding shares separately from
-the binary arbitrator callback. Anyone can drive phases and verdicts in the development mock;
-it simulates payment flags, not a real court. Only the claim registry records reputation outcomes.
+and dispute records. External adapters report phases separately from the binary arbitrator
+callback. Anyone can drive phases and verdicts in the development mock; it is not a real court. Only the claim registry records reputation outcomes.
 The ledger applies calendar decay on read and at each update, without a background job.
 The claim registry retains immutable revisions, deposits and confidence snapshots. It sends
 publication, eligibility resumption and terminal-exit notifications to the scheduler and reads scores

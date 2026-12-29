@@ -46,8 +46,4 @@ enum DisputePhase {
 
 interface IDisputeAdapter is IArbitrator {
     function disputePhase(uint256 disputeId) external view returns (DisputePhase phase, uint256 currentRound);
-    function paidShares(uint256 disputeId)
-        external
-        view
-        returns (bool authorObligationMet, bool challengerObligationMet);
 }

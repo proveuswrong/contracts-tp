@@ -103,7 +103,6 @@ contract PublicationTest is ProtocolFixture {
         assertEq(reputation.reputation(pool, author).repWad, config.reputation.authorChallengeFailedRepReward * WAD);
         uint256 second = file(item, challenger);
         Challenge memory active = challenges.challenge(second);
-        court.setPaidShares(challenges.dispute(active.linkedDisputeId).externalDisputeId, true, true);
         vm.warp(active.activatedAt + config.challenge.ddrTimeoutSeconds);
         vm.prank(challenger);
         challenges.resolveTimeout(second);

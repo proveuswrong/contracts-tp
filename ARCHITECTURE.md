@@ -51,6 +51,9 @@ hold.
   head, and anyone may cancel a head whose fee is short after its window. Escrow returns to the
   challenger and a top-up to its payer. Progress without a payer is why this departs from the
   blueprint's mandatory activation (AC-11 in `docs/decisions/accuracy.md`).
+- Only a court ruling moves the bond or the counter-stake to the other side. A refusal, a tie or a
+  missed court deadline fails the challenge and returns the counter-stake, whoever paid the court
+  (AC-10 and AC-14 in `docs/decisions/accuracy.md`).
 - A relevance score belongs to one revision and is never inherited by the next.
 
 ## Decisions and limits

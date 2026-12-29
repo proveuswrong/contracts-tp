@@ -33,12 +33,12 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 
 | Gap | Class | Basis and applicability |
 |---|---|---|
-| Timeout "paid their share" when only the challenger pays a DDR fee | OPEN (O-1) | BP L1344-1366 vs BP L912, L945, FP L225-227. CP L108-114 settles timeouts for public goods only (SQ L65), and its refund rules contradict BP L1352 |
+| Timeout "paid their share" when only the challenger pays a DDR fee | AUTHOR | BP L1344-1366 vs BP L912, L945, FP L225-227. The author never owes a fee, so a party with no payment due has met its obligation (the reading of CP L108-114, adopted by the author for news) and no timeout debunks. This departs from BP L1349; implemented as AC-14 |
 | Counter-stake split (FP L227, L551) vs the timeout refund (BP L1352) | RB | FP has no timeout concept and leaves DDR process to the court (FP L226); BP L1352 carves timeouts out of the challenger-loss rule |
 | Reputation reward on a timeout `ChallengeFailed` or with a queue remaining | RB | FP L541, BP L930, L1160, L1352-1354; implemented as accuracy decision AC-4 |
 | Court boundary and intervention authority | RS | Kleros-like court adapter (#181); no exceptional-intervention power (#183). Both are shared decisions recorded for the companion, and they agree with BP L1324-1372 |
 | Accuracy appeal crowdfunding | OPEN (O-2) | BP L1368-1372 forbids a Truth Post appeal layer; Kleros v1 has no side crowdfunding |
-| Ruling 0 (refusal to arbitrate) | OPEN (O-12) | BP L1334 defines two rulings only |
+| Ruling 0 (refusal to arbitrate, or a tie) | AUTHOR | BP L1334 defines two rulings only. The challenge fails and nobody is punished; implemented as AC-10 |
 | Evidence window end | OPEN (O-8) | BP L419 |
 | `Evidence` keyed by dispute (BP L1336) | RB | ERC-1497 keys `Evidence` by evidence group, and `Dispute` links the group (BP L1337); implemented as AC-12 |
 | Pre-challenge author evidence in a later dispute | OPEN (O-17) | BP L404 allows it but gives it no group |
@@ -127,7 +127,7 @@ These stay out of Truth Post, each for the reason given:
 
 - Funding allocation (proportional shares, caps, holdback, accrual; CP L163-177): news has no beneficiaries, and FP L244-246 leaves allocation to the application.
 - Nomination attribution, joint credit, recusal and fresh nomination for changed work (CP L79, L157): these are public-goods eligibility rules.
-- The companion's court-timeout cashflow table (CP L108-114): SQ L65 labels it an application rule, and it contradicts BP L1352.
+- The companion's court-timeout cashflow table (CP L108-114): SQ L65 labels it an application rule, and its default for an unpaid challenger contradicts BP L1352. Only its reading of an obligation that never fell due is adopted, by author decision (AC-14).
 - The wallet fixed at accrual (CP L177): it contradicts the shared rule at FP L507.
 - The workshop's point scores, equal seats and fixed leak bounty fraction ([WS game constants](https://github.com/0xferit/decentralized-curation/blob/e215218413c052747bc9f3a7205a094d434fa6dc/public/core.js#L5-L10)): these are teaching simplifications that are not normative and conflict with stake-weighted seats (FP L250-266) and the news leak rule.
 

@@ -244,6 +244,7 @@ contract ChallengeManagerTest is AccuracyFixture {
         assertEq(integral(other), BOND * disputeBlocks);
         assertEq(readClaim(id).authorBondWei, 0);
         assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Closed));
+        assertEq(uint256(readClaim(id).adjudicationSource), uint256(AdjudicationSource.DDR));
         assertEq(uint256(manager.dispute(challengeId).finalRuling), DEBUNKED);
         assertEq(manager.creditOf(CHALLENGER), BOND + manager.challenge(challengeId).quote.counterStakeWei);
         vm.expectRevert(IClaimRegistry.WrongState.selector);

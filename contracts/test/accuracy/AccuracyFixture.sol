@@ -23,6 +23,7 @@ abstract contract AccuracyFixture is PoolFixture, IItemLifecycleListener, IPoolB
     uint256 internal constant ARBITRATION_FEE = 9;
     uint256 internal constant BOND = 1000;
     uint256 internal constant FAILED = uint256(AdjudicationOutcome.ChallengeFailed);
+    uint256 internal constant REFUSED = uint256(AdjudicationOutcome.Unchallenged);
     uint256 internal constant DEBUNKED = uint256(AdjudicationOutcome.Debunked);
     address internal constant CHALLENGER = address(0xc1);
     mapping(uint256 => uint32) internal notifiedRevision;

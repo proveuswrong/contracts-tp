@@ -4,7 +4,7 @@ pragma solidity ^0.8.30;
 import {IDisputeAdapter, IArbitrable, DisputePhase} from "../core/challenge/IArbitrator.sol";
 import {BINARY_RULINGS} from "../core/challenge/IChallengeSubject.sol";
 
-/// @notice Development only. Anyone can simulate phases, fees paid and verdicts. No jury or decentralized adjudication.
+/// @notice Development only. Anyone can simulate phases and verdicts. No jury or decentralized adjudication.
 contract MockArbitrator is IDisputeAdapter {
     error NoDispute();
     error WrongPhase();
@@ -17,11 +17,8 @@ contract MockArbitrator is IDisputeAdapter {
         uint256 ruling;
         uint256 appealStart;
         uint256 appealEnd;
-        bool authorObligationMet;
-        bool challengerObligationMet;
     }
 
-    event MockObligationsChanged(uint256 indexed disputeId, bool authorObligationMet, bool challengerObligationMet);
     event MockPhaseChanged(
         uint256 indexed disputeId, DisputePhase phase, uint256 round, uint256 ruling, uint256 appealEnd
     );
@@ -101,18 +98,6 @@ contract MockArbitrator is IDisputeAdapter {
     function disputePhase(uint256 id) external view returns (DisputePhase, uint256) {
         Case storage c = _case(id);
         return (_current(c), c.round);
-    }
-
-    function paidShares(uint256 id) external view returns (bool authorObligationMet, bool challengerObligationMet) {
-        Case storage c = _case(id);
-        return (c.authorObligationMet, c.challengerObligationMet);
-    }
-
-    function setPaidShares(uint256 id, bool authorObligationMet, bool challengerObligationMet) external {
-        Case storage c = _case(id);
-        c.authorObligationMet = authorObligationMet;
-        c.challengerObligationMet = challengerObligationMet;
-        emit MockObligationsChanged(id, authorObligationMet, challengerObligationMet);
     }
 
     function advancePhase(uint256 id) external {

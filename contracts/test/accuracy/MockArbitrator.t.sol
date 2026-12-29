@@ -65,14 +65,4 @@ contract MockArbitratorTest is Test, IArbitrable {
         vm.expectRevert(MockArbitrator.InvalidDispute.selector);
         court.createDispute{value: FEE}(BINARY_RULINGS + 1, "");
     }
-
-    function testPaidSharesBelongToOneDispute() public {
-        uint256 id = court.createDispute{value: FEE}(BINARY_RULINGS, "");
-        uint256 other = court.createDispute{value: FEE}(BINARY_RULINGS, "");
-        court.setPaidShares(id, true, false);
-        (bool author, bool challenger) = court.paidShares(id);
-        assertTrue(author && !challenger);
-        (author, challenger) = court.paidShares(other);
-        assertFalse(author || challenger);
-    }
 }

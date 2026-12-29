@@ -39,14 +39,16 @@ contract ReputationLedgerTest is PoolFixture {
         assertEq(ledger.reputation(poolId, AUTHOR).repWad, 0);
     }
 
-    function testTimeoutCanSlashButCannotEarnReputationInEitherPool() public {
+    function testOnlyACourtWinEarnsReputationAndPoolsStayApart() public {
         uint256 other = pools.createPool(config(address(this)));
         ledger.recordOutcome(poolId, AUTHOR, 1, AdjudicationOutcome.ChallengeFailed, AdjudicationSource.DDR);
         ledger.recordOutcome(poolId, AUTHOR, 2, AdjudicationOutcome.ChallengeFailed, AdjudicationSource.Timeout);
-        ledger.recordOutcome(other, AUTHOR, 3, AdjudicationOutcome.ChallengeFailed, AdjudicationSource.Timeout);
-        ledger.recordOutcome(poolId, AUTHOR, 4, AdjudicationOutcome.Debunked, AdjudicationSource.Timeout);
-        assertEq(ledger.reputation(poolId, AUTHOR).repWad, 1.5e18);
+        ledger.recordOutcome(other, AUTHOR, 3, AdjudicationOutcome.ChallengeFailed, AdjudicationSource.Refusal);
         assertEq(ledger.reputation(other, AUTHOR).repWad, 0);
+        ledger.recordOutcome(other, AUTHOR, 4, AdjudicationOutcome.ChallengeFailed, AdjudicationSource.DDR);
+        ledger.recordOutcome(poolId, AUTHOR, 5, AdjudicationOutcome.Debunked, AdjudicationSource.DDR);
+        assertEq(ledger.reputation(poolId, AUTHOR).repWad, 1.5e18);
+        assertEq(ledger.reputation(other, AUTHOR).repWad, 2 * WAD);
     }
 
     function testOnlyClaimRegistryCanRecordResolvedOutcomes() public {

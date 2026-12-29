@@ -12,17 +12,11 @@ contract TimeoutTest is AccuracyFixture {
         return manager.challenge(id).activatedAt + pools.challengeParams(poolId).ddrTimeoutSeconds;
     }
 
-    function testFuzzTimeoutFailureRefundsOnlyStakeAndNeverRewardsAuthor(bool authorMet, bool challengerMet) public {
-        vm.assume(authorMet || !challengerMet);
-        uint256 id = publish();
-        uint256 challengeId = file(id, CHALLENGER, ReasonType.NonFalsifiable);
-        court.setPaidShares(manager.dispute(challengeId).externalDisputeId, authorMet, challengerMet);
-        vm.warp(_deadline(challengeId));
-        vm.prank(CHALLENGER);
-        manager.resolveTimeout(challengeId);
+    function _assertFailedWithoutPunishment(uint256 id, uint256 challengeId, AdjudicationSource source) private view {
         Challenge memory c = manager.challenge(challengeId);
         assertEq(uint256(c.outcome), FAILED);
-        assertEq(uint256(c.source), uint256(AdjudicationSource.Timeout));
+        assertEq(uint256(c.source), uint256(source));
+        assertEq(uint256(readClaim(id).adjudicationSource), uint256(source));
         assertEq(manager.creditOf(CHALLENGER), c.quote.counterStakeWei);
         assertEq(manager.creditOf(address(this)), 0);
         assertEq(inflows[poolId][Inflow.FailedChallengeShare], 0);
@@ -32,26 +26,40 @@ contract TimeoutTest is AccuracyFixture {
         assertEq(uint256(manager.dispute(challengeId).finalRuling), uint256(AdjudicationOutcome.Unchallenged));
     }
 
-    function testOnlyChallengerPaidMeansForfeitureNotMerits() public {
+    function testTimeoutFailsTheChallengeWithoutPunishingEitherParty() public {
         uint256 id = publish();
-        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
-        court.setPaidShares(manager.dispute(challengeId).externalDisputeId, false, true);
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.NonFalsifiable);
         vm.warp(_deadline(challengeId));
+        vm.prank(CHALLENGER);
         manager.resolveTimeout(challengeId);
-        assertEq(uint256(readClaim(id).adjudicationSource), uint256(AdjudicationSource.Timeout));
-        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Closed));
-        assertTrue(exited[id]);
-        assertEq(manager.creditOf(CHALLENGER), manager.challenge(challengeId).quote.counterStakeWei + BOND);
-        assertEq(address(claims).balance, 0);
+        _assertFailedWithoutPunishment(id, challengeId, AdjudicationSource.Timeout);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
         vm.expectRevert(IChallengeManager.NoDispute.selector);
         manager.resolveTimeout(challengeId);
     }
 
-    function testRefusalIsNoRulingAndOnlyPartiesMayTriggerAfterDeadline() public {
+    function testRefusalFailsTheChallengeAtOnceWithoutPunishingEitherParty() public {
         uint256 id = publish();
         uint256 challengeId = file(id, CHALLENGER, ReasonType.TemplateViolation);
-        ruleOn(challengeId, 0);
-        assertEq(manager.queue(id).activeChallengeId, challengeId);
+        ruleOn(challengeId, REFUSED);
+        _assertFailedWithoutPunishment(id, challengeId, AdjudicationSource.Refusal);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
+        assertEq(manager.dispute(challengeId).finalizedAt, block.timestamp);
+    }
+
+    function testRefusalOpensTheNextQueuedChallengesWindow() public {
+        uint256 id = publish();
+        uint256 first = file(id, CHALLENGER, ReasonType.TemplateViolation);
+        uint256 next = file(id, address(88), ReasonType.Debunking);
+        ruleOn(first, REFUSED);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Challenged));
+        assertEq(
+            manager.challenge(next).cancellationWindowEndsAt, block.timestamp + manager.cancellationWindowSeconds()
+        );
+    }
+
+    function testOnlyPartiesMayTriggerATimeoutAndOnlyFromTheDeadline() public {
+        uint256 challengeId = file(publish(), CHALLENGER, ReasonType.TemplateViolation);
         uint256 deadline = _deadline(challengeId);
         vm.warp(deadline - 1);
         vm.expectRevert(IChallengeManager.WrongWindow.selector);
@@ -61,7 +69,7 @@ contract TimeoutTest is AccuracyFixture {
         vm.expectRevert(IChallengeManager.NotParty.selector);
         manager.resolveTimeout(challengeId);
         manager.resolveTimeout(challengeId);
-        assertEq(uint256(readClaim(id).adjudicationSource), uint256(AdjudicationSource.Timeout));
+        assertEq(uint256(manager.challenge(challengeId).source), uint256(AdjudicationSource.Timeout));
     }
 
     function testTimeoutSnapshotsLastCourtPhaseEvenWithoutPriorSync() public {
@@ -75,7 +83,7 @@ contract TimeoutTest is AccuracyFixture {
         assertEq(manager.dispute(challengeId).finalizedAt, 0);
     }
 
-    function testTimeoutWorksWithKnownObligationsButStalledPhaseLookup() public {
+    function testTimeoutWorksWhileTheCourtPhaseLookupIsStalled() public {
         uint256 challengeId = file(publish(), CHALLENGER, ReasonType.Debunking);
         uint256 externalId = manager.dispute(challengeId).externalDisputeId;
         vm.warp(_deadline(challengeId));
