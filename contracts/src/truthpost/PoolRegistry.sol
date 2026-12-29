@@ -34,6 +34,7 @@ contract PoolRegistry is IPoolRegistry {
                 || c.arbitrator == address(0) || c.ddrProviderId == 0 || a.authorReputationDecayEpochSeconds == 0
                 || a.authorReputationDecayBpsPerEpoch > BPS || a.authorBustSlashBps > BPS
                 || config.withdrawalCooldownSeconds == 0 || config.protocolGracePeriodSeconds == 0
+                || config.minAuthorBondWei == 0
         ) revert InvalidPoolConfig();
         RelevanceParams calldata r = config.relevance;
         if (

@@ -45,7 +45,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Arbitration cost drift for queued challenges | AUTHOR | BP L923 and L927 assign no shortfall. The author chose an open top-up with cancellation as the fallback, an exception to the "MUST activate" of BP L927; implemented as AC-11 |
 | One MetaEvidence per pool | RB | BP L1338 |
 | Queue cancellation window | RB | BP L927, L929-930 |
-| Zero author bond | RB | A claim is "bonded" (BP L11, L164; FP L156, L223) and BP L77 sets no minimum; lead ruling implemented as AC-5 |
+| Zero author bond | RB | A claim is "bonded" (BP L11, L164; FP L156, L223) and BP L77 sets no minimum; lead ruling implemented as AC-5; the author later set a minimum (AC-19) |
 | Failed challenge during a withdrawal cooldown | AUTHOR | FP L227, L238 vs BP L739, L741, L929. FP restores the prior state but does not say what that means for a cooldown; the author resumes the wait that was left. This departs from BP; implemented as AC-7 |
 | Challenge at or after the cooldown deadline | RB | BP L735, L738, L1014, L1109; implemented as AC-7 |
 

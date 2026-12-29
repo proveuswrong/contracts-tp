@@ -10,16 +10,19 @@ import {
     RevisionInput,
     ConfidenceAccrualState
 } from "../../src/truthpost/ClaimRegistryApi.sol";
-import {PoolConfig} from "../../src/truthpost/PoolRegistryApi.sol";
+import {IPoolRegistry, PoolConfig} from "../../src/truthpost/PoolRegistryApi.sol";
 import {IAccuracyCredits, ReasonType} from "../../src/core/challenge/ChallengeManagerApi.sol";
 import {AssessmentTarget} from "../../src/core/interfaces/ICurationSubject.sol";
 import {AdjudicationOutcome, AdjudicationSource} from "../../src/core/challenge/IChallengeSubject.sol";
 
 contract ClaimRegistryTest is AccuracyFixture {
-    function testStructuralChecksAndOneWeiBoundary() public {
+    function testStructuralChecksAndTheMinimumBond() public {
         RevisionInput memory r = content();
-        vm.expectRevert(IClaimRegistry.InvalidAdjustment.selector);
-        claims.createClaim(poolId, r);
+        vm.expectRevert(IClaimRegistry.BondTooSmall.selector);
+        claims.createClaim{value: MIN_BOND - 1}(poolId, r);
+        uint256 unknownPool = poolId + 1;
+        vm.expectRevert(IPoolRegistry.UnknownPool.selector);
+        claims.createClaim(unknownPool, r);
         string memory validBody = r.articleBodyCid;
         r.articleBodyCid = "";
         _invalidRevision(r);
@@ -37,12 +40,12 @@ contract ClaimRegistryTest is AccuracyFixture {
         _invalidRevision(r);
         delete r.initialEvidenceCids;
         _invalidRevision(r);
-        uint256 id = claims.createClaim{value: 1}(poolId, content());
-        assertEq(readClaim(id).authorBondWei, 1);
-        vm.deal(CHALLENGER, 1);
+        uint256 id = claims.createClaim{value: MIN_BOND}(poolId, content());
+        assertEq(readClaim(id).authorBondWei, MIN_BOND);
+        vm.deal(CHALLENGER, MIN_BOND);
         r = content();
         vm.prank(CHALLENGER);
-        id = claims.createClaim{value: 1}(poolId, r);
+        id = claims.createClaim{value: MIN_BOND}(poolId, r);
         Claim memory byAStranger = readClaim(id);
         assertEq(byAStranger.author, CHALLENGER);
         assertEq(uint256(byAStranger.operationalState), uint256(OperationalState.Live));
@@ -113,7 +116,7 @@ contract ClaimRegistryTest is AccuracyFixture {
         vm.expectRevert(IClaimRegistry.WrongState.selector);
         claims.initiateWithdrawal(id);
         vm.expectRevert(IClaimRegistry.WrongState.selector);
-        claims.initiateBondAdjustment(id, 1);
+        claims.initiateBondAdjustment(id, MIN_BOND);
     }
 
     function testFuzzEffectiveBlockSplitsIntegral(uint96 delta, uint32 oldBlocks, uint32 newBlocks) public {
@@ -136,18 +139,18 @@ contract ClaimRegistryTest is AccuracyFixture {
         assertEq(address(claims).balance, increased);
     }
 
-    function testDecreaseLockedUntilMaturityAndCannotReachZero() public {
+    function testDecreaseLockedUntilMaturityAndNotBelowTheMinimum() public {
         uint256 id = publish();
-        vm.expectRevert(IClaimRegistry.InvalidAdjustment.selector);
-        claims.initiateBondAdjustment(id, 0);
+        vm.expectRevert(IClaimRegistry.BondTooSmall.selector);
+        claims.initiateBondAdjustment(id, MIN_BOND - 1);
         vm.expectRevert(IClaimRegistry.InvalidAdjustment.selector);
         claims.initiateBondAdjustment(id, BOND + 1);
-        claims.initiateBondAdjustment(id, 1);
+        claims.initiateBondAdjustment(id, MIN_BOND);
         assertEq(manager.creditOf(address(this)), 0);
         vm.warp(readClaim(id).bondAdjustmentEffectiveAt);
         claims.initiateAmendment(id);
-        assertEq(readClaim(id).authorBondWei, 1);
-        assertEq(manager.creditOf(address(this)), BOND - 1);
+        assertEq(readClaim(id).authorBondWei, MIN_BOND);
+        assertEq(manager.creditOf(address(this)), BOND - MIN_BOND);
     }
 
     function testPendingIncreaseRefundOnEditAndWithdrawal() public {
@@ -300,7 +303,7 @@ contract ClaimRegistryTest is AccuracyFixture {
         ruleOn(file(publish(), CHALLENGER, ReasonType.Debunking), FAILED);
         assertGt(ledger.reputation(poolId, address(this)).repWad, 0);
         RevisionInput memory r = content();
-        vm.expectRevert(IClaimRegistry.InvalidAdjustment.selector);
+        vm.expectRevert(IClaimRegistry.BondTooSmall.selector);
         claims.createClaim(poolId, r);
         uint256 id = publish();
         ruleOn(file(id, CHALLENGER, ReasonType.Debunking), DEBUNKED);

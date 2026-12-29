@@ -111,7 +111,7 @@ contract PoolRegistryTest is PoolFixture {
         pools.createPool(p);
     }
 
-    function testRejectZeroCoherenceDispersionAppealDurationsAndFirstContribution() public {
+    function testRejectZeroCoherenceDispersionAppealDurationsAndMinimums() public {
         PoolConfig memory p = config(address(this));
         p.relevance.epsilonSigmaWad = 0;
         _invalid(p);
@@ -126,6 +126,9 @@ contract PoolRegistryTest is PoolFixture {
         _invalid(p);
         p = config(address(this));
         p.relevance.minFirstContributionWei = 0;
+        _invalid(p);
+        p = config(address(this));
+        p.minAuthorBondWei = 0;
         _invalid(p);
     }
 }

@@ -6,6 +6,8 @@ import {PoolConfig, ReputationParams} from "../../src/truthpost/PoolRegistryApi.
 import {PolicyRef, ChallengeParams, RelevanceParams, WAD} from "../../src/core/PoolTypes.sol";
 
 abstract contract PoolFixture is Test {
+    uint256 internal constant MIN_BOND = 3;
+
     function config(address arbitrator) internal pure returns (PoolConfig memory p) {
         p.slug = "science";
         p.name = "Science";
@@ -20,6 +22,7 @@ abstract contract PoolFixture is Test {
         p.relevance = RelevanceParams(
             10, 5, 1 days, 2 hours, 1 hours, 3 hours, 60, uint128(WAD), 1, 3, 7, 1 days, 2 days, uint128(WAD), 1
         );
+        p.minAuthorBondWei = MIN_BOND;
         p.reputation = ReputationParams(1000, 5 days, 2500, 2);
     }
 }

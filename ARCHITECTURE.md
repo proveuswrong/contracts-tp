@@ -63,6 +63,8 @@ hold.
 - A court that refuses new disputes cannot lock a bond or a queue for good. While no dispute is
   open and the activation period has passed since the queue head's cancellation window, anyone may end
   the whole queue without asking the court (AC-18).
+- Every new claim carries at least its pool's minimum bond, and an author cannot reduce it below that. Each
+  claim is entitled to rounds paid from the pool's budget, so nearly free claims could drain it (AC-19).
 - Only a court ruling moves the bond or the counter-stake to the other side. A refusal, a tie or a
   missed court deadline fails the challenge and returns the counter-stake, whoever paid the court
   (AC-10 and AC-14 in `docs/decisions/accuracy.md`).

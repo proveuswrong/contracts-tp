@@ -54,6 +54,7 @@ contract NewsProfileTest is Test {
         assertEq(p.withdrawalCooldownSeconds, 7 days);
         assertEq(p.protocolGracePeriodSeconds, 604_800);
         assertEq(p.challenge.ddrTimeoutSeconds, 365 days);
+        assertEq(p.minAuthorBondWei, 0.1 ether);
         assertEq(p.challenge.minChallengeStakeWei, 0.0125 ether);
         assertEq(p.challenge.challengeTaxBps, 50);
         assertEq(p.challenge.counterStakeAuthorSplitBps, 8000);

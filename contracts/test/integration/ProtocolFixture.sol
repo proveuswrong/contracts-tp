@@ -15,7 +15,7 @@ import {MockArbitrator} from "../../src/dev/MockArbitrator.sol";
 import {IPoolBudgetCredit} from "../../src/core/interfaces/IPoolBudgetCredit.sol";
 
 abstract contract ProtocolFixture is Test, Wiring {
-    uint256 internal constant BOND = 0.1 ether;
+    uint256 internal constant BOND = 0.2 ether;
     uint256 internal constant RELEASE_WAIT = 2 days;
     uint256 internal constant RELEASE_POWER = 3650 days;
     uint256 private constant ACTOR_FUNDS = 100 ether;

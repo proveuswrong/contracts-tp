@@ -47,7 +47,7 @@ contract ChallengeManagerTest is AccuracyFixture {
     }
 
     function testQuoteMinimumAndPinnedIncreaseAtGraceBoundary() public {
-        uint256 tiny = claims.createClaim{value: 1}(poolId, content());
+        uint256 tiny = claims.createClaim{value: MIN_BOND}(poolId, content());
         ChallengeQuote memory q = manager.quoteChallenge(tiny);
         assertEq(q.counterStakeWei, pools.challengeParams(poolId).minChallengeStakeWei);
         assertEq(q.challengeTaxWei, 0);

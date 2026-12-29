@@ -29,6 +29,7 @@ struct PoolConfig {
     ChallengeParams challenge;
     RelevanceParams relevance;
     ReputationParams reputation;
+    uint256 minAuthorBondWei;
 }
 
 struct Pool {

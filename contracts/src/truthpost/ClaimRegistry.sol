@@ -75,8 +75,12 @@ contract ClaimRegistry is IClaimRegistry {
         emit ClaimUpdated(id, c.poolId, c.author, c);
     }
 
+    function _requireMinimumBond(PoolConfig memory pool, uint256 bondWei) private pure {
+        if (bondWei < pool.minAuthorBondWei) revert BondTooSmall();
+    }
+
     function createClaim(uint256 poolId, RevisionInput calldata content) external payable returns (uint256 id) {
-        if (msg.value == 0) revert InvalidAdjustment();
+        _requireMinimumBond(pools.pool(poolId).config, msg.value);
         id = ++claimCount;
         Claim storage c = claims[id];
         c.author = msg.sender;
@@ -175,10 +179,12 @@ contract ClaimRegistry is IClaimRegistry {
         Claim storage c = _authorClaim(id, OperationalState.Live);
         _applyMatureAdjustment(c);
         uint256 bond = c.authorBondWei;
-        if (newBondWei == 0 || newBondWei == bond || c.bondAdjustmentEffectiveAt != 0) revert InvalidAdjustment();
+        PoolConfig memory p = pools.pool(c.poolId).config;
+        _requireMinimumBond(p, newBondWei);
+        if (newBondWei == bond || c.bondAdjustmentEffectiveAt != 0) revert InvalidAdjustment();
         if (msg.value != (newBondWei > bond ? newBondWei - bond : 0)) revert InvalidAdjustment();
         c.pendingBondAdjustmentWei = newBondWei;
-        c.bondAdjustmentEffectiveAt = block.timestamp + pools.pool(c.poolId).config.protocolGracePeriodSeconds;
+        c.bondAdjustmentEffectiveAt = block.timestamp + p.protocolGracePeriodSeconds;
         _emitClaim(id, c);
     }
 

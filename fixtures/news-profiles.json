@@ -12,6 +12,10 @@
 			"source": "BP:108",
 			"development": "86400"
 		},
+		"minAuthorBondWei": {
+			"reference": "100000000000000000",
+			"source": "Author decision AC-19 (departs from BP:77)"
+		},
 		"minChallengeStakeWei": {
 			"reference": "12500000000000000",
 			"source": "BP:86"

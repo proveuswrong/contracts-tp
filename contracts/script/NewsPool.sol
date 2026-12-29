@@ -45,6 +45,7 @@ function newsPool(Profile profile, address mockArbitrator) view returns (PoolCon
     config.relevancePolicy = policyRef(refs, RELEVANCE_POLICY);
     config.withdrawalCooldownSeconds = abi.decode(values.parameter("withdrawalCooldownSeconds"), (uint64));
     config.protocolGracePeriodSeconds = abi.decode(values.parameter("protocolGracePeriodSeconds"), (uint64));
+    config.minAuthorBondWei = abi.decode(values.parameter("minAuthorBondWei"), (uint256));
     config.challenge = ChallengeParams({
         minChallengeStakeWei: abi.decode(values.parameter("minChallengeStakeWei"), (uint256)),
         challengeTaxBps: abi.decode(values.parameter("challengeTaxBps"), (uint16)),

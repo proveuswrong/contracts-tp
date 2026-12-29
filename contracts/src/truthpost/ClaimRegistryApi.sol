@@ -71,6 +71,8 @@ interface IClaimRegistry is ICurationSubject, IChallengeSubject {
     error InvalidRevision();
     error WrongState();
     error InvalidAdjustment();
+    /// @notice A new claim, or an adjusted bond, is below the pool's `minAuthorBondWei`.
+    error BondTooSmall();
     error NotReady();
     error WithdrawalDue();
 
