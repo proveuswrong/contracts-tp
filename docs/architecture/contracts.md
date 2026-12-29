@@ -66,7 +66,8 @@ Representation, timing and liveness choices are in `docs/decisions/relevance.md`
 ## Appeals
 
 `contracts/src/core/appeals/IAppealChains.sol` is the appeal module's seam. The relevance engine
-reports every valid issuance to it, and the scheduler reports terminal exits. The module opens shared
+reports to it every valid issuance and every jury abandoned after repeated failed draws, which cancels
+the level and makes its contributions refundable (RL-16); the scheduler reports terminal exits. The module opens shared
 appeal juries through `IAppealJuryProvider`. It is the single source of each revision's adopted score
 and its origin, of the ordinary-round hold, and of each committee's coherence reference. It holds
 backer ETH, separate from the pool budget, and pays it to each backer's current receiving address.

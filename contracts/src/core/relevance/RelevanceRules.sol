@@ -8,6 +8,7 @@ library RelevanceRules {
     uint256 internal constant QUORUM_NUMERATOR = 4;
     uint256 internal constant QUORUM_DENOMINATOR = 5;
     uint256 internal constant DRAFT_VISIT_MULTIPLE = 3;
+    uint256 internal constant MAX_FAILED_DRAWS = 4;
     /// @notice Representation bounds (docs/open-questions.md, O-15): stake and seat totals keep coherence
     /// arithmetic exact; any timestamp up to the horizon plus one duration sequence fits `uint64`.
     uint256 internal constant MAX_POOL_STAKE = type(uint96).max;

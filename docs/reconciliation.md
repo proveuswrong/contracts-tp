@@ -69,7 +69,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Retry and replacement anchor | OPEN (O-3) | FP L423 "existing cadence"; BP L783, L984-985, L1000 |
 | Zero-funded proposals delaying the appeal jury | OPEN (O-18) | FP L370-381 |
 | Finality-time credits without a transaction | OPEN (O-19) | FP L415 vs L462, L307 |
-| Appeal jury draw failure | OPEN (O-4) | FP L513 lists exceptional cancellation outcomes as open work |
+| Appeal jury draw failure | AUTHOR | FP L513 lists exceptional cancellation outcomes as open work. A bounded number of failed draws cancels the level and refunds its backers; implemented as RL-16. FP L423's unlimited retry concerns failed quorums and is kept |
 | Representation bounds on stake, seats, timestamps, durations and appeal targets | OPEN (O-15) | FP L513 leaves numerical representation open; the limits and their consequences are listed in `open-questions.md` |
 | Immediate ordinary retry | RB | None for news (BP L783, L984, L1012) |
 | Scheduler order | RB | BP L970-971; an unfunded head item pauses the pool instead of being skipped (RL-11) |

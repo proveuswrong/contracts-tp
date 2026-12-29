@@ -82,6 +82,7 @@ contract FakeAppeals {
 
     IssuedRuling[] public rulings;
     uint256[] public contestShares;
+    uint256[] public undrawnLevels;
     uint256 public exits;
     mapping(uint256 => mapping(uint256 => Hold)) public holds;
     mapping(uint256 => uint256) public referenceOf;
@@ -101,6 +102,14 @@ contract FakeAppeals {
         if (contestFeeShareWei > 0) {
             budget.receiveContestFeeShare{value: contestFeeShareWei - underpay}(issued.roundId);
         }
+    }
+
+    function onJuryUndrawn(uint256 levelId) external {
+        undrawnLevels.push(levelId);
+    }
+
+    function undrawnLevelCount() external view returns (uint256) {
+        return undrawnLevels.length;
     }
 
     function onItemExited(uint256, uint256) external {

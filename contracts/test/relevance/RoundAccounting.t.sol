@@ -139,12 +139,18 @@ contract RoundAccountingTest is RelevanceFixture {
         expectOutlierSettlement(roundId);
     }
 
-    function test_AnAppealJuryRetriesAfterEveryFailureOnTheSameTerms() public {
-        uint256 failures = 4;
+    function test_AnAppealJuryRetriesAfterEveryQuorumFailureOnTheSameTerms() public {
+        uint256 failures = RelevanceRules.MAX_FAILED_DRAWS + 1;
+        stakeOneSeatEach();
         (uint256 juryId, uint256 roundId) = openAppeal(JURY_SEATS);
         for (uint256 i; i < failures; ++i) {
             draftNow(roundId);
-            assertEq(uint8(engine.round(roundId).status), uint8(RoundStatus.Cancelled));
+            toProofCutoff(roundId);
+            engine.complete(roundId);
+            assertEq(uint8(engine.round(roundId).cancelReason), uint8(CancelReason.QuorumFailed));
+            engine.settleSeats(roundId, engine.draftedCurators(roundId));
+            stakeOneSeatEach();
+            vm.roll(block.number + 1);
             vm.warp(engine.retryAvailableAt(juryId));
             roundId = engine.retryJury(juryId);
             assertEq(engine.round(roundId).plannedSeats, JURY_SEATS);

@@ -72,6 +72,7 @@ struct LevelRecord {
     uint256 positionTargetWei;
     uint256 firstFullyFundedPositionId;
     uint64 juryCommittedAt;
+    uint64 undrawnAt;
     uint256 juryId;
     uint256 poolReservedWei;
     uint256 potReservedWei;
@@ -107,7 +108,8 @@ enum LevelStatus {
     FinalNoProposal,
     FinalUnfunded,
     FinalForfeiture,
-    CancelledByExit
+    CancelledByExit,
+    CancelledUndrawn
 }
 
 enum EntitlementKind {
@@ -234,6 +236,10 @@ interface IAppealChainsErrors {
 /// of recorded state and time; no transaction needs to record a closure for it to take effect.
 interface IAppealChains is IAppealChainsEvents, IAppealChainsErrors {
     function onRulingIssued(IssuedRuling calldata ruling, uint256 contestFeeShareWei) external;
+
+    /// @notice The relevance engine reports that the level's jury exhausted its draws. The level ends without a
+    /// ruling, so the score it appealed stands and every contribution to it is refundable in full.
+    function onJuryUndrawn(uint256 levelId) external;
 
     function onItemExited(uint256 poolId, uint256 itemId) external;
 

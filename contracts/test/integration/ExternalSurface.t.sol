@@ -62,7 +62,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
             ),
             Deployed(
                 modules.appealChains,
-                "collect,collectMany,commitAppealJury,fund,onItemExited,onRulingIssued,recordOutcome,"
+                "collect,collectMany,commitAppealJury,fund,onItemExited,onJuryUndrawn,onRulingIssued,recordOutcome,"
                 "setReceivingAddress,settleLevel"
             )
         ];

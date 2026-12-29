@@ -110,7 +110,7 @@ interface IRelevanceEngine {
     function seat(uint256 roundId, address curator) external view returns (SeatView memory);
     function draftedCurators(uint256 roundId) external view returns (address[] memory);
     function currentAttempt(uint256 juryId) external view returns (uint256 roundId);
-    /// @notice When a failed appeal attempt may be retried; zero while no failed attempt awaits a retry.
+    /// @notice When a failed appeal attempt may be retried; zero while none awaits a retry.
     function retryAvailableAt(uint256 juryId) external view returns (uint64);
     function commitmentHash(uint256 roundId, address curator, uint16 reportThousandths, bytes32 salt)
         external

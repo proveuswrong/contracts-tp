@@ -74,6 +74,11 @@ contract AppealChains is IAppealChains {
         poolBudgetLedger = poolBudgetLedger_;
     }
 
+    modifier onlyRelevanceEngine() {
+        if (msg.sender != address(relevanceEngine)) revert OnlyRelevanceEngine();
+        _;
+    }
+
     modifier nonReentrant() {
         bytes32 slot = REENTRANCY_SLOT;
         uint256 locked;
@@ -90,13 +95,22 @@ contract AppealChains is IAppealChains {
         }
     }
 
-    function onRulingIssued(IssuedRuling calldata ruling, uint256 contestFeeShareWei) external nonReentrant {
-        if (msg.sender != address(relevanceEngine)) revert OnlyRelevanceEngine();
+    function onRulingIssued(IssuedRuling calldata ruling, uint256 contestFeeShareWei)
+        external
+        onlyRelevanceEngine
+        nonReentrant
+    {
         if (ruling.levelId == 0) {
             _openChain(ruling, contestFeeShareWei);
         } else {
             _recordAppealRuling(ruling, contestFeeShareWei);
         }
+    }
+
+    function onJuryUndrawn(uint256 levelId) external onlyRelevanceEngine nonReentrant {
+        LevelRecord storage lvl = _levelAwaitingRuling(levelId);
+        lvl.undrawnAt = uint64(block.timestamp);
+        recordOutcome(levelId);
     }
 
     function onItemExited(uint256 poolId, uint256 itemId) external nonReentrant {
@@ -200,7 +214,7 @@ contract AppealChains is IAppealChains {
         _settle(lvl, levelId);
     }
 
-    function recordOutcome(uint256 levelId) external {
+    function recordOutcome(uint256 levelId) public {
         (LevelStatus status, uint64 effectiveAt) = _status(_existingLevel(levelId));
         emit LevelOutcomeRecorded(levelId, status, effectiveAt);
     }
@@ -335,8 +349,7 @@ contract AppealChains is IAppealChains {
 
     function _recordAppealRuling(IssuedRuling calldata ruling, uint256 contestFeeShareWei) private {
         uint256 levelId = ruling.levelId;
-        LevelRecord storage appealed = _levels[levelId];
-        if (appealed.juryCommittedAt == 0 || appealed.nextLevelId != 0) revert LevelNotAwaitingRuling(levelId);
+        LevelRecord storage appealed = _levelAwaitingRuling(levelId);
         ChainRecord storage chainRecord = _chains[appealed.chainId];
         bool sameTarget = chainRecord.poolId == ruling.poolId && chainRecord.itemId == ruling.itemId
             && chainRecord.target.revision == ruling.target.revision
@@ -442,6 +455,7 @@ contract AppealChains is IAppealChains {
 
     function _status(LevelRecord storage lvl) private view returns (LevelStatus status, uint64 effectiveAt) {
         if (lvl.cancelledAt != 0) return (LevelStatus.CancelledByExit, lvl.cancelledAt);
+        if (lvl.undrawnAt != 0) return (LevelStatus.CancelledUndrawn, lvl.undrawnAt);
         if (_isBefore(lvl.admissionClosesAt)) return (LevelStatus.Admitting, lvl.issuedAt);
         if (lvl.admittedCount == 0) return (LevelStatus.FinalNoProposal, lvl.admissionClosesAt);
         uint16 fullyFunded = lvl.fullyFundedCount;
@@ -464,7 +478,8 @@ contract AppealChains is IAppealChains {
 
     function _isFinalStatus(LevelStatus status) private pure returns (bool) {
         return status == LevelStatus.FinalNoProposal || status == LevelStatus.FinalUnfunded
-            || status == LevelStatus.FinalForfeiture || status == LevelStatus.CancelledByExit;
+            || status == LevelStatus.FinalForfeiture || status == LevelStatus.CancelledByExit
+            || status == LevelStatus.CancelledUndrawn;
     }
 
     function _isChainFinal(uint256 chainId) private view returns (bool isFinal) {
@@ -573,6 +588,12 @@ contract AppealChains is IAppealChains {
 
     function _amountOwed(uint256 contributionId) private view returns (uint256 amountWei) {
         (, amountWei) = _entitlement(_contributions[contributionId]);
+    }
+
+    function _levelAwaitingRuling(uint256 levelId) private view returns (LevelRecord storage lvl) {
+        lvl = _levels[levelId];
+        (LevelStatus status,) = _status(lvl);
+        if (status != LevelStatus.JuryActive) revert LevelNotAwaitingRuling(levelId);
     }
 
     function _existingLevel(uint256 levelId) private view returns (LevelRecord storage lvl) {

@@ -678,6 +678,45 @@ contract RelevanceEngineTest is RelevanceFixture {
         assertEq(engine.retryAvailableAt(juryId), 0);
     }
 
+    function test_AnAppealJuryIsAbandonedAfterItsFourthFailedDrawNotCountingQuorumFailures() public {
+        stake(alice, L);
+        fund(FEE);
+        vm.roll(block.number + 1);
+        uint256 levelId = 1;
+        (uint256 juryId,) =
+            appeals.openJury(engine, AppealJuryRequest(POOL, ITEM, AssessmentTarget(1, keccak256("t")), levelId, 6));
+        uint256 withoutQuorum = engine.currentAttempt(juryId);
+        vm.roll(block.number + 1);
+        engine.draft(withoutQuorum);
+        toProofCutoff(withoutQuorum);
+        engine.complete(withoutQuorum);
+        assertEq(uint8(engine.round(withoutQuorum).cancelReason), uint8(CancelReason.QuorumFailed));
+        CancelReason[4] memory failures = [
+            CancelReason.DraftCapExhausted,
+            CancelReason.RandomnessMissed,
+            CancelReason.DraftCapExhausted,
+            CancelReason.DraftCapExhausted
+        ];
+        for (uint256 i; i < failures.length; ++i) {
+            assertEq(appeals.undrawnLevelCount(), 0);
+            vm.warp(engine.retryAvailableAt(juryId));
+            uint256 attempt = engine.retryJury(juryId);
+            vm.roll(block.number + 1);
+            if (failures[i] == CancelReason.RandomnessMissed) {
+                vm.warp(engine.round(attempt).timetable.randomnessDeadline);
+            }
+            engine.draft(attempt);
+            assertEq(uint8(engine.round(attempt).cancelReason), uint8(failures[i]));
+        }
+        assertEq(appeals.undrawnLevelCount(), 1);
+        assertEq(appeals.undrawnLevels(0), levelId);
+        assertEq(budget.budget(POOL).unencumberedWei, FEE);
+        assertEq(engine.retryAvailableAt(juryId), 0);
+        vm.warp(block.timestamp + CADENCE);
+        vm.expectRevert(RelevanceEngine.NotRetryable.selector);
+        engine.retryJury(juryId);
+    }
+
     function test_AppealIssuanceTakesThePoolShareFirstAndTheRestFromTheContest() public {
         stake(alice, L);
         stake(bob, L);

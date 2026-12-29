@@ -260,9 +260,6 @@ contract AppealOutcomesTest is AppealTestBase {
         assertEq(uint8(_status(levelId)), uint8(LevelStatus.FinalNoProposal));
     }
 
-    /// The appeal chain keeps no attempt state and failed or undrawable attempts on the relevance side
-    /// never call it, so the level stays JuryActive with every reservation and lock in place until
-    /// its appeal ruling, however long that takes; the ruling moves the hold's lower bound.
     function test_levelStaysJuryActiveUntilItsAppealRuling() public {
         uint256 levelId = _issueOrdinary(ORDINARY_SCORE);
         (uint256 first,) = _committedContest(levelId, 20, 60);
@@ -284,6 +281,45 @@ contract AppealOutcomesTest is AppealTestBase {
         (bool stillHeld, uint64 lowerBound) = appeals.ordinaryRoundHold(POOL, ITEM);
         assertTrue(stillHeld);
         assertEq(lowerBound, appeals.level(nextLevelId).admissionClosesAt + CADENCE);
+    }
+
+    function test_anUndrawnJuryRefundsItsLevelAndLeavesTheAppealedScoreFinal() public {
+        uint256 firstLevel = _issueOrdinary(ORDINARY_SCORE);
+        (uint256 nearest,) = _committedContest(firstLevel, 70, 20);
+        uint256 lastLevel = _issueAppeal(firstLevel, APPEAL_SCORE, FULL_CONTEST_FEE);
+        (uint256 low, uint256 high) = _contest(lastLevel, 20, 60);
+        _toAdmissionClose(lastLevel);
+        vm.expectRevert(abi.encodeWithSelector(IAppealChainsErrors.LevelNotAwaitingRuling.selector, lastLevel));
+        side.abandonJury(lastLevel);
+        appeals.commitAppealJury(lastLevel);
+        vm.expectRevert(IAppealChainsErrors.OnlyRelevanceEngine.selector);
+        appeals.onJuryUndrawn(lastLevel);
+        side.abandonJury(lastLevel);
+        IssuedRuling memory late = _ruling(POOL, ITEM, REVISION, lastLevel, APPEAL_SCORE, APPEAL_VALID_SEATS);
+        vm.expectRevert(abi.encodeWithSelector(IAppealChainsErrors.LevelNotAwaitingRuling.selector, lastLevel));
+        side.issue(late, 0);
+
+        (LevelStatus status, uint64 effectiveAt) = appeals.levelStatus(lastLevel);
+        assertEq(uint8(status), uint8(LevelStatus.CancelledUndrawn));
+        assertEq(effectiveAt, block.timestamp);
+        AdoptedScore memory score = appeals.adoptedScore(POOL, ITEM, REVISION);
+        assertEq(uint8(score.origin), uint8(ScoreOrigin.JuryRuling));
+        assertEq(score.sourceId, appeals.level(lastLevel).referencedRoundId);
+        (bool held, uint64 eligibleAt) = appeals.ordinaryRoundHold(POOL, ITEM);
+        assertFalse(held);
+        assertEq(eligibleAt, block.timestamp + CADENCE);
+        uint256 lastTarget = appeals.level(lastLevel).positionTargetWei;
+        assertEq(_collectAs(address(this), low), lastTarget);
+        assertEq(_collectAs(address(this), high), lastTarget);
+        uint256 firstPot = 2 * appeals.level(firstLevel).positionTargetWei - FULL_CONTEST_FEE;
+        assertEq(_collectAs(address(this), nearest), firstPot);
+        assertEq(address(appeals).balance, 0);
+    }
+
+    function test_anUnknownLevelCannotBeReportedUndrawn() public {
+        uint256 unknownLevel = _issueOrdinary(ORDINARY_SCORE) + 1;
+        vm.expectRevert(abi.encodeWithSelector(IAppealChainsErrors.LevelNotAwaitingRuling.selector, unknownLevel));
+        side.abandonJury(unknownLevel);
     }
 
     function test_reservationAboveTheFeeCeilingRevertsTheCommitment() public {

@@ -126,6 +126,29 @@ contract AppealJourneysTest is RelevanceFixture {
         assertEq(scheduler.processDue(pool, 1), 0);
     }
 
+    function test_anAppealWhoseJuryIsNeverDrawnMakesItsBackersRefundableAndKeepsTheScore() public {
+        (uint256 item, uint256 ordinaryRound, uint256 level) = ordinaryRuling();
+        (uint256 low, uint256 high) = contest(level);
+        topUp(ordinaryReserve);
+        uint256 attempt = startJury(level);
+        uint256 jury = appeals.level(level).juryId;
+        assertEq(budget.budget(pool).unencumberedWei, 0);
+        missDraw(attempt);
+        while (engine.retryAvailableAt(jury) != 0) {
+            assertEntitlement(low, EntitlementKind.Locked, 0);
+            vm.warp(engine.retryAvailableAt(jury));
+            missDraw(engine.retryJury(jury));
+        }
+        uint256 target = appeals.level(level).positionTargetWei;
+        assertEntitlement(low, EntitlementKind.Refund, target);
+        assertEntitlement(high, EntitlementKind.Refund, target);
+        assertEq(budget.budget(pool).unencumberedWei, ordinaryReserve);
+        AdoptedScore memory score = appeals.adoptedScore(pool, item, current(item).currentRevision);
+        assertEq(score.sourceId, ordinaryRound);
+        (bool isFinal,,,) = appeals.chainFinality(appeals.level(level).chainId);
+        assertTrue(isFinal);
+    }
+
     function test_priorContestAlsoProtectsLaterIncompleteFundingAtClosure() public {
         (uint256 item,, uint256 level) = ordinaryRuling();
         (uint256 earlier,) = contest(level);
@@ -141,6 +164,11 @@ contract AppealJourneysTest is RelevanceFixture {
         assertEntitlement(unfinished, EntitlementKind.Refund, terms.positionTargetWei - 1);
         assertEntitlement(earlier, EntitlementKind.Payout, 0);
         assertEq(uint256(current(item).operationalState), uint256(OperationalState.Closed));
+    }
+
+    function missDraw(uint256 attempt) private {
+        vm.warp(engine.round(attempt).timetable.randomnessDeadline);
+        engine.draft(attempt);
     }
 
     function assertEntitlement(uint256 id, EntitlementKind kind, uint256 weiAmount) private view {

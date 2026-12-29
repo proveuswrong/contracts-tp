@@ -53,6 +53,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         uint256 levelId;
         uint64 plannedSeats;
         uint64 retryAvailableAt;
+        uint8 failedDraws;
         uint256 currentRoundId;
     }
 
@@ -196,11 +197,11 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
     }
 
     /// @notice Opens the next attempt of an appeal jury whose last attempt failed, one cadence after the failure;
-    /// the jury keeps its reservation, hold and positions (open questions O-3 and O-4).
+    /// the jury keeps its reservation, hold and positions (open question O-3). None opens once
+    /// `MAX_FAILED_DRAWS` attempts could not be drawn.
     function retryJury(uint256 juryId) external nonReentrant returns (uint256 roundId) {
         Jury storage jury = _juries[juryId];
-        bool failed = jury.kind == RoundKind.Appeal && _rounds[jury.currentRoundId].status == RoundStatus.Cancelled;
-        if (!failed || block.timestamp < jury.retryAvailableAt) revert NotRetryable();
+        if (jury.retryAvailableAt == 0 || block.timestamp < jury.retryAvailableAt) revert NotRetryable();
         jury.retryAvailableAt = 0;
         roundId = _openRound(juryId, pools.relevanceParams(jury.poolId));
     }
@@ -524,6 +525,11 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         r.timetable.completedAt = uint64(block.timestamp);
         emit RoundCancelled(roundId, r.juryId, reason);
         if (jury.kind == RoundKind.Appeal) {
+            if (reason != CancelReason.QuorumFailed && ++jury.failedDraws == RelevanceRules.MAX_FAILED_DRAWS) {
+                budget.releaseReservation(r.juryId);
+                appeals.onJuryUndrawn(jury.levelId);
+                return;
+            }
             uint64 cadence = pools.relevanceParams(jury.poolId).cadenceSeconds;
             jury.retryAvailableAt = RelevanceRules.oneCadenceAfter(uint64(block.timestamp), cadence);
             return;

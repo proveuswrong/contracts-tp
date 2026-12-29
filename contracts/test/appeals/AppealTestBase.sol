@@ -82,6 +82,10 @@ contract RelevanceSideDouble is IPoolParams, IAppealJuryProvider, IContestFeeSin
         appeals.onRulingIssued(ruling, contestFeeShareWei);
     }
 
+    function abandonJury(uint256 levelId) external {
+        appeals.onJuryUndrawn(levelId);
+    }
+
     function exit(uint256 poolId, uint256 itemId) external {
         appeals.onItemExited(poolId, itemId);
     }
