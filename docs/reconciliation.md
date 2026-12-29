@@ -39,7 +39,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Court boundary and intervention authority | RS | Kleros-like court adapter (#181); no exceptional-intervention power (#183). Both are shared decisions recorded for the companion, and they agree with BP L1324-1372 |
 | Accuracy appeal crowdfunding | AUTHOR | BP L1368-1372 forbids a Truth Post appeal layer and assumes Kleros v1, which leaves crowdfunding to the arbitrable contract. The author chose Kleros v2, whose court runs it; implemented as AC-15 |
 | Ruling 0 (refusal to arbitrate, or a tie) | AUTHOR | BP L1334 defines two rulings only. The challenge fails and nobody is punished; implemented as AC-10 |
-| Evidence window end | OPEN (O-8) | BP L419 |
+| Evidence window end | AUTHOR | BP L419 names the court's evidence phase, which returns after an appeal; implemented as AC-16 |
 | `Evidence` keyed by dispute (BP L1336) | RB | ERC-1497 keys `Evidence` by evidence group, and `Dispute` links the group (BP L1337); implemented as AC-12 |
 | Pre-challenge author evidence in a later dispute | OPEN (O-17) | BP L404 allows it but gives it no group |
 | Arbitration cost drift for queued challenges | AUTHOR | BP L923 and L927 assign no shortfall. The author chose an open top-up with cancellation as the fallback, an exception to the "MUST activate" of BP L927; implemented as AC-11 |

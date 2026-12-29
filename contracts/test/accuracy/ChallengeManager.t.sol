@@ -142,6 +142,32 @@ contract ChallengeManagerTest is AccuracyFixture {
         assertEq(manager.evidenceItem(counter).submittedBy, CHALLENGER);
     }
 
+    function assertEvidenceClosed(uint256 challengeId) private {
+        EvidenceRef memory ref = evidenceRef();
+        vm.expectRevert(IChallengeManager.EvidenceClosed.selector);
+        manager.submitEvidence(challengeId, ref);
+    }
+
+    function testEvidenceIsOpenOnlyInTheCourtsEvidencePhaseOfEachRound() public {
+        uint256 challengeId = file(publish(), CHALLENGER, ReasonType.Debunking);
+        uint256 externalId = manager.dispute(challengeId).externalDisputeId;
+        uint256 appealWindow = 1 days;
+        manager.submitEvidence(challengeId, evidenceRef());
+        court.advancePhase(externalId);
+        assertEvidenceClosed(challengeId);
+        court.advancePhase(externalId);
+        assertEvidenceClosed(challengeId);
+        court.giveRuling(externalId, DEBUNKED, appealWindow);
+        assertEvidenceClosed(challengeId);
+        court.appeal(externalId, "");
+        manager.submitEvidence(challengeId, evidenceRef());
+        court.advancePhase(externalId);
+        court.advancePhase(externalId);
+        court.giveRuling(externalId, DEBUNKED, appealWindow);
+        vm.warp(block.timestamp + appealWindow);
+        assertEvidenceClosed(challengeId);
+    }
+
     function testProviderAppealWithoutManualSyncPinsFinalRound() public {
         uint256 id = publish();
         uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
