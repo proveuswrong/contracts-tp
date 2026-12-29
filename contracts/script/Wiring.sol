@@ -56,11 +56,7 @@ abstract contract Wiring is CommonBase, StdCheatsSafe {
         a.releaseDirectory = single(pass, "ReleaseDirectory", abi.encode(terms.release, pass.assignments));
         pass.directory = a.releaseDirectory;
         a.utilityToken = single(pass, "TestUtilityToken", "");
-        a.safeguards = single(
-            pass,
-            "Safeguards",
-            abi.encode(a.releaseDirectory, etherHolders(a), a.utilityToken, a.stakeLedger, terms.caps)
-        );
+        a.safeguards = single(pass, "Safeguards", abi.encode(a.releaseDirectory, etherHolders(a), terms.caps));
         pass.safeguards = a.safeguards;
         a.randomness = single(pass, "BlockhashRandomness", "");
         a.arbitrator = single(pass, "MockArbitrator", abi.encode(MOCK_ARBITRATION_FEE));

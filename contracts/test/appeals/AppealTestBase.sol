@@ -112,7 +112,7 @@ abstract contract AppealTestBase is Test {
 
     function setUp() public virtual {
         side = new RelevanceSideDouble();
-        appeals = new AppealChains(side, side, address(side), address(side), uncappedSafeguards(address(0)));
+        appeals = new AppealChains(side, side, address(side), address(side), uncappedSafeguards());
         side.bind(appeals);
         _setPool(POOL, FEE_PER_SEAT, KAPPA_TWO);
     }

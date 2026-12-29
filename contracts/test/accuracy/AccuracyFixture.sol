@@ -36,7 +36,7 @@ abstract contract AccuracyFixture is PoolFixture, IItemLifecycleListener, IPoolB
         pools = new PoolRegistry();
         court = new MockArbitrator(ARBITRATION_FEE);
         poolId = pools.createPool(config(address(court)));
-        IProtocolControls controls = uncappedSafeguards(address(0));
+        IProtocolControls controls = uncappedSafeguards();
         uint256 nonce = vm.getNonce(address(this));
         address expectedClaims = vm.computeCreateAddress(address(this), nonce + 1);
         address expectedManager = vm.computeCreateAddress(address(this), nonce + 2);

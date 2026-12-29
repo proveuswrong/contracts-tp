@@ -15,7 +15,7 @@ interface IProtocolControls {
     /// @notice These four revert while paused; the first three also when a cap is exceeded.
     function requireEtherWelcome() external view;
     function requireBondWelcome(uint256 bondWei) external view;
-    function requireStakeWelcome() external view;
+    function requireStakeWelcome(uint256 stakeHeld) external view;
     function requireRoundsWelcome() external view;
 }
 

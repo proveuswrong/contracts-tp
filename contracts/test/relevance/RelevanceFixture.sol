@@ -223,7 +223,7 @@ abstract contract RelevanceFixture is Test {
         appeals = new FakeAppeals();
         token = new TestUtilityToken();
         randomness = new BlockhashRandomness();
-        controls = uncappedSafeguards(address(token));
+        controls = uncappedSafeguards();
         uint256 nonce = vm.getNonce(address(this));
         address engineAt = vm.computeCreateAddress(address(this), nonce + ENGINE_DEPLOY_INDEX);
         address schedulerAt = vm.computeCreateAddress(address(this), nonce + SCHEDULER_DEPLOY_INDEX);

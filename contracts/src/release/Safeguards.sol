@@ -4,16 +4,10 @@ pragma solidity ^0.8.30;
 import {DepositCaps, ISafeguards} from "./ISafeguards.sol";
 import {IReleaseDirectory} from "./IReleaseDirectory.sol";
 
-interface IBalanceOf {
-    function balanceOf(address account) external view returns (uint256);
-}
-
 contract Safeguards is ISafeguards {
     uint256 public constant STOP_SECONDS = 7 days;
 
     IReleaseDirectory public immutable directory;
-    IBalanceOf private immutable token;
-    address private immutable stakeHolder;
     address[] private etherHolders;
 
     DepositCaps private _caps;
@@ -36,17 +30,9 @@ contract Safeguards is ISafeguards {
         _;
     }
 
-    constructor(
-        IReleaseDirectory directory_,
-        address[] memory etherHolders_,
-        address token_,
-        address stakeHolder_,
-        DepositCaps memory caps_
-    ) {
+    constructor(IReleaseDirectory directory_, address[] memory etherHolders_, DepositCaps memory caps_) {
         directory = directory_;
         etherHolders = etherHolders_;
-        token = IBalanceOf(token_);
-        stakeHolder = stakeHolder_;
         _setCaps(caps_);
     }
 
@@ -122,9 +108,9 @@ contract Safeguards is ISafeguards {
         if (directory.powerActive() && bondWei > _caps.bondWei) revert BondCapExceeded();
     }
 
-    function requireStakeWelcome() external view {
+    function requireStakeWelcome(uint256 stakeHeld) external view {
         requireRoundsWelcome();
-        if (directory.powerActive() && token.balanceOf(stakeHolder) > _caps.stake) revert DepositCapReached();
+        if (directory.powerActive() && stakeHeld > _caps.stake) revert DepositCapReached();
     }
 
     function requireRoundsWelcome() public view {

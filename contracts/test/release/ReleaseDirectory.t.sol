@@ -55,7 +55,7 @@ contract ReleaseDirectoryTest is Test {
         address predicted =
             vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + DEPLOYED_BEFORE_THE_ACCOUNT);
         directory = new ReleaseDirectory(_terms(owner, block.timestamp + POWER), _change(predicted, first));
-        safeguards = new Safeguards(directory, new address[](0), address(0), address(0), DepositCaps(0, 0, 0));
+        safeguards = new Safeguards(directory, new address[](0), DepositCaps(0, 0, 0));
         account = payable(address(new PermanentAddress(directory, safeguards)));
         assertEq(account, predicted);
     }

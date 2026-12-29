@@ -75,8 +75,8 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
             stake.lastSlashedAt = 0;
         }
         token.pull(msg.sender, address(this), amount);
-        controls.requireStakeWelcome();
         _totals.received += amount;
+        controls.requireStakeWelcome(_totals.received - _totals.paidOut);
         _setDeposited(poolId, msg.sender, stake.deposited + amount);
         emit StakeDeposited(poolId, msg.sender, stake.stakeId, amount, stake.deposited);
     }

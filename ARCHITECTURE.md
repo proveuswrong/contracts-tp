@@ -56,7 +56,9 @@ hold.
   Until then, users trust the owner with everything the modules hold.
 - While that power lasts, the owner or a guardian can pause new deposits and ordinary rounds, and can stop
   every module for days at a time. A pause never blocks a challenge or an exit; a stop blocks everything
-  but reads. Neither outlives the power (REL-7 to REL-11).
+  but reads. Caps limit new deposits: the release subsystem reads the ether held from balances, while the stake
+  ledger reports the stake it holds, wherever its tokens are kept. None of these outlives the power (REL-7 to
+  REL-11).
 - The protocol's clock stands still during a stop, so no deadline of a module passes. Outside clocks keep
   running: the court's periods, the power's end date and how long a randomness source keeps a value.
   Claims gain confidence over a second clock that counts blocks; after a stop that expired by itself, it
