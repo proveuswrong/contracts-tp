@@ -138,7 +138,7 @@ contract ChallengeManager is IChallengeManager {
         c.challengedRevision = target.revision;
         c.challengedManifestCid = target.manifestCid;
         c.quote = q;
-        c.counterEvidenceId = _addEvidence(claimId, id, counterEvidence);
+        c.counterEvidenceId = _addEvidence(claimId, target.revision, id, counterEvidence);
         ChallengeQueue storage line = queues[claimId];
         if (line.activeChallengeId != 0 || line.queuedChallengeCount != 0) {
             queueHistory[claimId].push(id);
@@ -200,10 +200,13 @@ contract ChallengeManager is IChallengeManager {
         return challengeId;
     }
 
-    function _addEvidence(uint256 claimId, uint256 challengeId, EvidenceRef calldata ref) private returns (uint256 id) {
+    function _addEvidence(uint256 claimId, uint32 revision, uint256 challengeId, EvidenceRef calldata ref)
+        private
+        returns (uint256 id)
+    {
         if (ref.contentHash == 0 || bytes(ref.uriOrCid).length == 0) revert InvalidEvidence();
         id = ++evidenceCount;
-        items[id] = EvidenceItem(claimId, challengeId, msg.sender, block.timestamp, ref);
+        items[id] = EvidenceItem(claimId, challengeId, msg.sender, revision, block.timestamp, ref);
         emit EvidenceAdded(id, challengeId, items[id]);
         if (challengeId != 0) {
             IArbitrator court = IArbitrator(pools.challengeParams(challenges[challengeId].poolId).arbitrator);
@@ -216,19 +219,19 @@ contract ChallengeManager is IChallengeManager {
         protected
         returns (uint256)
     {
-        subject.onAuthorEvidence(claimId, msg.sender);
-        return _addEvidence(claimId, 0, evidence);
+        uint32 revision = subject.onAuthorEvidence(claimId, msg.sender);
+        return _addEvidence(claimId, revision, 0, evidence);
     }
 
     function submitEvidence(uint256 id, EvidenceRef calldata evidence) external protected returns (uint256) {
         Challenge storage c = challenges[id];
         if (c.challenger != address(0) && c.status == ChallengeStatus.Queued && !refundAvailable(id)) {
-            return _addEvidence(c.claimId, id, evidence);
+            return _addEvidence(c.claimId, c.challengedRevision, id, evidence);
         }
         AccuracyDispute storage d = _activeDispute(id);
         _sync(d);
         if (d.phase != DisputePhase.Evidence) revert EvidenceClosed();
-        return _addEvidence(d.claimId, id, evidence);
+        return _addEvidence(d.claimId, c.challengedRevision, id, evidence);
     }
 
     function syncDispute(uint256 id) external protected {

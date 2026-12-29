@@ -41,7 +41,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Ruling 0 (refusal to arbitrate, or a tie) | AUTHOR | BP L1334 defines two rulings only. The challenge fails and nobody is punished; implemented as AC-10 |
 | Evidence window end | AUTHOR | BP L419 names the court's evidence phase, which returns after an appeal; implemented as AC-16 |
 | `Evidence` keyed by dispute (BP L1336) | RB | ERC-1497 keys `Evidence` by evidence group, and `Dispute` links the group (BP L1337); implemented as AC-12 |
-| Pre-challenge author evidence in a later dispute | OPEN (O-17) | BP L404 allows it but gives it no group |
+| Pre-challenge author evidence in a later dispute | AUTHOR | BP L404 allows it but gives it no group. It belongs to every later dispute on the same revision; implemented as AC-17 |
 | Arbitration cost drift for queued challenges | AUTHOR | BP L923 and L927 assign no shortfall. The author chose an open top-up with cancellation as the fallback, an exception to the "MUST activate" of BP L927; implemented as AC-11 |
 | One MetaEvidence per pool | RB | BP L1338 |
 | Queue cancellation window | RB | BP L927, L929-930 |

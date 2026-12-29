@@ -235,7 +235,7 @@ contract ClaimRegistry is IClaimRegistry {
         });
     }
 
-    function onAuthorEvidence(uint256 id, address author) external onlyManager {
+    function onAuthorEvidence(uint256 id, address author) external onlyManager returns (uint32) {
         Claim storage c = _claim(id);
         if (c.author != author) revert NotAuthor();
         OperationalState op = c.operationalState;
@@ -245,6 +245,7 @@ contract ClaimRegistry is IClaimRegistry {
         }
         _applyMatureAdjustment(c);
         _emitClaim(id, c);
+        return c.currentRevision;
     }
 
     function onChallengeOpened(uint256 id) external onlyManager {

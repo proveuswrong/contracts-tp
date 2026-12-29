@@ -142,6 +142,25 @@ contract ChallengeManagerTest is AccuracyFixture {
         assertEq(manager.evidenceItem(counter).submittedBy, CHALLENGER);
     }
 
+    function testEvidenceRecordsTheClaimRevisionItWasSubmittedOn() public {
+        uint256 id = publish();
+        EvidenceRef memory ref = evidenceRef();
+        uint256 beforeAmendment = manager.submitPreChallengeEvidence(id, ref);
+        claims.initiateAmendment(id);
+        claims.finalizeAmendment(id, content());
+        uint256 afterAmendment = manager.submitPreChallengeEvidence(id, ref);
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
+        uint256 counter = manager.challenge(challengeId).counterEvidenceId;
+        uint256 duringDispute = manager.submitEvidence(challengeId, ref);
+        assertEq(manager.evidenceItem(beforeAmendment).revision, 1);
+        assertEq(manager.evidenceItem(afterAmendment).revision, 2);
+        assertEq(manager.evidenceItem(counter).revision, 2);
+        assertEq(manager.evidenceItem(duringDispute).revision, 2);
+        assertLt(afterAmendment, counter);
+        vm.expectRevert(IClaimRegistry.WrongState.selector);
+        manager.submitPreChallengeEvidence(id, ref);
+    }
+
     function assertEvidenceClosed(uint256 challengeId) private {
         EvidenceRef memory ref = evidenceRef();
         vm.expectRevert(IChallengeManager.EvidenceClosed.selector);

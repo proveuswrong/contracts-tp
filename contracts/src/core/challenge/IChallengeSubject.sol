@@ -28,7 +28,7 @@ struct ChallengeTarget {
 interface IChallengeSubject {
     function challengeTarget(uint256 itemId) external view returns (ChallengeTarget memory);
     function onChallengeOpened(uint256 itemId) external;
-    function onAuthorEvidence(uint256 itemId, address author) external;
+    function onAuthorEvidence(uint256 itemId, address author) external returns (uint32 revision);
     function onChallengeResolved(
         uint256 itemId,
         uint256 challengeId,

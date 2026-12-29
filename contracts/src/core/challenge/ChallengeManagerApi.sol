@@ -37,10 +37,13 @@ struct EvidenceRef {
     bytes32 contentHash;
 }
 
+/// @notice `challengeId` is zero for evidence the author added while the claim was unchallenged. Such an item belongs
+/// to every later challenge of the same claim and `revision`: those whose `counterEvidenceId` is above the item's ID.
 struct EvidenceItem {
     uint256 claimId;
     uint256 challengeId;
     address submittedBy;
+    uint32 revision;
     uint256 submittedAt;
     EvidenceRef evidence;
 }

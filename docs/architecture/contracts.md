@@ -30,6 +30,10 @@ The ledger applies calendar decay on read and at each update, without a backgrou
 The claim registry retains immutable revisions, deposits and confidence snapshots. It sends
 publication, eligibility resumption and terminal-exit notifications to the scheduler and reads scores
 by current revision. Restoring ordinary eligibility after a defense preserves the existing due time.
+Every evidence item names its claim revision. Evidence the author adds before a challenge belongs to
+every later dispute on that revision; readers derive this from the records, because repeating the items when
+a dispute opens would let an author make challenges too expensive to open (AC-17).
+
 The challenge manager credits authors and challengers instead of calling them during settlement; debunking
 marks an entire queue refundable at once, with individual collection independent of closure.
 
