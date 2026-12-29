@@ -6,9 +6,11 @@ import {WAD} from "../../src/core/PoolTypes.sol";
 import {CoherenceMath} from "../../src/core/relevance/CoherenceMath.sol";
 import {ItemDueQueue} from "../../src/core/relevance/ItemDueQueue.sol";
 import {RevealAggregate} from "../../src/core/relevance/RelevanceTypes.sol";
+import {SeatTicketTree} from "../../src/core/relevance/SeatTicketTree.sol";
 
 contract RelevanceLibrariesTest is Test {
     using ItemDueQueue for ItemDueQueue.Queue;
+    using SeatTicketTree for SeatTicketTree.Tree;
 
     uint256 internal constant WEIGHT = 100;
     uint256 internal constant HALF_WEIGHT = WEIGHT / 2;
@@ -20,6 +22,7 @@ contract RelevanceLibrariesTest is Test {
     uint16 internal constant FLOOR_BAND = 50;
 
     ItemDueQueue.Queue internal queue;
+    SeatTicketTree.Tree internal tree;
 
     function aggregate(uint16[] memory reports) internal pure returns (RevealAggregate memory a) {
         for (uint256 i; i < reports.length; ++i) {
@@ -118,5 +121,21 @@ contract RelevanceLibrariesTest is Test {
         assertEq(inside, WEIGHT - 1);
         assertEq(at, WEIGHT);
         assertEq(beyond, WEIGHT);
+    }
+
+    function test_TicketsReachTheLastCuratorSlotAndNoFurther() public {
+        uint256 last = SeatTicketTree.CAPACITY;
+        uint256 firstTickets = 2;
+        tree.set(1, firstTickets);
+        tree.set(last, 1);
+        assertEq(tree.totalAt(block.number), firstTickets + 1);
+        assertEq(tree.findSlot(firstTickets - 1, block.number), 1);
+        assertEq(tree.findSlot(firstTickets, block.number), last);
+        vm.expectRevert(SeatTicketTree.SlotCapacityExceeded.selector);
+        this.setTickets(last + 1);
+    }
+
+    function setTickets(uint256 slot) external {
+        tree.set(slot, 1);
     }
 }

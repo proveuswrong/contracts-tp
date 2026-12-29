@@ -8,7 +8,7 @@ pragma solidity ^0.8.30;
 /// Software: Practice and Experience 24(3), 1994,
 /// https://doi.org/10.1002/spe.4380240306. A value "at block b" is the last value written in block <= b.
 library SeatTicketTree {
-    uint256 internal constant CAPACITY = 1 << 16;
+    uint256 internal constant CAPACITY = 1 << 24;
 
     struct Checkpoint {
         uint64 fromBlock;
