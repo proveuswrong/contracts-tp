@@ -27,6 +27,8 @@ production readiness. Source abbreviations (FP, BP) and line citations (`L`) are
 - Leak reports change ownership between addresses but do not penalize a coalition: a leaker and a
   cooperating reporter, possibly one actor or the accused itself, keep their combined tokens and fee,
   and an early self-report pre-empts any later honest report (BP L1235; `reconciliation.md`).
+- No leak report can be registered once reveals begin (RL-8). The contract checks that a
+  matching seal was registered before reveals began, not who knew the opening then or how.
 - Capture resistance of the external court is conditional on its token market and an attacker's
   budget; nothing here is a protocol-level guarantee against capture (BP L1328).
 - Appeals do not guarantee correction: neither sufficient funding nor a larger jury does, an unopposed
@@ -57,4 +59,3 @@ These are recorded once in `open-questions.md`:
 
 - lifetime curator capacity per pool and the single-transaction draft (O-15)
 - finality-time credits that materialize only at the first settlement or collection (O-19)
-- the mempool front-running hazard on leak reports (O-5)

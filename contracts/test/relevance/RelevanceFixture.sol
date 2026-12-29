@@ -271,6 +271,16 @@ abstract contract RelevanceFixture is Test {
         engine.reveal(roundId, report, salt(curator));
     }
 
+    function reportLeak(uint256 roundId, address accused, uint16 report, address creditedTo)
+        internal
+        returns (uint256 seq)
+    {
+        bytes32 nonce = keccak256(abi.encode("nonce", creditedTo));
+        bytes32 seal = engine.leakSealHash(roundId, accused, creditedTo, report, salt(accused), nonce);
+        seq = engine.registerSealedLeak(roundId, accused, seal);
+        engine.openSealedLeak(roundId, accused, creditedTo, report, salt(accused), nonce);
+    }
+
     function toReveal(uint256 roundId) internal {
         vm.warp(engine.round(roundId).timetable.commitDeadline);
     }

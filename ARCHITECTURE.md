@@ -55,6 +55,8 @@ hold.
 - Only a court ruling moves the bond or the counter-stake to the other side. A refusal, a tie or a
   missed court deadline fails the challenge and returns the counter-stake, whoever paid the court
   (AC-10 and AC-14 in `docs/decisions/accuracy.md`).
+- Leak reports are sealed and can be registered only before reveals begin (RL-8 in
+  `docs/decisions/relevance.md`).
 - A relevance score belongs to one revision and is never inherited by the next.
 
 ## Decisions and limits

@@ -158,8 +158,7 @@ contract RoundAccountingTest is RelevanceFixture {
         stakeOneSeatEach();
         uint256 roundId = openAndDraft();
         commitAll(roundId);
-        vm.prank(reporter);
-        engine.reportLeakOpenly(roundId, absent, MID, salt(absent));
+        reportLeak(roundId, absent, MID, reporter);
         toProofCutoff(roundId);
         engine.complete(roundId);
         assertEq(uint8(engine.round(roundId).cancelReason), uint8(CancelReason.QuorumFailed));
@@ -179,8 +178,7 @@ contract RoundAccountingTest is RelevanceFixture {
         engine.registerSealedLeak(
             roundId, alice, engine.leakSealHash(roundId, alice, reporter, MID, salt(alice), nonce)
         );
-        vm.prank(bob);
-        engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
+        reportLeak(roundId, alice, MID, bob);
         engine.openSealedLeak(roundId, alice, reporter, MID, salt(alice), nonce);
         assertEq(stakes.leakEscrow(roundId, alice), LEAK_MULTIPLIER * L);
     }
@@ -191,8 +189,7 @@ contract RoundAccountingTest is RelevanceFixture {
         uint256 survivingLock = L / 2;
         stake(outlier, LEAK_MULTIPLIER * L - survivingLock);
         commitAll(roundId);
-        vm.prank(reporter);
-        engine.reportLeakOpenly(roundId, outlier, OUTLIER_REPORT, salt(outlier));
+        reportLeak(roundId, outlier, OUTLIER_REPORT, reporter);
         assertEq(stakes.roundLock(roundId, outlier), survivingLock);
         revealFirst(roundId, REVEALED_SEATS);
         toProofCutoff(roundId);
@@ -317,8 +314,7 @@ contract RoundAccountingTest is RelevanceFixture {
         stakeOneSeatEach();
         uint256 roundId = openAndDraft();
         commitAll(roundId);
-        vm.prank(alice);
-        engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
+        reportLeak(roundId, alice, MID, alice);
         assertEq(engine.seat(roundId, alice).leakReporter, alice);
         assertEq(stakes.leakEscrow(roundId, alice), L);
     }
@@ -328,8 +324,7 @@ contract RoundAccountingTest is RelevanceFixture {
         (uint256 juryId, uint256 roundId) = openAppeal(JURY_SEATS);
         draftNow(roundId);
         commitAll(roundId);
-        vm.prank(reporter);
-        engine.reportLeakOpenly(roundId, absent, MID, salt(absent));
+        reportLeak(roundId, absent, MID, reporter);
         revealFirst(roundId, COHERENT_CURATORS);
         toProofCutoff(roundId);
         engine.complete(roundId);
@@ -378,8 +373,7 @@ contract RoundAccountingTest is RelevanceFixture {
         if (failing == Failing.MissingAfterALeak) {
             survivingLock = L / 2;
             stake(absent, LEAK_MULTIPLIER * L - survivingLock);
-            vm.prank(reporter);
-            engine.reportLeakOpenly(roundId, absent, MID, salt(absent));
+            reportLeak(roundId, absent, MID, reporter);
         }
         revealFirst(roundId, REVEALED_SEATS);
         if (failing == Failing.Invalid) {
@@ -454,8 +448,7 @@ contract RoundAccountingTest is RelevanceFixture {
         draftNow(roundId);
         commitAll(roundId);
         if (leaked) {
-            vm.prank(reporter);
-            engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
+            reportLeak(roundId, alice, MID, reporter);
         }
         revealFirst(roundId, JURY_SEATS);
         toProofCutoff(roundId);

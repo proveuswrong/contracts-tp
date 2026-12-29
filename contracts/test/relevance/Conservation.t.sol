@@ -48,8 +48,7 @@ contract ConservationTest is RelevanceFixture {
         }
         uint256 leaked;
         if (leak && engine.seat(roundId, list[leaked]).seats > 0) {
-            vm.prank(reporter);
-            engine.reportLeakOpenly(roundId, list[leaked], reports[leaked], salt(list[leaked]));
+            reportLeak(roundId, list[leaked], reports[leaked], reporter);
             assertConserved();
         }
         toReveal(roundId);

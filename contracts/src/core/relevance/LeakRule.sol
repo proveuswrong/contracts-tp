@@ -1,14 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
-/// @notice Provisional reading of the paper's leak-report rule (O-5): register strictly before the reveal deadline
-/// and the first included disclosure, prove strictly before the proof cutoff, earliest registration wins. A
-/// reveal seen in the mempool can therefore be front-run.
-library ProvisionalLeakRule {
-    function mayRegister(uint256 nowTs, uint64 revealDeadline, bool openingDisclosed) internal pure returns (bool) {
-        return nowTs < revealDeadline && !openingDisclosed;
-    }
-
+/// @notice When a registered leak report can be proved, and which proved one wins: the earliest registered.
+library LeakRule {
     function mayProve(uint256 nowTs, uint64 proofCutoff) internal pure returns (bool) {
         return nowTs < proofCutoff;
     }

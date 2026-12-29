@@ -69,8 +69,7 @@ contract RelevanceInvariant is RelevanceFixture, StatefulProtocol {
             commitReport(attempt, curator, report);
             leak = alternative;
             if (leak) {
-                vm.prank(backer);
-                engine.reportLeakOpenly(attempt, curator, report, SALT);
+                reportLeak(attempt, curator, report, backer);
             }
             stage = Stage.Reveal;
         } else if (stage == Stage.Reveal) {

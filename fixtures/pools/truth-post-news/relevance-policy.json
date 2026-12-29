@@ -43,5 +43,5 @@
 	"revealWindowSeconds": 3600,
 	"coherenceRule": "When a round issues a ruling, each curator with a timely valid reveal earns the round seat fee unless redirected by a proven pre-reveal leak; curators whose revealed scores fall within the configured coherence band around the adopted mean avoid incoherence slashing and share redistributed stake from outliers.",
 	"nonParticipationRule": "Drafted curators who fail to commit and reveal on time forfeit their round fee and incur the pool's non-participation slash.",
-	"preRevealLeakRule": "Any participant who submits a valid pre-reveal leak proof during the proof window slashes the leaking curator by the leak slash multiplier."
+	"preRevealLeakRule": "A sealed leak report that is registered before reveals begin and proved before the proof cutoff slashes the leaking curator once per round, by up to the leak slash multiplier times the stake their seats lock in it."
 }

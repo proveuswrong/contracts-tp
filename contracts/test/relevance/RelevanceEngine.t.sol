@@ -7,7 +7,13 @@ import {Vm} from "forge-std/Vm.sol";
 import {RelevanceEngine} from "../../src/core/relevance/RelevanceEngine.sol";
 import {IRelevanceEngine} from "../../src/core/relevance/IRelevanceEngine.sol";
 import {IPoolBudgetLedger} from "../../src/core/relevance/IPoolBudgetLedger.sol";
-import {CancelReason, RoundStatus, RoundView, SeatOutcome} from "../../src/core/relevance/RelevanceTypes.sol";
+import {
+    CancelReason,
+    RoundStatus,
+    RoundView,
+    SeatOutcome,
+    Timetable
+} from "../../src/core/relevance/RelevanceTypes.sol";
 import {ScheduleState} from "../../src/core/relevance/IOrdinaryRoundScheduler.sol";
 import {AppealJuryRequest} from "../../src/core/appeals/IAppealChains.sol";
 import {AssessmentTarget} from "../../src/core/interfaces/ICurationSubject.sol";
@@ -393,7 +399,7 @@ contract RelevanceEngineTest is RelevanceFixture {
         assertEq(engine.round(roundId).target.targetId, keccak256(abi.encode(POOL, ITEM, uint32(1))));
     }
 
-    function test_OpenLeakReportConfiscatesUnlockedFirstAndRedirectsTheFee() public {
+    function test_AProvenLeakConfiscatesUnlockedFirstAndRedirectsTheFee() public {
         stake(alice, L);
         stake(bob, L);
         stake(carol, L);
@@ -402,8 +408,7 @@ contract RelevanceEngineTest is RelevanceFixture {
         stake(alice, 3 * L);
         draftNow(roundId);
         allCommit(roundId, MID, MID, MID);
-        vm.prank(reporter);
-        engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
+        reportLeak(roundId, alice, MID, reporter);
         assertEq(stakes.leakEscrow(roundId, alice), 3 * L);
         assertEq(stakes.roundLock(roundId, alice), L);
         toReveal(roundId);
@@ -422,23 +427,21 @@ contract RelevanceEngineTest is RelevanceFixture {
     function test_LeakPenaltyFallsBackToThisRoundsLockWithoutDebt() public {
         uint256 roundId = threeCuratorRound();
         allCommit(roundId, MID, MID, MID);
-        vm.prank(reporter);
-        engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
+        reportLeak(roundId, alice, MID, reporter);
         assertEq(stakes.leakEscrow(roundId, alice), L);
         assertEq(stakes.stakeOf(POOL, alice).deposited, 0);
         assertEq(stakes.stakeOf(POOL, alice).lastSlashedAt, block.timestamp);
     }
 
-    function test_EarlierSealedRegistrationWinsOverALaterOpenReport() public {
+    function test_TheEarlierRegistrationWinsOverAnEarlierProof() public {
         uint256 roundId = threeCuratorRound();
         allCommit(roundId, MID, MID, MID);
         bytes32 nonce = keccak256("nonce");
         bytes32 seal = engine.leakSealHash(roundId, alice, reporter, MID, salt(alice), nonce);
         vm.prank(dave);
         uint256 sealedSeq = engine.registerSealedLeak(roundId, alice, seal);
-        vm.prank(bob);
-        uint256 openSeq = engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
-        assertLt(sealedSeq, openSeq);
+        uint256 laterSeq = reportLeak(roundId, alice, MID, bob);
+        assertLt(sealedSeq, laterSeq);
         assertEq(engine.seat(roundId, alice).leakReporter, bob);
         vm.warp(engine.round(roundId).timetable.proofCutoff - 1);
         engine.openSealedLeak(roundId, alice, reporter, MID, salt(alice), nonce);
@@ -447,28 +450,27 @@ contract RelevanceEngineTest is RelevanceFixture {
         assertEq(stakes.leakEscrow(roundId, alice), L);
     }
 
-    function test_LeakRegistrationClosesAtDisclosureAndAtTheRevealDeadline() public {
+    function test_NoLeakReportCanBeRegisteredOnceRevealsBegin() public {
         uint256 roundId = threeCuratorRound();
         allCommit(roundId, MID, MID, MID);
-        toReveal(roundId);
-        revealAs(roundId, alice, MID);
-        vm.expectRevert(RelevanceEngine.LeakRegistrationClosed.selector);
-        engine.registerSealedLeak(roundId, alice, keccak256("seal"));
-        vm.expectRevert(RelevanceEngine.LeakRegistrationClosed.selector);
-        engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
-        vm.warp(engine.round(roundId).timetable.revealDeadline);
-        vm.expectRevert(RelevanceEngine.LeakRegistrationClosed.selector);
-        engine.registerSealedLeak(roundId, bob, keccak256("seal"));
+        bytes32 seal = engine.leakSealHash(roundId, alice, reporter, MID, salt(alice), keccak256("nonce"));
+        Timetable memory timetable = engine.round(roundId).timetable;
+        uint64[2] memory laterPhases = [timetable.commitDeadline, timetable.revealDeadline];
+        for (uint256 i; i < laterPhases.length; ++i) {
+            vm.warp(laterPhases[i]);
+            vm.expectRevert(RelevanceEngine.LeakRegistrationClosed.selector);
+            engine.registerSealedLeak(roundId, alice, seal);
+        }
     }
 
-    function test_OpenReportIsItselfTheDisclosure() public {
+    function test_AnAcceptedProofClosesRegistrationAgainstThatCuratorOnly() public {
         uint256 roundId = threeCuratorRound();
         allCommit(roundId, MID, MID, MID);
-        vm.prank(reporter);
-        engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
-        vm.prank(dave);
+        reportLeak(roundId, alice, MID, reporter);
         vm.expectRevert(RelevanceEngine.LeakRegistrationClosed.selector);
-        engine.reportLeakOpenly(roundId, alice, MID, salt(alice));
+        engine.registerSealedLeak(roundId, alice, keccak256("seal"));
+        vm.warp(engine.round(roundId).timetable.commitDeadline - 1);
+        engine.registerSealedLeak(roundId, bob, keccak256("seal"));
     }
 
     function test_SealedProofMustArriveBeforeTheProofCutoffAndNameAReporter() public {
@@ -523,8 +525,7 @@ contract RelevanceEngineTest is RelevanceFixture {
         for (uint256 i; i < curators.length; ++i) {
             commitAs(roundId, curators[i], MID);
         }
-        vm.prank(outsider);
-        engine.reportLeakOpenly(roundId, leaker, MID, salt(leaker));
+        reportLeak(roundId, leaker, MID, outsider);
         toReveal(roundId);
         for (uint256 i = 1; i < curators.length; ++i) {
             revealAs(roundId, curators[i], MID);

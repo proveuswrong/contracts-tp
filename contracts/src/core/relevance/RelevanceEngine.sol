@@ -22,7 +22,7 @@ import {
 } from "./RelevanceTypes.sol";
 import {RelevanceHashes} from "./RelevanceHashes.sol";
 import {RelevanceRules} from "./RelevanceRules.sol";
-import {ProvisionalLeakRule} from "./ProvisionalLeakRule.sol";
+import {LeakRule} from "./LeakRule.sol";
 import {CoherenceMath} from "./CoherenceMath.sol";
 import {NonReentrant} from "./NonReentrant.sol";
 
@@ -273,14 +273,14 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         Round storage r = _roundInProgress(roundId);
         Seat storage s = _seats[roundId][accused];
         if (s.seats == 0) revert NotDrafted();
-        if (!ProvisionalLeakRule.mayRegister(block.timestamp, r.timetable.revealDeadline, _disclosed(s))) {
+        if (_status(r) != RoundStatus.CommitOpen || LeakRule.isRecorded(s.bestLeakSeq)) {
             revert LeakRegistrationClosed();
         }
         SealedLeak storage registration = _sealedLeaks[roundId][accused][seal];
-        if (ProvisionalLeakRule.isRecorded(registration.seq)) revert SealAlreadyRegistered();
+        if (LeakRule.isRecorded(registration.seq)) revert SealAlreadyRegistered();
         seq = ++_inclusionSeq;
         registration.seq = uint64(seq);
-        emit LeakRegistered(roundId, accused, seq, msg.sender, seal, false);
+        emit LeakRegistered(roundId, accused, seq, msg.sender, seal);
     }
 
     function openSealedLeak(
@@ -296,35 +296,19 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         bytes32 seal =
             RelevanceHashes.leakSeal(address(this), roundId, accused, reporter, reportThousandths, salt, sealNonce);
         SealedLeak storage registration = _sealedLeaks[roundId][accused][seal];
-        if (!ProvisionalLeakRule.isRecorded(registration.seq)) revert UnknownSeal();
+        if (!LeakRule.isRecorded(registration.seq)) revert UnknownSeal();
         if (registration.opened) revert SealAlreadyOpened();
-        if (!ProvisionalLeakRule.mayProve(block.timestamp, r.timetable.proofCutoff)) revert OutsideWindow();
+        if (!LeakRule.mayProve(block.timestamp, r.timetable.proofCutoff)) revert OutsideWindow();
         Seat storage s = _seats[roundId][accused];
         _checkOpening(roundId, accused, s, reportThousandths, salt);
         registration.opened = true;
         _acceptProof(roundId, accused, s, registration.seq, reporter);
     }
 
-    function reportLeakOpenly(uint256 roundId, address accused, uint16 reportThousandths, bytes32 salt)
-        external
-        nonReentrant
-        returns (uint256 seq)
-    {
-        Round storage r = _roundInProgress(roundId);
-        Seat storage s = _seats[roundId][accused];
-        if (!ProvisionalLeakRule.mayRegister(block.timestamp, r.timetable.revealDeadline, _disclosed(s))) {
-            revert LeakRegistrationClosed();
-        }
-        _checkOpening(roundId, accused, s, reportThousandths, salt);
-        seq = ++_inclusionSeq;
-        emit LeakRegistered(roundId, accused, seq, msg.sender, bytes32(0), true);
-        _acceptProof(roundId, accused, s, uint64(seq), msg.sender);
-    }
-
     /// @notice At or after the proof cutoff: issues the ruling when `5 W >= 4 W_draw`, else fails the attempt.
     function complete(uint256 roundId) external nonReentrant {
         Round storage r = _roundInProgress(roundId);
-        if (ProvisionalLeakRule.mayProve(block.timestamp, r.timetable.proofCutoff)) revert OutsideWindow();
+        if (LeakRule.mayProve(block.timestamp, r.timetable.proofCutoff)) revert OutsideWindow();
         if (!RelevanceRules.meetsQuorum(r.aggregate.validSeats, r.drawnSeats)) {
             return _cancel(roundId, CancelReason.QuorumFailed, true);
         }
@@ -603,7 +587,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         if (s.seats == 0 || s.outcome != SeatOutcome.Unsettled) return;
         Jury storage jury = _juries[r.juryId];
         uint256 leakPaid;
-        if (ProvisionalLeakRule.isRecorded(s.bestLeakSeq)) {
+        if (LeakRule.isRecorded(s.bestLeakSeq)) {
             leakPaid = stakes.payLeakPenalty(jury.poolId, roundId, curator, s.leakReporter);
         }
         address feeRecipient;
@@ -617,7 +601,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
             stakes.releaseLock(jury.poolId, roundId, curator);
         } else {
             s.outcome = SeatOutcome.AwaitingChainFinality;
-            feeRecipient = ProvisionalLeakRule.isRecorded(s.bestLeakSeq) ? s.leakReporter : curator;
+            feeRecipient = LeakRule.isRecorded(s.bestLeakSeq) ? s.leakReporter : curator;
             feeWei = RelevanceRules.seatFeesWei(pools.relevanceParams(jury.poolId), s.seats);
             budget.assignFee(roundId, feeRecipient, curator, feeWei);
         }
@@ -654,8 +638,8 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
 
     function _acceptProof(uint256 roundId, address accused, Seat storage s, uint64 seq, address reporter) private {
         emit LeakProofAccepted(roundId, accused, seq, reporter);
-        bool firstProof = !ProvisionalLeakRule.isRecorded(s.bestLeakSeq);
-        if (ProvisionalLeakRule.supersedes(seq, s.bestLeakSeq)) {
+        bool firstProof = !LeakRule.isRecorded(s.bestLeakSeq);
+        if (LeakRule.supersedes(seq, s.bestLeakSeq)) {
             s.bestLeakSeq = seq;
             s.leakReporter = reporter;
         }
@@ -677,10 +661,6 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
     function _roundInProgress(uint256 roundId) private view returns (Round storage r) {
         r = _rounds[roundId];
         if (r.status != RoundStatus.CommitOpen) revert WrongStatus();
-    }
-
-    function _disclosed(Seat storage s) private view returns (bool) {
-        return s.revealed || ProvisionalLeakRule.isRecorded(s.bestLeakSeq);
     }
 
     function _status(Round storage r) private view returns (RoundStatus) {

@@ -81,6 +81,14 @@ abstract contract RelevanceFixture is ProtocolFixture {
         engine.commit(roundId, commitment);
     }
 
+    function reportLeak(uint256 roundId, address accused, uint16 report, address creditedTo) internal {
+        bytes32 nonce = keccak256(abi.encode("nonce", creditedTo));
+        engine.registerSealedLeak(
+            roundId, accused, engine.leakSealHash(roundId, accused, creditedTo, report, SALT, nonce)
+        );
+        engine.openSealedLeak(roundId, accused, creditedTo, report, SALT, nonce);
+    }
+
     function vote(uint256 roundId, uint16 report) internal {
         commitReport(roundId, curator, report);
         vm.warp(engine.round(roundId).timetable.commitDeadline);

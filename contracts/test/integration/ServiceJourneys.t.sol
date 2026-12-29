@@ -104,8 +104,7 @@ contract ServiceJourneysTest is RelevanceFixture {
         bytes32 seal = engine.leakSealHash(second, curator, backer, INITIAL_REPORT, SALT, nonce);
         vm.prank(backer);
         uint256 seq = engine.registerSealedLeak(second, curator, seal);
-        vm.prank(challenger);
-        engine.reportLeakOpenly(second, curator, INITIAL_REPORT, SALT);
+        reportLeak(second, curator, INITIAL_REPORT, challenger);
         Timetable memory times = engine.round(second).timetable;
         vm.warp(times.commitDeadline);
         vm.prank(curator);

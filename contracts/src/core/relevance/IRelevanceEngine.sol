@@ -45,8 +45,7 @@ interface IRelevanceEngine {
         address indexed accused,
         uint256 indexed registrationSeq,
         address registrant,
-        bytes32 seal,
-        bool opened
+        bytes32 seal
     );
     event LeakProofAccepted(
         uint256 indexed roundId, address indexed accused, uint256 indexed registrationSeq, address reporter
@@ -103,9 +102,6 @@ interface IRelevanceEngine {
         bytes32 salt,
         bytes32 sealNonce
     ) external;
-    function reportLeakOpenly(uint256 roundId, address accused, uint16 reportThousandths, bytes32 salt)
-        external
-        returns (uint256 seq);
     function complete(uint256 roundId) external;
     function settleSeats(uint256 roundId, address[] calldata curators) external;
     function settleCommittee(uint256 roundId, uint256 maxCurators) external returns (bool done);

@@ -53,7 +53,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
             Deployed(
                 modules.relevanceEngine,
                 "cancelScheduledOrdinaryRound,commit,complete,draft,openAppealJury,openOrdinaryRound,openSealedLeak,"
-                "registerSealedLeak,reportLeakOpenly,retryJury,reveal,settleCommittee,settleSeats"
+                "registerSealedLeak,retryJury,reveal,settleCommittee,settleSeats"
             ),
             Deployed(
                 modules.ordinaryRoundScheduler,
