@@ -15,11 +15,11 @@ This file is the map; invariants, boundary guarantees and rationale are in
 | Core mechanism | `contracts/src/core` | Challenges, curator stake, the pool jury-service budget, relevance rounds, appeals; application-neutral |
 | News profile | `contracts/src/truthpost` | The pool registry, the claim registry and the reputation ledger |
 | Releases | `contracts/src/release` | The permanent address of every module, which code each one runs until the power to change it ends, and the pause, emergency stop, deposit caps and protocol clock |
-| Court adapter | `contracts/src/court` | The connection to Kleros v2, which decides accuracy disputes and collects their appeal funds |
+| Court adapter | `contracts/src/court` | The connection to Kleros v2, which decides accuracy disputes and collects their appeal funds. It takes disputes from one challenge manager only and returns every ruling to it. It names `KlerosCaseFile` of the news profile, which tells Kleros what to show jurors from the pool, claim and challenge records |
 | Randomness | `contracts/src/randomness` | Verifiable random values bought from Chainlink, one per round |
 | Development adapters | `contracts/src/dev` | Mock arbitrator, test token, block-hash randomness |
 | Deployment | `contracts/script` | The local deployment and the news pool built from the fixtures |
-| Fixtures | `fixtures` | Pool parameter profiles and the synthetic pool policies with their pinned references |
+| Fixtures | `fixtures` | Pool parameter profiles, the synthetic pool policies with their pinned references, and the template of the page Kleros shows jurors |
 | Protocol documents | `docs` | Requirement traceability, reconciliation of gaps, open questions, limitations and decisions |
 
 ## What talks to what

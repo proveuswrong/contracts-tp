@@ -22,7 +22,7 @@ contract KlerosV2ForkTest is AccuracyFixture {
         vm.skip(bytes(url).length == 0);
         vm.createSelectFork(url);
         setUp();
-        KlerosV2Court kleros = new KlerosV2Court(KLEROS_CORE, 0);
+        KlerosV2Court kleros = new KlerosV2Court(KLEROS_CORE, 0, address(0), address(manager));
         PoolConfig memory p = config(address(kleros));
         p.challenge.arbitratorExtraData = abi.encode(GENERAL_COURT, JURORS, CLASSIC_DISPUTE_KIT);
         uint256 item = claims.createClaim{value: BOND}(pools.createPool(p), content());

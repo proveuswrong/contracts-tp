@@ -34,6 +34,9 @@ uint256 constant CANCELLATION_WINDOW = 24 hours;
 /// @dev How long a queue head may wait for its dispute after its cancellation window.
 uint256 constant ACTIVATION_PERIOD = 30 days;
 
+/// @dev Stands for every submitter when listing evidence.
+address constant ANYONE = address(0);
+
 struct EvidenceRef {
     string uriOrCid;
     bytes32 contentHash;
@@ -166,5 +169,17 @@ interface IChallengeManager is IArbitrable, IAccuracyCredits {
     function challenge(uint256 challengeId) external view returns (Challenge memory);
     function dispute(uint256 disputeId) external view returns (AccuracyDispute memory);
     function evidenceItem(uint256 itemId) external view returns (EvidenceItem memory);
+    /// @notice The newest `limit` items submitted to a challenge, newest first, by one submitter or by `ANYONE`.
+    function latestEvidence(uint256 challengeId, address submitter, uint256 limit)
+        external
+        view
+        returns (uint256[] memory itemIds);
+    /// @notice The newest `limit` items the author added to a revision while it was unchallenged, newest first.
+    function latestPreChallengeEvidence(uint256 claimId, uint32 revision, uint256 limit)
+        external
+        view
+        returns (uint256[] memory itemIds);
+    /// @notice The challenge `court` decides in one of its disputes, or zero if it decides none.
+    function challengeOf(address court, uint256 externalDisputeId) external view returns (uint256 challengeId);
     function queue(uint256 claimId) external view returns (ChallengeQueue memory);
 }

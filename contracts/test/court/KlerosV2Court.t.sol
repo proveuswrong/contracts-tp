@@ -21,7 +21,7 @@ contract KlerosV2CourtTest is AccuracyFixture {
 
     function openDispute() private {
         core = new KlerosCoreDouble();
-        kleros = new KlerosV2Court(address(core), TEMPLATE);
+        kleros = new KlerosV2Court(address(core), TEMPLATE, address(0), address(manager));
         klerosPool = pools.createPool(config(address(kleros)));
         item = claims.createClaim{value: BOND}(klerosPool, content());
         vm.expectEmit(true, false, false, true, address(kleros));
@@ -76,5 +76,12 @@ contract KlerosV2CourtTest is AccuracyFixture {
         openDispute();
         vm.expectRevert(KlerosV2Court.NotTheCourt.selector);
         kleros.rule(externalId, DEBUNKED);
+    }
+
+    function testOnlyItsChallengeManagerCanOpenADispute() public {
+        openDispute();
+        uint256 fee = core.FEE();
+        vm.expectRevert(KlerosV2Court.NotTheRequester.selector);
+        kleros.createDispute{value: fee}(BINARY_RULINGS, "");
     }
 }

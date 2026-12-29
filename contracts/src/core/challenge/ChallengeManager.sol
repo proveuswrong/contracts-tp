@@ -14,7 +14,8 @@ import {
     filingCost,
     FeeTopUp,
     CANCELLATION_WINDOW,
-    ACTIVATION_PERIOD
+    ACTIVATION_PERIOD,
+    ANYONE
 } from "./ChallengeManagerApi.sol";
 import {IArbitrator, IDisputeAdapter, DisputePhase} from "./IArbitrator.sol";
 import {ChallengeParams, BPS} from "../PoolTypes.sol";
@@ -43,11 +44,13 @@ contract ChallengeManager is IChallengeManager, Controlled {
     mapping(uint256 => Challenge) private challenges;
     mapping(uint256 => EvidenceItem) private items;
     mapping(uint256 => AccuracyDispute) private disputes;
-    mapping(address => mapping(uint256 => uint256)) private externalToInternal;
+    mapping(address court => mapping(uint256 externalDisputeId => uint256 challengeId)) public challengeOf;
     mapping(uint256 => bool) private metaEmitted;
     mapping(uint256 => uint256[]) private queueHistory;
     mapping(uint256 claimId => uint256 challengeId) private refundedThrough;
     mapping(uint256 => FeeTopUp) private topUps;
+    mapping(uint256 challengeId => mapping(address submitter => uint256[])) private evidenceFrom;
+    mapping(uint256 claimId => mapping(uint32 revision => uint256[])) private preChallengeEvidence;
     bool private transient entered;
 
     constructor(address poolRegistry, address claimRegistry, address poolBudget, IProtocolControls controls_)
@@ -187,8 +190,8 @@ contract ChallengeManager is IChallengeManager, Controlled {
             emit MetaEvidence(c.poolId, evidencePolicyCid);
         }
         uint256 externalId = court.createDispute{value: fee}(BINARY_RULINGS, params.arbitratorExtraData);
-        if (externalToInternal[params.arbitrator][externalId] != 0) revert InvalidChallenge();
-        externalToInternal[params.arbitrator][externalId] = id;
+        if (challengeOf[params.arbitrator][externalId] != 0) revert InvalidChallenge();
+        challengeOf[params.arbitrator][externalId] = id;
         AccuracyDispute storage d = disputes[id];
         d.claimId = c.claimId;
         d.challengeId = id;
@@ -212,7 +215,11 @@ contract ChallengeManager is IChallengeManager, Controlled {
         id = ++evidenceCount;
         items[id] = EvidenceItem(claimId, challengeId, msg.sender, revision, _time(), ref);
         emit EvidenceAdded(id, challengeId, items[id]);
-        if (challengeId != 0) {
+        if (challengeId == 0) {
+            preChallengeEvidence[claimId][revision].push(id);
+        } else {
+            evidenceFrom[challengeId][msg.sender].push(id);
+            evidenceFrom[challengeId][ANYONE].push(id);
             IArbitrator court = IArbitrator(pools.challengeParams(challenges[challengeId].poolId).arbitrator);
             emit Evidence(court, _evidenceGroupId(challengeId), msg.sender, ref.uriOrCid);
         }
@@ -268,6 +275,29 @@ contract ChallengeManager is IChallengeManager, Controlled {
         return items[id];
     }
 
+    function latestEvidence(uint256 challengeId, address submitter, uint256 limit)
+        external
+        view
+        returns (uint256[] memory)
+    {
+        return _latest(evidenceFrom[challengeId][submitter], limit);
+    }
+
+    function latestPreChallengeEvidence(uint256 claimId, uint32 revision, uint256 limit)
+        external
+        view
+        returns (uint256[] memory)
+    {
+        return _latest(preChallengeEvidence[claimId][revision], limit);
+    }
+
+    function _latest(uint256[] storage all, uint256 limit) private view returns (uint256[] memory newest) {
+        newest = new uint256[](limit < all.length ? limit : all.length);
+        for (uint256 i; i < newest.length; ++i) {
+            newest[i] = all[all.length - 1 - i];
+        }
+    }
+
     function dispute(uint256 id) external view returns (AccuracyDispute memory) {
         if (disputes[id].challengeId == 0) revert NoDispute();
         if (challenges[id].status == ChallengeStatus.Active) return _mirror(disputes[id]);
@@ -290,7 +320,7 @@ contract ChallengeManager is IChallengeManager, Controlled {
     }
 
     function rule(uint256 externalId, uint256 ruling) external protected {
-        uint256 id = externalToInternal[msg.sender][externalId];
+        uint256 id = challengeOf[msg.sender][externalId];
         AccuracyDispute storage d = _activeDispute(id);
         if (ruling > BINARY_RULINGS) revert InvalidRuling();
         emit Ruling(IArbitrator(msg.sender), externalId, ruling);

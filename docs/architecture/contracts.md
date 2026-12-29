@@ -32,8 +32,10 @@ The claim registry owns revision history, bond-time and eligibility through `ICu
 the reputation ledger tracks only pool-author pairs. `contracts/src/core/challenge` sees a pinned target through
 `IChallengeSubject`, not the news profile. It owns queue escrow, pull credits, provider callbacks
 and dispute records. External adapters report phases separately from the binary arbitrator
-callback. `contracts/src/court` holds the adapter to Kleros v2 (AC-15); it keeps only who opened each
-dispute and has no owner, so a pool that names it depends on no one but the court. Anyone can drive phases and verdicts in the development mock; it is not a real court. Only the claim registry records reputation outcomes.
+callback. `contracts/src/court` holds the adapter to Kleros v2 (AC-15); it serves one challenge manager,
+stores nothing and has no owner, so nobody but the court can influence its rulings. The adapter names
+`KlerosCaseFile`, a contract without state that turns a dispute into the text jurors see. It escapes what
+the parties wrote, so that it stays text inside the page Kleros builds (AC-20). Anyone can drive phases and verdicts in the development mock; it is not a real court. Only the claim registry records reputation outcomes.
 The ledger applies calendar decay on read and at each update, without a background job.
 The claim registry retains immutable revisions, deposits and confidence snapshots. It sends
 publication, eligibility resumption and terminal-exit notifications to the scheduler and reads scores

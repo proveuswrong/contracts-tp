@@ -66,7 +66,8 @@ public network.
 - `contracts/src/truthpost`: the news profile.
 - `contracts/src/court`: the adapter to the Kleros v2 court.
 - `contracts/src/dev`: development-only adapters.
-- `fixtures`: the pool parameter profiles and the synthetic pool policies the deployment pins.
+- `fixtures`: the pool parameter profiles, the synthetic pool policies the deployment pins and the
+  template of the page Kleros shows jurors.
 
 ## Documents
 

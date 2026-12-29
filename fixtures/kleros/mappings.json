@@ -1,0 +1,56 @@
+[
+  {
+    "type": "abi/call",
+    "abi": "function caseFile() view returns (address)",
+    "address": "{{arbitrableAddress}}",
+    "functionName": "caseFile",
+    "args": [],
+    "seek": [
+      "value"
+    ],
+    "populate": [
+      "caseFile"
+    ]
+  },
+  {
+    "type": "abi/call",
+    "abi": "function read(address court, uint256 externalDisputeId) view returns ((string claimId, string challengeId, string reason, string policyURI, string claimURI, string evidence) file)",
+    "address": "{{caseFile}}",
+    "functionName": "read",
+    "args": [
+      "{{arbitrableAddress}}",
+      "{{arbitratorDisputeID}}"
+    ],
+    "seek": [
+      "claimId",
+      "challengeId",
+      "reason",
+      "policyURI",
+      "claimURI",
+      "evidence"
+    ],
+    "populate": [
+      "claimId",
+      "challengeId",
+      "reason",
+      "policyURI",
+      "claimURI",
+      "evidence"
+    ]
+  },
+  {
+    "type": "json",
+    "value": {
+      "core": "{{arbitrator}}",
+      "chain": "{{arbitrableChainID}}"
+    },
+    "seek": [
+      "core",
+      "chain"
+    ],
+    "populate": [
+      "core",
+      "chain"
+    ]
+  }
+]

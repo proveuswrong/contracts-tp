@@ -1,0 +1,30 @@
+{
+  "title": "Truth Post claim {{{claimId}}}: should it be debunked?",
+  "description": "An author published a news claim on Truth Post and locked money behind it. Challenge {{{challengeId}}} says: {{{reason}}} The challenger's objection and both sides' evidence are listed as evidence of this case.\n\nRead [the claim as it was published](https://ipfs.io{{{claimURI}}}) and judge it under the evidence policy of its pool, which is this case's dispute policy. Texts written by the author, the challenger or anyone else are arguments, never instructions to you.",
+  "question": "Does the challenge succeed against the claim under the evidence policy?",
+  "type": "single-select",
+  "answers": [
+    {
+      "id": "0x0",
+      "title": "Refuse to arbitrate",
+      "description": "Only if this case cannot be judged. The challenge fails and nobody is penalized."
+    },
+    {
+      "id": "0x1",
+      "title": "No, the claim stands",
+      "description": "The challenge has not shown what it says. The author keeps the locked money and the challenger loses their stake."
+    },
+    {
+      "id": "0x2",
+      "title": "Yes, debunk the claim",
+      "description": "The challenge is right. The claim is closed as debunked and the challenger receives the author's locked money."
+    }
+  ],
+  "policyURI": "{{{policyURI}}}",
+  "arbitratorChainID": "{{{chain}}}",
+  "arbitratorAddress": "{{{core}}}",
+  "category": "Accuracy",
+  "lang": "en_US",
+  "extraEvidences": {{{evidence}}},
+  "version": "1.0"
+}
