@@ -4,11 +4,14 @@ pragma solidity ^0.8.30;
 import {Script} from "forge-std/Script.sol";
 import {IPoolRegistry} from "../src/truthpost/PoolRegistryApi.sol";
 import {Profile, newsPool} from "./NewsPool.sol";
+import {ReleaseTerms} from "../src/release/IReleaseDirectory.sol";
 import {Addresses, Wiring} from "./Wiring.sol";
 
 contract Deploy is Script, Wiring {
     string private constant REFERENCE = "reference";
     string private constant DEVELOPMENT = "development";
+    uint256 private constant RELEASE_WAIT = 2 days;
+    uint256 private constant RELEASE_POWER = 540 days;
 
     function run() external {
         require(block.chainid == getChain("anvil").chainId, "Development adapters require local Anvil");
@@ -19,7 +22,9 @@ contract Deploy is Script, Wiring {
         string memory output = recordPath();
         uint256 firstDeploymentBlock = block.number + 1;
         vm.startBroadcast(msg.sender);
-        Addresses memory a = deployProtocol(msg.sender);
+        Addresses memory a = deployProtocol(
+            msg.sender, ReleaseTerms(msg.sender, msg.sender, RELEASE_WAIT, block.timestamp + RELEASE_POWER)
+        );
         uint256 poolId = IPoolRegistry(a.poolRegistry)
             .createPool(newsPool(development ? Profile.Development : Profile.Reference, a.arbitrator));
         vm.stopBroadcast();
@@ -55,6 +60,7 @@ contract Deploy is Script, Wiring {
         vm.serializeBool(adapters, "randomness", true);
         vm.serializeString(record, adapters, vm.serializeBool(adapters, "utilityToken", true));
         string memory addresses = "addresses";
+        vm.serializeAddress(addresses, "releaseDirectory", a.releaseDirectory);
         vm.serializeAddress(addresses, "utilityToken", a.utilityToken);
         vm.serializeAddress(addresses, "randomness", a.randomness);
         vm.serializeAddress(addresses, "arbitrator", a.arbitrator);

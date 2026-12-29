@@ -79,7 +79,7 @@ contract IsolationJourneysTest is RelevanceFixture {
 
     function test_newDeploymentWithIdenticalIdsCannotReuseOldCommitmentsStakeOrScore() public {
         (uint256 original, uint256 roundId,) = ordinaryRuling();
-        Addresses memory next = deployProtocol(address(this));
+        Addresses memory next = deployProtocol(address(this), releaseTerms());
         uint256 nextPool = IPoolRegistry(next.poolRegistry).createPool(newsPool(Profile.Development, next.arbitrator));
         assertEq(nextPool, pool);
         IClaimRegistry nextClaims = IClaimRegistry(next.claimRegistry);

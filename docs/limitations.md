@@ -44,6 +44,14 @@ anyone can drive and that is not decentralized adjudication (AC-2), an open-mint
 block-hash randomness source that a block producer can bias (RL-15). An outcome produced through them
 is not evidence about how a real court or randomness source would behave.
 
+## The power to change code
+
+Until the release directory's power ends (REL-1), its owner can replace any module's code after the
+waiting period, and so could take or lock everything the modules hold. A waiting period shorter
+than a pool's withdrawal cooldown leaves an author who disagrees with an announced release no time to get out
+before it applies. Code released before the end can also contain a new privileged function that
+survives it. Only reading each release protects against that.
+
 ## Reading without an indexer
 
 When no indexer answers, a claim detail is read from the chain directly. Its round and appeal

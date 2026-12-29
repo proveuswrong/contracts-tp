@@ -8,13 +8,18 @@ cannot be forwarded, so each receiver's gas use is bounded and a caller cannot f
 
 ## Deployment
 
-`contracts/script/Deploy.s.sol` predicts and checks local creation addresses so immutable
-modules can refer to one another without a privileged setup step. It emits a deployment record
+`contracts/script/Deploy.s.sol` predicts and checks local creation addresses so
+modules can refer to one another without a setup step. It emits a deployment record
 for the client library's deployment parser, identifying the instance and its development adapters.
 `contracts/script/NewsPool.sol` builds the local news pool from `fixtures/news-profiles.json`,
 with pinned policy identifiers and commit/reveal durations from `fixtures/policy-refs.json`.
 The reference profile uses illustrative parameters, not validated economics. Development shortens
 selected windows without changing the policy package, stake, penalties or fees.
+
+Every module is deployed as code and a `PermanentAddress` that runs it. The pair is recorded in the
+`ReleaseDirectory` when it is created, before either exists, because the addresses are predicted. Modules
+refer to one another only by permanent address, so a release never has to rewire them. The utility token,
+the randomness source and the court are not behind the directory in the local deployment.
 
 ## Accuracy
 
@@ -74,7 +79,7 @@ appeal juries through `IAppealJuryProvider`. It is the single source of each rev
 and its origin, of the ordinary-round hold, and of each committee's coherence reference. It holds
 backer ETH, separate from the pool budget, and pays it to each backer's current receiving address.
 Window closures, funding outcomes and chain finality are functions of recorded state and time.
-`AppealChains.sol` implements it immutably and without an owner. `AppealMath.sol` computes the
+`AppealChains.sol` implements it without an owner. `AppealMath.sol` computes the
 inverse-distance payouts exactly in big integers; terms beyond the O-15 bounds make a ruling
 unappealable. Payouts are claimed per contribution, so no call has to visit all of a position's backers. The
 representation choices are in `docs/decisions/appeals.md`.

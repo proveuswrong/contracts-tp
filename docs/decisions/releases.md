@@ -1,0 +1,12 @@
+# Release decisions
+
+BP denotes the news blueprint, FP the foundational paper.
+
+| Id | Decision | Serves | Reason |
+|---|---|---|---|
+| REL-1 | Every module lives behind a `PermanentAddress` whose code the `ReleaseDirectory` names. The directory's owner can change that code until `endsAt`, or until giving the power up. The directory itself never changes, so the date cannot be moved. | Author decision; departs from BP L1322 and FP L189, which ask for immutable contracts | The author wants easy iteration first and decentralization once the system matures. Correcting a mistake must not make every user move. |
+| REL-2 | A release is announced on chain and waits `waitSeconds`. All its changes are made in one transaction. The owner or a separate guardian can cancel it; the guardian can do nothing else here. | REL-1 | The wait makes a stolen owner key visible before it can act, and the guardian can stop it. Both depend on the terms a deployment picks: a zero wait leaves no time to react, and a guardian equal to the owner adds no second key. The local deployment uses one account for both roles. |
+| REL-3 | The directory refuses to announce code that contains a reachable `DELEGATECALL`, `CALLCODE` or `SELFDESTRUCT`, and accounts that delegate under EIP-7702. | REL-1 | Such code could keep changing after the power ends. The check does not find a new privileged function in ordinary code; only reading a release does. It is repeated when a release is applied, because an address can lose the code it had when announced. The code of a new deployment is assigned before it exists, so it is checked by the deployment's tests instead. |
+| REL-4 | Owner, guardian, wait and end date are fixed at deployment. Changing who holds a key is the task of the account named there, for example a multi-signature wallet. | REL-1 | Transferring ownership inside the directory would let a stolen key lock the rightful owner out. |
+| REL-5 | A release may add a record after the existing ones or in a new mapping, and never before or inside them. The capacity of the seat ticket tree is fixed for good (RL-3). | REL-1 | New code reads the old records where the old code wrote them. Pool parameters never change, so a new setting belongs in a mapping of its own and rounds opened before it can be told apart by id. |
+| REL-6 | The directory and the permanent address are written here instead of taken from a library. | D-009 | Together they are about a hundred lines, and standard beacons have neither an end date nor a waiting period. |

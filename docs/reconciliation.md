@@ -102,7 +102,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 
 | Gap | Class | Basis and applicability |
 |---|---|---|
-| No owner, pause or upgrade | RS | FP L189; #183 |
+| No owner, pause or upgrade | RS | FP L189; #183. The implementation departs from it until the power to release code ends (REL-1) |
 | Gas cap per transfer in permissionless collection | RS | FP L509 requires batch payouts to settle independently and a rejected transfer to stay reserved. Implemented as RL-6 |
 | Receiving-address resolution at payment | RS | FP L499-511: direct-call authorization; signed updates are optional |
 | Wallet fixed at accrual | PG | CP L177 contradicts FP L507, so it stays public-goods-only |

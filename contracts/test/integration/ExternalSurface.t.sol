@@ -3,20 +3,17 @@ pragma solidity ^0.8.30;
 
 import {stdJson} from "forge-std/StdJson.sol";
 import {ProtocolFixture} from "./ProtocolFixture.sol";
+import {FixedCode} from "../../src/release/FixedCode.sol";
+import {IReleaseDirectory} from "../../src/release/IReleaseDirectory.sol";
+import {PermanentAddress} from "../../src/release/PermanentAddress.sol";
 
 /// @notice The names of all functions that can change protocol state, by owning contract. A new name, such as a
 /// pause, an upgrade, an owner action or a transfer of reputation, has to be listed here before it can ship.
 contract ExternalSurfaceTest is ProtocolFixture {
     using stdJson for string;
 
-    bytes1 private constant PUSH1 = 0x60;
-    bytes1 private constant PUSH32 = 0x7f;
-    bytes1 private constant CALLCODE = 0xf2;
-    bytes1 private constant DELEGATECALL = 0xf4;
-    bytes1 private constant SELFDESTRUCT = 0xff;
-    bytes1 private constant INVALID = 0xfe;
-    bytes1 private constant JUMPDEST = 0x5b;
-    uint256 private constant CONTRACTS = 9;
+    uint256 private constant WORD_BYTES = 32;
+    uint256 private constant CONTRACTS = MODULES + 1;
     uint256 private constant DEVELOPMENT_ADAPTERS = 3;
     uint256 private constant DEPLOYED_ADDRESSES = CONTRACTS + DEVELOPMENT_ADAPTERS;
 
@@ -27,6 +24,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
 
     function _deployed() private view returns (Deployed[CONTRACTS] memory) {
         return [
+            Deployed(modules.releaseDirectory, "announce,applyRelease,cancelRelease,endPower"),
             Deployed(modules.poolRegistry, "createPool,deprecatePool,setSuccessor"),
             Deployed(modules.reputationLedger, "recordOutcome"),
             Deployed(
@@ -78,8 +76,18 @@ contract ExternalSurfaceTest is ProtocolFixture {
     }
 
     function _allAddresses() private view returns (address[DEPLOYED_ADDRESSES] memory all) {
-        all = abi.decode(abi.encode(modules), (address[12]));
-        assertEq(abi.encode(all), abi.encode(modules));
+        bytes memory encoded = abi.encode(modules);
+        assertEq(encoded.length, all.length * WORD_BYTES);
+        for (uint256 i; i < all.length; ++i) {
+            all[i] = address(uint160(uint256(_wordAt(encoded, i))));
+        }
+    }
+
+    function _wordAt(bytes memory encoded, uint256 index) private pure returns (bytes32 word) {
+        uint256 offset = (index + 1) * WORD_BYTES;
+        assembly ("memory-safe") {
+            word := mload(add(encoded, offset))
+        }
     }
 
     function _isListed(address at) private view returns (bool) {
@@ -93,7 +101,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
     function test_onlyTheListedFunctionsChangeState() public view {
         Deployed[CONTRACTS] memory deployed = _deployed();
         for (uint256 i; i < deployed.length; ++i) {
-            _assertWrites(vm.getArtifactPathByDeployedCode(deployed[i].at.code), deployed[i].writes);
+            _assertWrites(vm.getArtifactPathByDeployedCode(_codeBehind(deployed[i].at).code), deployed[i].writes);
         }
     }
 
@@ -122,23 +130,23 @@ contract ExternalSurfaceTest is ProtocolFixture {
         return string.concat(".abi[", vm.toString(index), "]");
     }
 
-    function test_noDeployedContractCanReplaceOrDestroyItsCode() public view {
-        address[DEPLOYED_ADDRESSES] memory all = _allAddresses();
-        for (uint256 i; i < all.length; ++i) {
-            _assertFixedCode(all[i].code);
-        }
+    /// @return The code assigned to `at`, or `at` itself for the directory, which no release can change.
+    function _codeBehind(address at) private view returns (address) {
+        return at == modules.releaseDirectory ? at : IReleaseDirectory(modules.releaseDirectory).codeOf(at);
     }
 
-    function _assertFixedCode(bytes memory code) private pure {
-        assertGt(code.length, 0);
-        uint256 at;
-        for (; at < code.length && code[at] != INVALID; ++at) {
-            bytes1 op = code[at];
-            assertTrue(op != DELEGATECALL && op != CALLCODE && op != SELFDESTRUCT);
-            if (op >= PUSH1 && op <= PUSH32) at += uint8(op) - uint8(PUSH1) + 1;
+    function test_everyModuleRunsBehindTheDirectoryAndNothingElseCanChange() public {
+        bytes32 permanent = address(new PermanentAddress(IReleaseDirectory(modules.releaseDirectory))).codehash;
+        address[DEPLOYED_ADDRESSES] memory all = _allAddresses();
+        uint256 replaceable;
+        for (uint256 i; i < all.length; ++i) {
+            if (all[i].codehash != permanent) {
+                assertTrue(FixedCode.isFixed(all[i]));
+                continue;
+            }
+            assertTrue(FixedCode.isFixed(_codeBehind(all[i])));
+            ++replaceable;
         }
-        for (; at < code.length; ++at) {
-            assertTrue(code[at] != JUMPDEST, "A byte after INVALID could be a jump destination");
-        }
+        assertEq(replaceable, MODULES);
     }
 }

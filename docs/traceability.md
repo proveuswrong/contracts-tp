@@ -14,7 +14,7 @@ across sources or sections are separate checks, not distinct features or tests.
   not whether code works. Notes reference source lines (`BP:323`, `FP:541`), implementation
   [decisions](decisions.md) (`D-`), [accuracy choices](decisions/accuracy.md) (`AC-`),
   [appeal choices](decisions/appeals.md) (`AP-`), [relevance choices](decisions/relevance.md)
-  (`RL-`) and [open questions](open-questions.md) (`O-`). External adjudication, verifiable
+  (`RL-`), [release choices](decisions/releases.md) (`REL-`) and [open questions](open-questions.md) (`O-`). External adjudication, verifiable
   randomness and production independence
   are outside this local mock deployment; beneficiary funding is outside the news profile.
 - `status`: planned means no implementation verified yet. Implemented means code inspected;
@@ -36,8 +36,8 @@ Run `node docs/traceability.mjs` after edits to validate identifiers and refresh
 | Status | specified | conflicting | underspecified | open | Total |
 | --- | --- | --- | --- | --- | --- |
 | planned | 1 | 0 | 0 | 0 | 1 |
-| implemented | 95 | 0 | 5 | 0 | 100 |
-| tested | 1737 | 4 | 6 | 1 | 1748 |
-| blocked | 0 | 0 | 9 | 7 | 16 |
+| implemented | 94 | 0 | 5 | 0 | 99 |
+| tested | 1733 | 4 | 6 | 1 | 1744 |
+| blocked | 5 | 0 | 9 | 7 | 21 |
 | not-applicable | 75 | 3 | 0 | 0 | 78 |
 | Total | 1908 | 7 | 20 | 8 | 1943 |

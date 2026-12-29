@@ -14,6 +14,7 @@ This file is the map; invariants, boundary guarantees and rationale are in
 |---|---|---|
 | Core mechanism | `contracts/src/core` | Challenges, curator stake, the pool jury-service budget, relevance rounds, appeals; application-neutral |
 | News profile | `contracts/src/truthpost` | The pool registry, the claim registry and the reputation ledger |
+| Releases | `contracts/src/release` | The permanent address of every module, and which code each one runs until the power to change it ends |
 | Court adapter | `contracts/src/court` | The connection to Kleros v2, which decides accuracy disputes and collects their appeal funds |
 | Development adapters | `contracts/src/dev` | Mock arbitrator, test token, block-hash randomness |
 | Deployment | `contracts/script` | The local deployment and the news pool built from the fixtures |
@@ -43,8 +44,15 @@ hold.
 
 ## Guarantees
 
-- All contracts are immutable: no owner, pause, upgrade or discretionary intervention. A pool's
-  parameters and policy references never change after creation.
+- Modules can be changed early on and never after a fixed date. Each keeps its money and records at a
+  permanent address; the release directory says which code it runs. Only the directory's owner changes
+  code, after announcing it on chain and waiting as long as the deployment's terms say, and only until
+  the owner gives that power up or its end date passes. No one can extend it. This departs from the
+  blueprint, which asks for immutable contracts from the start (REL-1 in `docs/decisions/releases.md`).
+  Until then, users trust the owner with everything the modules hold.
+- No module changes a pool's parameters or policy references after creation. This and the guarantees
+  below describe the code here; a release can replace it while the power above lasts, and the code in
+  place when it ends stays for good.
 - The two assets never share a ledger. Ether funds author bonds, challenges, the pool
   jury-service budget, appeal positions and service fees. The utility token backs curator seats
   and is the only asset slashed or redistributed for coherence, non-participation and leaks.
