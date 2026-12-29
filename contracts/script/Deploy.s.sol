@@ -5,7 +5,8 @@ import {Script} from "forge-std/Script.sol";
 import {IPoolRegistry} from "../src/truthpost/PoolRegistryApi.sol";
 import {Profile, newsPool} from "./NewsPool.sol";
 import {ReleaseTerms} from "../src/release/IReleaseDirectory.sol";
-import {Addresses, Wiring} from "./Wiring.sol";
+import {noCaps} from "../src/release/ISafeguards.sol";
+import {Addresses, DeploymentTerms, Wiring} from "./Wiring.sol";
 
 contract Deploy is Script, Wiring {
     string private constant REFERENCE = "reference";
@@ -23,7 +24,10 @@ contract Deploy is Script, Wiring {
         uint256 firstDeploymentBlock = block.number + 1;
         vm.startBroadcast(msg.sender);
         Addresses memory a = deployProtocol(
-            msg.sender, ReleaseTerms(msg.sender, msg.sender, RELEASE_WAIT, block.timestamp + RELEASE_POWER)
+            msg.sender,
+            DeploymentTerms(
+                ReleaseTerms(msg.sender, msg.sender, RELEASE_WAIT, block.timestamp + RELEASE_POWER), noCaps()
+            )
         );
         uint256 poolId = IPoolRegistry(a.poolRegistry)
             .createPool(newsPool(development ? Profile.Development : Profile.Reference, a.arbitrator));
@@ -61,6 +65,7 @@ contract Deploy is Script, Wiring {
         vm.serializeString(record, adapters, vm.serializeBool(adapters, "utilityToken", true));
         string memory addresses = "addresses";
         vm.serializeAddress(addresses, "releaseDirectory", a.releaseDirectory);
+        vm.serializeAddress(addresses, "safeguards", a.safeguards);
         vm.serializeAddress(addresses, "utilityToken", a.utilityToken);
         vm.serializeAddress(addresses, "randomness", a.randomness);
         vm.serializeAddress(addresses, "arbitrator", a.arbitrator);

@@ -14,7 +14,7 @@ This file is the map; invariants, boundary guarantees and rationale are in
 |---|---|---|
 | Core mechanism | `contracts/src/core` | Challenges, curator stake, the pool jury-service budget, relevance rounds, appeals; application-neutral |
 | News profile | `contracts/src/truthpost` | The pool registry, the claim registry and the reputation ledger |
-| Releases | `contracts/src/release` | The permanent address of every module, and which code each one runs until the power to change it ends |
+| Releases | `contracts/src/release` | The permanent address of every module, which code each one runs until the power to change it ends, and the pause, emergency stop, deposit caps and protocol clock |
 | Court adapter | `contracts/src/court` | The connection to Kleros v2, which decides accuracy disputes and collects their appeal funds |
 | Development adapters | `contracts/src/dev` | Mock arbitrator, test token, block-hash randomness |
 | Deployment | `contracts/script` | The local deployment and the news pool built from the fixtures |
@@ -50,6 +50,13 @@ hold.
   the owner gives that power up or its end date passes. No one can extend it. This departs from the
   blueprint, which asks for immutable contracts from the start (REL-1 in `docs/decisions/releases.md`).
   Until then, users trust the owner with everything the modules hold.
+- While that power lasts, the owner or a guardian can pause new deposits and ordinary rounds, and can stop
+  every module for days at a time. A pause never blocks a challenge or an exit; a stop blocks everything
+  but reads. Neither outlives the power (REL-7 to REL-11).
+- The protocol's clock stands still during a stop, so no deadline of a module passes. Outside clocks keep
+  running: the court's periods, the power's end date and how long a randomness source keeps a value.
+  Claims gain confidence over a second clock that counts blocks; after a stop that expired by itself, it
+  stands still until anyone settles that stop (REL-10).
 - No module changes a pool's parameters or policy references after creation. This and the guarantees
   below describe the code here; a release can replace it while the power above lasts, and the code in
   place when it ends stays for good.

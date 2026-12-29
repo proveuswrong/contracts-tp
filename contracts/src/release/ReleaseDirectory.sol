@@ -6,14 +6,14 @@ import {FixedCode} from "./FixedCode.sol";
 
 contract ReleaseDirectory is IReleaseDirectory {
     address public immutable owner;
-    address public immutable guardian;
     uint256 public immutable waitSeconds;
     uint256 public immutable endsAt;
 
     mapping(address account => address code) public codeOf;
     bytes32 private _release;
     uint256 private _readyAt;
-    bool private _givenUp;
+    address public guardian;
+    uint256 public powerEndsAt;
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotAllowed();
@@ -32,13 +32,14 @@ contract ReleaseDirectory is IReleaseDirectory {
         guardian = terms.guardian;
         waitSeconds = terms.waitSeconds;
         endsAt = terms.endsAt;
+        powerEndsAt = terms.endsAt;
         for (uint256 i; i < first.length; ++i) {
             _assign(first[i]);
         }
     }
 
     function powerActive() public view returns (bool) {
-        return !_givenUp && block.timestamp < endsAt;
+        return block.timestamp < powerEndsAt;
     }
 
     function announced() external view returns (bytes32 release, uint256 readyAt) {
@@ -70,8 +71,13 @@ contract ReleaseDirectory is IReleaseDirectory {
         _clearRelease();
     }
 
+    function setGuardian(address guardian_) external onlyOwner whilePowerActive {
+        guardian = guardian_;
+        emit GuardianChanged(guardian_);
+    }
+
     function endPower() external onlyOwner whilePowerActive {
-        _givenUp = true;
+        powerEndsAt = block.timestamp;
         emit PowerEnded();
     }
 

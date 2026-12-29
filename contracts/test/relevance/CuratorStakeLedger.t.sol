@@ -86,7 +86,7 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
         ITransferToken[2] memory failing =
             [ITransferToken(address(new FalseReturningToken())), ITransferToken(makeAddr("codeless token"))];
         for (uint256 i; i < failing.length; ++i) {
-            CuratorStakeLedger ledger = new CuratorStakeLedger(failing[i], pools, address(engine));
+            CuratorStakeLedger ledger = new CuratorStakeLedger(failing[i], pools, address(engine), controls);
             vm.expectRevert(CheckedTransfer.TokenTransferFailed.selector);
             vm.prank(alice);
             ledger.deposit(POOL, L);

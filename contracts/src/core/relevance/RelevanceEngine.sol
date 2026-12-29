@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
 import {IRandomnessSource} from "../interfaces/IRandomnessSource.sol";
 import {AssessmentTarget} from "../interfaces/ICurationSubject.sol";
@@ -34,7 +35,7 @@ import {NonReentrant} from "./NonReentrant.sol";
 /// `min(T, DRAFT_VISIT_MULTIPLE * plannedSeats)` tickets in one call; a large enough jury exceeds a block
 /// (open question O-15). Windows are half-open: commits in `[draftedAt, commitDeadline)`, reveals in
 /// `[commitDeadline, revealDeadline)`, proofs before `proofCutoff`.
-contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant {
+contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant, Controlled {
     IPoolParams public immutable pools;
     IRandomnessSource public immutable randomness;
     ICuratorStakeLedger public immutable stakes;
@@ -128,8 +129,9 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         ICuratorStakeLedger stakes_,
         IPoolBudgetLedger budget_,
         address scheduler_,
-        IAppealChains appeals_
-    ) {
+        IAppealChains appeals_,
+        IProtocolControls controls_
+    ) Controlled(controls_) {
         pools = pools_;
         randomness = randomness_;
         stakes = stakes_;
@@ -201,7 +203,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
     /// `MAX_FAILED_DRAWS` attempts could not be drawn.
     function retryJury(uint256 juryId) external nonReentrant returns (uint256 roundId) {
         Jury storage jury = _juries[juryId];
-        if (jury.retryAvailableAt == 0 || block.timestamp < jury.retryAvailableAt) revert NotRetryable();
+        if (jury.retryAvailableAt == 0 || _time() < jury.retryAvailableAt) revert NotRetryable();
         jury.retryAvailableAt = 0;
         roundId = _openRound(juryId, pools.relevanceParams(jury.poolId));
     }
@@ -213,7 +215,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         Round storage r = _rounds[roundId];
         if (r.status != RoundStatus.Scheduled) revert WrongStatus();
         Jury storage jury = _juries[r.juryId];
-        if (block.timestamp >= r.timetable.randomnessDeadline) {
+        if (_time() >= r.timetable.randomnessDeadline) {
             return _cancel(roundId, CancelReason.RandomnessMissed, true);
         }
         uint256 snapshotBlock = r.timetable.snapshotBlock;
@@ -230,7 +232,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         }
         RelevanceParams memory params = pools.relevanceParams(jury.poolId);
         Timetable storage t = r.timetable;
-        t.draftedAt = uint64(block.timestamp);
+        t.draftedAt = uint64(_time());
         t.commitDeadline = t.draftedAt + params.commitWindowSeconds;
         t.revealDeadline = t.commitDeadline + params.revealWindowSeconds;
         t.proofCutoff = t.revealDeadline + params.proofWindowSeconds;
@@ -299,7 +301,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         SealedLeak storage registration = _sealedLeaks[roundId][accused][seal];
         if (!LeakRule.isRecorded(registration.seq)) revert UnknownSeal();
         if (registration.opened) revert SealAlreadyOpened();
-        if (!LeakRule.mayProve(block.timestamp, r.timetable.proofCutoff)) revert OutsideWindow();
+        if (!LeakRule.mayProve(_time(), r.timetable.proofCutoff)) revert OutsideWindow();
         Seat storage s = _seats[roundId][accused];
         _checkOpening(roundId, accused, s, reportThousandths, salt);
         registration.opened = true;
@@ -309,7 +311,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
     /// @notice At or after the proof cutoff: issues the ruling when `5 W >= 4 W_draw`, else fails the attempt.
     function complete(uint256 roundId) external nonReentrant {
         Round storage r = _roundInProgress(roundId);
-        if (LeakRule.mayProve(block.timestamp, r.timetable.proofCutoff)) revert OutsideWindow();
+        if (LeakRule.mayProve(_time(), r.timetable.proofCutoff)) revert OutsideWindow();
         if (!RelevanceRules.meetsQuorum(r.aggregate.validSeats, r.drawnSeats)) {
             return _cancel(roundId, CancelReason.QuorumFailed, true);
         }
@@ -450,9 +452,9 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         Round storage r = _rounds[roundId];
         r.juryId = juryId;
         r.status = RoundStatus.Scheduled;
-        r.timetable.createdAt = uint64(block.timestamp);
+        r.timetable.createdAt = uint64(_time());
         r.timetable.snapshotBlock = uint64(block.number - 1);
-        r.timetable.randomnessDeadline = uint64(block.timestamp) + params.randomnessDeadlineSeconds;
+        r.timetable.randomnessDeadline = r.timetable.createdAt + params.randomnessDeadlineSeconds;
         emit RoundOpened(
             roundId,
             juryId,
@@ -522,7 +524,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
         Jury storage jury = _juries[r.juryId];
         r.status = RoundStatus.Cancelled;
         r.cancelReason = reason;
-        r.timetable.completedAt = uint64(block.timestamp);
+        r.timetable.completedAt = uint64(_time());
         emit RoundCancelled(roundId, r.juryId, reason);
         if (jury.kind == RoundKind.Appeal) {
             if (reason != CancelReason.QuorumFailed && ++jury.failedDraws == RelevanceRules.MAX_FAILED_DRAWS) {
@@ -531,7 +533,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
                 return;
             }
             uint64 cadence = pools.relevanceParams(jury.poolId).cadenceSeconds;
-            jury.retryAvailableAt = RelevanceRules.oneCadenceAfter(uint64(block.timestamp), cadence);
+            jury.retryAvailableAt = RelevanceRules.oneCadenceAfter(uint64(_time()), cadence);
             return;
         }
         budget.releaseReservation(r.juryId);
@@ -549,7 +551,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
     function _issue(uint256 roundId, Round storage r) private {
         Jury storage jury = _juries[r.juryId];
         r.status = RoundStatus.Finalized;
-        r.timetable.completedAt = uint64(block.timestamp);
+        r.timetable.completedAt = uint64(_time());
         uint256 feeWei = RelevanceRules.seatFeesWei(pools.relevanceParams(jury.poolId), r.aggregate.validSeats);
         (, uint256 reservedWei) = budget.reservation(r.juryId);
         uint256 poolFeeWei = feeWei < reservedWei || jury.kind == RoundKind.Ordinary ? feeWei : reservedWei;
@@ -671,8 +673,8 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant 
 
     function _status(Round storage r) private view returns (RoundStatus) {
         if (r.status != RoundStatus.CommitOpen) return r.status;
-        if (block.timestamp < r.timetable.commitDeadline) return RoundStatus.CommitOpen;
-        if (block.timestamp < r.timetable.revealDeadline) return RoundStatus.RevealOpen;
+        if (_time() < r.timetable.commitDeadline) return RoundStatus.CommitOpen;
+        if (_time() < r.timetable.revealDeadline) return RoundStatus.RevealOpen;
         return RoundStatus.Scoring;
     }
 }

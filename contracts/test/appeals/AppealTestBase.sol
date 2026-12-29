@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {uncappedSafeguards} from "../release/UncappedSafeguards.sol";
 import {Test} from "forge-std/Test.sol";
 import {ChallengeParams, RelevanceParams, WAD} from "../../src/core/PoolTypes.sol";
 import {AssessmentTarget} from "../../src/core/interfaces/ICurationSubject.sol";
@@ -111,7 +112,7 @@ abstract contract AppealTestBase is Test {
 
     function setUp() public virtual {
         side = new RelevanceSideDouble();
-        appeals = new AppealChains(side, side, address(side), address(side));
+        appeals = new AppealChains(side, side, address(side), address(side), uncappedSafeguards(address(0)));
         side.bind(appeals);
         _setPool(POOL, FEE_PER_SEAT, KAPPA_TWO);
     }

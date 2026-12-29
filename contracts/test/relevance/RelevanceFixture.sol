@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {uncappedSafeguards} from "../release/UncappedSafeguards.sol";
+import {IProtocolControls} from "../../src/core/interfaces/IProtocolControls.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {Test} from "forge-std/Test.sol";
 import {ChallengeParams, RelevanceParams, WAD} from "../../src/core/PoolTypes.sol";
@@ -173,6 +175,7 @@ abstract contract RelevanceFixture is Test {
     FakePools internal pools;
     FakeSubject internal subject;
     FakeAppeals internal appeals;
+    IProtocolControls internal controls;
     TestUtilityToken internal token;
     BlockhashRandomness internal randomness;
     CuratorStakeLedger internal stakes;
@@ -212,15 +215,22 @@ abstract contract RelevanceFixture is Test {
         appeals = new FakeAppeals();
         token = new TestUtilityToken();
         randomness = new BlockhashRandomness();
+        controls = uncappedSafeguards(address(token));
         uint256 nonce = vm.getNonce(address(this));
         address engineAt = vm.computeCreateAddress(address(this), nonce + ENGINE_DEPLOY_INDEX);
         address schedulerAt = vm.computeCreateAddress(address(this), nonce + SCHEDULER_DEPLOY_INDEX);
-        stakes = new CuratorStakeLedger(ITransferToken(address(token)), pools, engineAt);
-        budget = new PoolBudgetLedger(pools, engineAt, address(appeals));
+        stakes = new CuratorStakeLedger(ITransferToken(address(token)), pools, engineAt, controls);
+        budget = new PoolBudgetLedger(pools, engineAt, address(appeals), address(0), controls);
         engine = new RelevanceEngine(
-            pools, IRandomnessSource(address(randomness)), stakes, budget, schedulerAt, IAppealChains(address(appeals))
+            pools,
+            IRandomnessSource(address(randomness)),
+            stakes,
+            budget,
+            schedulerAt,
+            IAppealChains(address(appeals)),
+            controls
         );
-        scheduler = new OrdinaryRoundScheduler(pools, subject, engine, IAppealChains(address(appeals)));
+        scheduler = new OrdinaryRoundScheduler(pools, subject, engine, IAppealChains(address(appeals)), controls);
         assertEq(address(engine), engineAt, "engine deployment index");
         assertEq(address(scheduler), schedulerAt, "scheduler deployment index");
         appeals.wire(budget);

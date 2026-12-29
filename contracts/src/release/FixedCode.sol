@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+uint256 constant LENGTH_BYTES = 0x20;
+
 /// @notice Recognises code that can neither run other code in its own name nor be replaced.
 library FixedCode {
     bytes1 private constant EIP_7702_PREFIX = 0xef;
-    uint256 private constant LENGTH_BYTES = 0x20;
     uint256 private constant STOP = 0x00;
     uint256 private constant JUMP = 0x56;
     uint256 private constant JUMPDEST = 0x5b;

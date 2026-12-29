@@ -41,7 +41,8 @@ production readiness. Source abbreviations (FP, BP) and line citations (`L`) are
 
 The local stack runs on development stand-ins, never production components: a mock arbitrator that
 anyone can drive and that is not decentralized adjudication (AC-2), an open-mint test token and a
-block-hash randomness source that a block producer can bias (RL-15). An outcome produced through them
+block-hash randomness source that a block producer can bias (RL-15). That source keeps a value only for
+`BLOCKHASH_HISTORY` blocks, so a draw that a longer emergency stop interrupts cannot be made. Anyone can cancel that attempt from its deadline on. An outcome produced through them
 is not evidence about how a real court or randomness source would behave.
 
 ## The power to change code
@@ -51,6 +52,10 @@ waiting period, and so could take or lock everything the modules hold. A waiting
 than a pool's withdrawal cooldown leaves an author who disagrees with an announced release no time to get out
 before it applies. Code released before the end can also contain a new privileged function that
 survives it. Only reading each release protects against that.
+
+The owner or the guardian can also stop every module again and again until that power ends (REL-9), and
+so keep everyone's money locked that long. The court does not stop: its evidence, voting and appeal
+periods keep running while nobody can act here.
 
 ## Reading without an indexer
 

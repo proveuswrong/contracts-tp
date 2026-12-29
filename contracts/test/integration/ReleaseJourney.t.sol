@@ -3,6 +3,7 @@ pragma solidity ^0.8.30;
 
 import {ProtocolFixture} from "./ProtocolFixture.sol";
 import {Assignment, IReleaseDirectory} from "../../src/release/IReleaseDirectory.sol";
+import {IProtocolControls} from "../../src/core/interfaces/IProtocolControls.sol";
 import {ClaimRegistry} from "../../src/truthpost/ClaimRegistry.sol";
 import {OperationalState} from "../../src/truthpost/ClaimRegistryApi.sol";
 import {AdjudicationOutcome} from "../../src/core/challenge/IChallengeSubject.sol";
@@ -10,8 +11,8 @@ import {AdjudicationOutcome} from "../../src/core/challenge/IChallengeSubject.so
 contract CountingClaimRegistry is ClaimRegistry {
     mapping(uint256 claimId => uint256) public visits;
 
-    constructor(address pools, address reputation, address challenges, address scheduler)
-        ClaimRegistry(pools, reputation, challenges, scheduler)
+    constructor(address pools, address reputation, address challenges, address scheduler, IProtocolControls controls_)
+        ClaimRegistry(pools, reputation, challenges, scheduler, controls_)
     {}
 
     function visit(uint256 claimId) external {
@@ -27,7 +28,11 @@ contract ReleaseJourneyTest is ProtocolFixture {
         Assignment[] memory changes = new Assignment[](1);
         address code = address(
             new CountingClaimRegistry(
-                modules.poolRegistry, modules.reputationLedger, modules.challengeManager, modules.ordinaryRoundScheduler
+                modules.poolRegistry,
+                modules.reputationLedger,
+                modules.challengeManager,
+                modules.ordinaryRoundScheduler,
+                IProtocolControls(modules.safeguards)
             )
         );
         changes[0] = Assignment(modules.claimRegistry, code);

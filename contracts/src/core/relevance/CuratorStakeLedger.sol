@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
 import {ICuratorStakeLedger, CuratorStake, StakeStatus, TokenTotals} from "./ICuratorStakeLedger.sol";
 import {ITransferToken, CheckedTransfer} from "./ITransferToken.sol";
@@ -13,7 +14,7 @@ import {NonReentrant} from "./NonReentrant.sol";
 /// The pool utility-token balance only accrues: no rule spends it, so this contract has no outflow from it.
 /// A pool ticket tree holds `SeatTicketTree.CAPACITY` curators over its lifetime, counted at each one's first
 /// ticket; a change that would give one more curator a ticket reverts `SlotCapacityExceeded` (O-15).
-contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant {
+contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
     using CheckedTransfer for ITransferToken;
     using SeatTicketTree for SeatTicketTree.Tree;
 
@@ -53,7 +54,9 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant {
         _;
     }
 
-    constructor(ITransferToken token_, IPoolParams pools_, address engine_) {
+    constructor(ITransferToken token_, IPoolParams pools_, address engine_, IProtocolControls controls_)
+        Controlled(controls_)
+    {
         token = token_;
         pools = pools_;
         engine = engine_;
@@ -68,10 +71,11 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant {
         if (stake.status != StakeStatus.Active) {
             stake.stakeId = ++_nextStakeId;
             stake.status = StakeStatus.Active;
-            stake.joinedAt = uint64(block.timestamp);
+            stake.joinedAt = uint64(_time());
             stake.lastSlashedAt = 0;
         }
         token.pull(msg.sender, address(this), amount);
+        controls.requireStakeWelcome();
         _totals.received += amount;
         _setDeposited(poolId, msg.sender, stake.deposited + amount);
         emit StakeDeposited(poolId, msg.sender, stake.stakeId, amount, stake.deposited);
@@ -276,7 +280,7 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant {
     function _slash(uint256 poolId, address curator, uint256 amount) private {
         if (amount == 0) return;
         CuratorStake storage stake = _pools[poolId].stakes[curator];
-        stake.lastSlashedAt = uint64(block.timestamp);
+        stake.lastSlashedAt = uint64(_time());
         _setDeposited(poolId, curator, stake.deposited - amount);
     }
 

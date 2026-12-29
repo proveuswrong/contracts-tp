@@ -4,9 +4,11 @@ pragma solidity ^0.8.30;
 import {CommonBase} from "forge-std/Base.sol";
 import {StdCheatsSafe} from "forge-std/StdCheats.sol";
 import {Assignment, ReleaseTerms} from "../src/release/IReleaseDirectory.sol";
+import {DepositCaps} from "../src/release/ISafeguards.sol";
 
 struct Addresses {
     address releaseDirectory;
+    address safeguards;
     address utilityToken;
     address randomness;
     address arbitrator;
@@ -21,6 +23,11 @@ struct Addresses {
     address appealChains;
 }
 
+struct DeploymentTerms {
+    ReleaseTerms release;
+    DepositCaps caps;
+}
+
 /// @dev Deploys everything with predicted addresses, so constructors can refer to one another. The first pass only
 /// predicts; the second deploys and checks each prediction.
 abstract contract Wiring is CommonBase, StdCheatsSafe {
@@ -32,22 +39,29 @@ abstract contract Wiring is CommonBase, StdCheatsSafe {
         uint256 nonce;
         bool execute;
         address directory;
+        address safeguards;
         Assignment[] assignments;
         uint256 assigned;
     }
 
-    function deployProtocol(address sender, ReleaseTerms memory terms) internal returns (Addresses memory a) {
+    function deployProtocol(address sender, DeploymentTerms memory terms) internal returns (Addresses memory a) {
         uint256 first = vm.getNonce(sender);
-        Pass memory prediction = Pass(sender, first, false, address(0), new Assignment[](MODULES), 0);
+        Pass memory prediction = Pass(sender, first, false, address(0), address(0), new Assignment[](MODULES), 0);
         wire(a, prediction, terms);
         require(prediction.assigned == MODULES, "MODULES is not the number of modules");
-        wire(a, Pass(sender, first, true, address(0), prediction.assignments, 0), terms);
+        wire(a, Pass(sender, first, true, address(0), address(0), prediction.assignments, 0), terms);
     }
 
-    function wire(Addresses memory a, Pass memory pass, ReleaseTerms memory terms) private {
-        a.releaseDirectory = single(pass, "ReleaseDirectory", abi.encode(terms, pass.assignments));
+    function wire(Addresses memory a, Pass memory pass, DeploymentTerms memory terms) private {
+        a.releaseDirectory = single(pass, "ReleaseDirectory", abi.encode(terms.release, pass.assignments));
         pass.directory = a.releaseDirectory;
         a.utilityToken = single(pass, "TestUtilityToken", "");
+        a.safeguards = single(
+            pass,
+            "Safeguards",
+            abi.encode(a.releaseDirectory, etherHolders(a), a.utilityToken, a.stakeLedger, terms.caps)
+        );
+        pass.safeguards = a.safeguards;
         a.randomness = single(pass, "BlockhashRandomness", "");
         a.arbitrator = single(pass, "MockArbitrator", abi.encode(MOCK_ARBITRATION_FEE));
         a.poolRegistry = module(pass, "PoolRegistry", "");
@@ -55,14 +69,19 @@ abstract contract Wiring is CommonBase, StdCheatsSafe {
         a.claimRegistry = module(
             pass,
             "ClaimRegistry",
-            abi.encode(a.poolRegistry, a.reputationLedger, a.challengeManager, a.ordinaryRoundScheduler)
+            abi.encode(a.poolRegistry, a.reputationLedger, a.challengeManager, a.ordinaryRoundScheduler, a.safeguards)
         );
-        a.challengeManager =
-            module(pass, "ChallengeManager", abi.encode(a.poolRegistry, a.claimRegistry, a.poolBudgetLedger));
-        a.stakeLedger =
-            module(pass, "CuratorStakeLedger", abi.encode(a.utilityToken, a.poolRegistry, a.relevanceEngine));
-        a.poolBudgetLedger =
-            module(pass, "PoolBudgetLedger", abi.encode(a.poolRegistry, a.relevanceEngine, a.appealChains));
+        a.challengeManager = module(
+            pass, "ChallengeManager", abi.encode(a.poolRegistry, a.claimRegistry, a.poolBudgetLedger, a.safeguards)
+        );
+        a.stakeLedger = module(
+            pass, "CuratorStakeLedger", abi.encode(a.utilityToken, a.poolRegistry, a.relevanceEngine, a.safeguards)
+        );
+        a.poolBudgetLedger = module(
+            pass,
+            "PoolBudgetLedger",
+            abi.encode(a.poolRegistry, a.relevanceEngine, a.appealChains, a.challengeManager, a.safeguards)
+        );
         a.relevanceEngine = module(
             pass,
             "RelevanceEngine",
@@ -72,25 +91,34 @@ abstract contract Wiring is CommonBase, StdCheatsSafe {
                 a.stakeLedger,
                 a.poolBudgetLedger,
                 a.ordinaryRoundScheduler,
-                a.appealChains
+                a.appealChains,
+                a.safeguards
             )
         );
         a.ordinaryRoundScheduler = module(
             pass,
             "OrdinaryRoundScheduler",
-            abi.encode(a.poolRegistry, a.claimRegistry, a.relevanceEngine, a.appealChains)
+            abi.encode(a.poolRegistry, a.claimRegistry, a.relevanceEngine, a.appealChains, a.safeguards)
         );
         a.appealChains = module(
             pass,
             "AppealChains",
-            abi.encode(a.poolRegistry, a.relevanceEngine, a.ordinaryRoundScheduler, a.poolBudgetLedger)
+            abi.encode(a.poolRegistry, a.relevanceEngine, a.ordinaryRoundScheduler, a.poolBudgetLedger, a.safeguards)
         );
+    }
+
+    function etherHolders(Addresses memory a) private pure returns (address[] memory holders) {
+        address[4] memory listed = [a.claimRegistry, a.challengeManager, a.poolBudgetLedger, a.appealChains];
+        holders = new address[](listed.length);
+        for (uint256 i; i < listed.length; ++i) {
+            holders[i] = listed[i];
+        }
     }
 
     /// @return The permanent address of the module, which runs the code deployed just before it.
     function module(Pass memory pass, string memory name, bytes memory args) private returns (address) {
         address code = single(pass, name, args);
-        address permanent = single(pass, "PermanentAddress", abi.encode(pass.directory));
+        address permanent = single(pass, "PermanentAddress", abi.encode(pass.directory, pass.safeguards));
         pass.assignments[pass.assigned++] = Assignment(permanent, code);
         return permanent;
     }

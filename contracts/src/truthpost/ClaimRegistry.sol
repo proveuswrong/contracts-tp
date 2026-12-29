@@ -10,6 +10,7 @@ import {
     ConfidenceAccrualState
 } from "./ClaimRegistryApi.sol";
 import {IPoolRegistry, PoolConfig} from "./PoolRegistryApi.sol";
+import {Controlled, IProtocolControls} from "../core/interfaces/IProtocolControls.sol";
 import {IReputationLedger} from "./ReputationLedgerApi.sol";
 import {IChallengeManager, IAccuracyCredits, ChallengeQueue} from "../core/challenge/ChallengeManagerApi.sol";
 import {ChallengeTarget, AdjudicationOutcome, AdjudicationSource} from "../core/challenge/IChallengeSubject.sol";
@@ -17,7 +18,7 @@ import {AssessmentTarget} from "../core/interfaces/ICurationSubject.sol";
 import {IOrdinaryRoundScheduler, ScheduleState} from "../core/relevance/IOrdinaryRoundScheduler.sol";
 import {AdoptedScore} from "../core/appeals/IAppealChains.sol";
 
-contract ClaimRegistry is IClaimRegistry {
+contract ClaimRegistry is IClaimRegistry, Controlled {
     IPoolRegistry private immutable pools;
     IReputationLedger private immutable ledger;
     IChallengeManager private immutable manager;
@@ -27,7 +28,13 @@ contract ClaimRegistry is IClaimRegistry {
     mapping(uint256 => Claim) private claims;
     mapping(uint256 => mapping(uint32 => Revision)) private history;
 
-    constructor(address poolRegistry, address reputationLedger, address challengeManager, address lifecycleListener) {
+    constructor(
+        address poolRegistry,
+        address reputationLedger,
+        address challengeManager,
+        address lifecycleListener,
+        IProtocolControls controls_
+    ) Controlled(controls_) {
         pools = IPoolRegistry(poolRegistry);
         ledger = IReputationLedger(reputationLedger);
         manager = IChallengeManager(challengeManager);
@@ -80,6 +87,7 @@ contract ClaimRegistry is IClaimRegistry {
     }
 
     function createClaim(uint256 poolId, RevisionInput calldata content) external payable returns (uint256 id) {
+        controls.requireBondWelcome(msg.value);
         _requireMinimumBond(pools.pool(poolId).config, msg.value);
         id = ++claimCount;
         Claim storage c = claims[id];
@@ -102,7 +110,7 @@ contract ClaimRegistry is IClaimRegistry {
         }
         uint32 number = ++c.currentRevision;
         Revision storage r = history[id][number];
-        r.publishedAt = block.timestamp;
+        r.publishedAt = _time();
         r.publishedAtBlock = block.number;
         r.content = content;
         r.targetId = keccak256(abi.encode(c.poolId, id, number, content, p.relevancePolicy.version));
@@ -130,12 +138,12 @@ contract ClaimRegistry is IClaimRegistry {
         Claim storage c = _authorClaim(id, OperationalState.Live);
         _leaveLive(c);
         c.operationalState = OperationalState.WithdrawPending;
-        c.withdrawalAvailableAt = block.timestamp + pools.pool(c.poolId).config.withdrawalCooldownSeconds;
+        c.withdrawalAvailableAt = _time() + pools.pool(c.poolId).config.withdrawalCooldownSeconds;
         _emitClaim(id, c);
     }
 
     function _withdrawalDue(Claim storage c) private view returns (bool) {
-        return c.operationalState == OperationalState.WithdrawPending && block.timestamp >= c.withdrawalAvailableAt;
+        return c.operationalState == OperationalState.WithdrawPending && _time() >= c.withdrawalAvailableAt;
     }
 
     function completeWithdrawal(uint256 id) external {
@@ -162,17 +170,17 @@ contract ClaimRegistry is IClaimRegistry {
     }
 
     function _integral(Claim storage c) private view returns (uint256) {
-        return c.confidenceIntegral + c.authorBondWei * (block.number - c.lastConfidenceAccrualBlock);
+        return c.confidenceIntegral + c.authorBondWei * (controls.countedBlocks() - c.lastConfidenceAccrualBlock);
     }
 
     function _snapshot(Claim storage c) private {
         c.confidenceIntegral = _integral(c);
-        c.lastConfidenceAccrualBlock = block.number;
+        c.lastConfidenceAccrualBlock = controls.countedBlocks();
     }
 
     function _resume(Claim storage c) private {
         c.operationalState = OperationalState.Live;
-        c.lastConfidenceAccrualBlock = block.number;
+        c.lastConfidenceAccrualBlock = controls.countedBlocks();
     }
 
     function initiateBondAdjustment(uint256 id, uint256 newBondWei) external payable {
@@ -183,8 +191,9 @@ contract ClaimRegistry is IClaimRegistry {
         _requireMinimumBond(p, newBondWei);
         if (newBondWei == bond || c.bondAdjustmentEffectiveAt != 0) revert InvalidAdjustment();
         if (msg.value != (newBondWei > bond ? newBondWei - bond : 0)) revert InvalidAdjustment();
+        if (msg.value != 0) controls.requireBondWelcome(newBondWei);
         c.pendingBondAdjustmentWei = newBondWei;
-        c.bondAdjustmentEffectiveAt = block.timestamp + p.protocolGracePeriodSeconds;
+        c.bondAdjustmentEffectiveAt = _time() + p.protocolGracePeriodSeconds;
         _emitClaim(id, c);
     }
 
@@ -196,7 +205,7 @@ contract ClaimRegistry is IClaimRegistry {
     }
 
     function _mature(Claim storage c) private view returns (bool) {
-        return c.bondAdjustmentEffectiveAt != 0 && block.timestamp >= c.bondAdjustmentEffectiveAt;
+        return c.bondAdjustmentEffectiveAt != 0 && _time() >= c.bondAdjustmentEffectiveAt;
     }
 
     function _clearAdjustment(Claim storage c, uint256 refund) private {
@@ -260,7 +269,7 @@ contract ClaimRegistry is IClaimRegistry {
         if (c.operationalState == OperationalState.Live) {
             _leaveLive(c);
         } else if (c.operationalState == OperationalState.WithdrawPending) {
-            c.pausedWithdrawalSeconds = c.withdrawalAvailableAt - block.timestamp;
+            c.pausedWithdrawalSeconds = c.withdrawalAvailableAt - _time();
             c.withdrawalAvailableAt = 0;
         }
         c.operationalState = OperationalState.Challenged;
@@ -313,7 +322,7 @@ contract ClaimRegistry is IClaimRegistry {
         }
         c.operationalState = previous;
         if (previous == OperationalState.WithdrawPending) {
-            c.withdrawalAvailableAt = block.timestamp + c.pausedWithdrawalSeconds;
+            c.withdrawalAvailableAt = _time() + c.pausedWithdrawalSeconds;
             c.pausedWithdrawalSeconds = 0;
         }
     }

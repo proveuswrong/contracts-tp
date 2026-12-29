@@ -18,7 +18,10 @@ selected windows without changing the policy package, stake, penalties or fees.
 
 Every module is deployed as code and a `PermanentAddress` that runs it. The pair is recorded in the
 `ReleaseDirectory` when it is created, before either exists, because the addresses are predicted. Modules
-refer to one another only by permanent address, so a release never has to rewire them. The utility token,
+refer to one another only by permanent address, so a release never has to rewire them. Each permanent address also
+asks `Safeguards` whether a stop is in force, and modules reach it as `IProtocolControls` for time,
+counted blocks and admission of new money and rounds. The pool registry and the reputation ledger have no
+deadlines and use the block's own time. The utility token,
 the randomness source and the court are not behind the directory in the local deployment.
 
 ## Accuracy

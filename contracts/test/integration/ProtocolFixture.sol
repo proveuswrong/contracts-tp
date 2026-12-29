@@ -3,7 +3,8 @@ pragma solidity ^0.8.30;
 
 import {Test} from "forge-std/Test.sol";
 import {ReleaseTerms} from "../../src/release/IReleaseDirectory.sol";
-import {Addresses, Wiring} from "../../script/Wiring.sol";
+import {noCaps} from "../../src/release/ISafeguards.sol";
+import {Addresses, DeploymentTerms, Wiring} from "../../script/Wiring.sol";
 import {Profile, newsPool} from "../../script/NewsPool.sol";
 import {BPS} from "../../src/core/PoolTypes.sol";
 import {IPoolRegistry, PoolConfig} from "../../src/truthpost/PoolRegistryApi.sol";
@@ -36,7 +37,7 @@ abstract contract ProtocolFixture is Test, Wiring {
     function setUp() public virtual {
         releaseOwner = makeAddr("release owner");
         releaseGuardian = makeAddr("release guardian");
-        modules = deployProtocol(address(this), releaseTerms());
+        modules = deployProtocol(address(this), deploymentTerms());
         pools = IPoolRegistry(modules.poolRegistry);
         claims = IClaimRegistry(modules.claimRegistry);
         reputation = IReputationLedger(modules.reputationLedger);
@@ -52,8 +53,10 @@ abstract contract ProtocolFixture is Test, Wiring {
         vm.deal(backer, ACTOR_FUNDS);
     }
 
-    function releaseTerms() internal view returns (ReleaseTerms memory) {
-        return ReleaseTerms(releaseOwner, releaseGuardian, RELEASE_WAIT, block.timestamp + RELEASE_POWER);
+    function deploymentTerms() internal view returns (DeploymentTerms memory) {
+        return DeploymentTerms(
+            ReleaseTerms(releaseOwner, releaseGuardian, RELEASE_WAIT, block.timestamp + RELEASE_POWER), noCaps()
+        );
     }
 
     function article(string memory manifest) internal view returns (RevisionInput memory content) {

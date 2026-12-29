@@ -5,6 +5,8 @@ import {Test} from "forge-std/Test.sol";
 import {FixedCode} from "../../src/release/FixedCode.sol";
 import {Assignment, IReleaseDirectory, ReleaseTerms} from "../../src/release/IReleaseDirectory.sol";
 import {PermanentAddress} from "../../src/release/PermanentAddress.sol";
+import {DepositCaps} from "../../src/release/ISafeguards.sol";
+import {Safeguards} from "../../src/release/Safeguards.sol";
 import {ReleaseDirectory} from "../../src/release/ReleaseDirectory.sol";
 
 contract Counter {
@@ -37,6 +39,7 @@ contract Borrower {
 }
 
 contract ReleaseDirectoryTest is Test {
+    uint256 private constant DEPLOYED_BEFORE_THE_ACCOUNT = 2;
     uint256 private constant WAIT = 2 days;
     uint256 private constant POWER = 540 days;
 
@@ -45,12 +48,15 @@ contract ReleaseDirectoryTest is Test {
     address private first = address(new Counter());
     address private second = address(new DoubleCounter());
     ReleaseDirectory private directory;
+    Safeguards private safeguards;
     address payable private account;
 
     function setUp() public {
-        address predicted = vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + 1);
+        address predicted =
+            vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + DEPLOYED_BEFORE_THE_ACCOUNT);
         directory = new ReleaseDirectory(_terms(owner, block.timestamp + POWER), _change(predicted, first));
-        account = payable(address(new PermanentAddress(directory)));
+        safeguards = new Safeguards(directory, new address[](0), address(0), address(0), DepositCaps(0, 0, 0));
+        account = payable(address(new PermanentAddress(directory, safeguards)));
         assertEq(account, predicted);
     }
 
@@ -94,7 +100,7 @@ contract ReleaseDirectoryTest is Test {
     }
 
     function test_anAddressWithoutCodeRefusesMoney() public {
-        PermanentAddress unserved = new PermanentAddress(directory);
+        PermanentAddress unserved = new PermanentAddress(directory, safeguards);
         (bool ok, bytes memory reason) = address(unserved).call{value: 1}("");
         assertFalse(ok);
         assertEq(bytes4(reason), PermanentAddress.NoCodeAssigned.selector);

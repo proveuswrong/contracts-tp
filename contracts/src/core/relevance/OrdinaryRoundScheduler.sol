@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
 import {ICurationSubject, AssessmentTarget} from "../interfaces/ICurationSubject.sol";
 import {IAppealChains} from "../appeals/IAppealChains.sol";
@@ -16,7 +17,7 @@ import {NonReentrant} from "./NonReentrant.sol";
 /// of the key and `t_clear + cadence`, so keys
 /// never exceed true eligibility and rounds start in due order without a wake. Anyone may start due rounds;
 /// only the wired subject reports lifecycle events and only the wired engine reports completion.
-contract OrdinaryRoundScheduler is IOrdinaryRoundScheduler, NonReentrant {
+contract OrdinaryRoundScheduler is IOrdinaryRoundScheduler, NonReentrant, Controlled {
     using ItemDueQueue for ItemDueQueue.Queue;
 
     IPoolParams public immutable pools;
@@ -40,7 +41,13 @@ contract OrdinaryRoundScheduler is IOrdinaryRoundScheduler, NonReentrant {
         _;
     }
 
-    constructor(IPoolParams pools_, ICurationSubject subject_, IRelevanceEngine engine_, IAppealChains appeals_) {
+    constructor(
+        IPoolParams pools_,
+        ICurationSubject subject_,
+        IRelevanceEngine engine_,
+        IAppealChains appeals_,
+        IProtocolControls controls_
+    ) Controlled(controls_) {
         pools = pools_;
         subject = subject_;
         engine = engine_;
@@ -51,7 +58,7 @@ contract OrdinaryRoundScheduler is IOrdinaryRoundScheduler, NonReentrant {
     /// of a tracked item keeps its schedule: the next attempt records the revision current when it opens.
     function onRevisionAwaitingAssessment(uint256 poolId, uint256 itemId) external onlySubject {
         Entry storage entry = _entries[poolId][itemId];
-        if (entry.state == ScheduleState.Untracked) _queue(poolId, itemId, uint64(block.timestamp));
+        if (entry.state == ScheduleState.Untracked) _queue(poolId, itemId, uint64(_time()));
         else if (entry.state == ScheduleState.Dormant) _requeueAtKeptDue(poolId, itemId);
     }
 
@@ -72,10 +79,11 @@ contract OrdinaryRoundScheduler is IOrdinaryRoundScheduler, NonReentrant {
     /// eligible, unheld one; an item whose ended hold makes it eligible later than its key is first re-keyed
     /// there. Stops at the first reservation the pool budget cannot fund.
     function processDue(uint256 poolId, uint256 maxItems) external nonReentrant returns (uint256 started) {
+        controls.requireRoundsWelcome();
         ItemDueQueue.Queue storage queue = _queues[poolId];
         for (uint256 examined; examined < maxItems; ++examined) {
             (bool exists, uint256 itemId, uint64 dueAt) = queue.head();
-            if (!exists || dueAt > block.timestamp) break;
+            if (!exists || dueAt > _time()) break;
             Entry storage entry = _entries[poolId][itemId];
             (AssessmentTarget memory target, bool eligible) = subject.assessmentTarget(poolId, itemId);
             if (!eligible) {
@@ -86,7 +94,7 @@ contract OrdinaryRoundScheduler is IOrdinaryRoundScheduler, NonReentrant {
             (bool held, uint64 eligibleAt) = appeals.ordinaryRoundHold(poolId, itemId);
             if (held) {
                 uint64 cadence = pools.relevanceParams(poolId).cadenceSeconds;
-                uint64 earliest = RelevanceRules.oneCadenceAfter(uint64(block.timestamp), cadence);
+                uint64 earliest = RelevanceRules.oneCadenceAfter(uint64(_time()), cadence);
                 _queue(poolId, itemId, eligibleAt > earliest ? eligibleAt : earliest);
                 _setState(poolId, itemId, entry, ScheduleState.AwaitingHold);
                 continue;
@@ -131,7 +139,7 @@ contract OrdinaryRoundScheduler is IOrdinaryRoundScheduler, NonReentrant {
         entry.activeRoundId = 0;
         if (entry.state == ScheduleState.Exited) return;
         uint64 cadence = pools.relevanceParams(poolId).cadenceSeconds;
-        _queue(poolId, itemId, RelevanceRules.oneCadenceAfter(uint64(block.timestamp), cadence));
+        _queue(poolId, itemId, RelevanceRules.oneCadenceAfter(uint64(_time()), cadence));
     }
 
     /// @notice The kept due time; for a queued item whose appeal hold has ended, the later of it and

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {uncappedSafeguards} from "../release/UncappedSafeguards.sol";
+import {IProtocolControls} from "../../src/core/interfaces/IProtocolControls.sol";
 import {PoolFixture} from "./PoolFixture.sol";
 import {PoolRegistry} from "../../src/truthpost/PoolRegistry.sol";
 import {ReputationLedger} from "../../src/truthpost/ReputationLedger.sol";
@@ -34,13 +36,16 @@ abstract contract AccuracyFixture is PoolFixture, IItemLifecycleListener, IPoolB
         pools = new PoolRegistry();
         court = new MockArbitrator(ARBITRATION_FEE);
         poolId = pools.createPool(config(address(court)));
+        IProtocolControls controls = uncappedSafeguards(address(0));
         uint256 nonce = vm.getNonce(address(this));
         address expectedClaims = vm.computeCreateAddress(address(this), nonce + 1);
         address expectedManager = vm.computeCreateAddress(address(this), nonce + 2);
         ledger = new ReputationLedger(address(pools), expectedClaims);
-        claims =
-            IClaimRegistry(address(new ClaimRegistry(address(pools), address(ledger), expectedManager, address(this))));
-        manager = IChallengeManager(address(new ChallengeManager(address(pools), address(claims), address(this))));
+        claims = IClaimRegistry(
+            address(new ClaimRegistry(address(pools), address(ledger), expectedManager, address(this), controls))
+        );
+        manager =
+            IChallengeManager(address(new ChallengeManager(address(pools), address(claims), address(this), controls)));
         assertEq(address(claims), expectedClaims);
         assertEq(address(manager), expectedManager);
     }

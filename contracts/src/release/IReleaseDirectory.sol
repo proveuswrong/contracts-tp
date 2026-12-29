@@ -21,6 +21,7 @@ interface IReleaseDirectory {
     event CodeAssigned(address indexed account, address code);
     event ReleaseAnnounced(bytes32 indexed release, uint256 readyAt, Assignment[] changes);
     event ReleaseCancelled(bytes32 indexed release);
+    event GuardianChanged(address guardian);
     event PowerEnded();
 
     error NotAllowed();
@@ -33,11 +34,13 @@ interface IReleaseDirectory {
 
     function codeOf(address account) external view returns (address);
     function owner() external view returns (address);
-    /// @notice May cancel an announced release, and nothing else.
+    /// @notice May cancel an announced release here.
     function guardian() external view returns (address);
     function waitSeconds() external view returns (uint256);
     function endsAt() external view returns (uint256);
     function powerActive() external view returns (bool);
+    /// @notice When the power ended or, while it lasts, `endsAt`.
+    function powerEndsAt() external view returns (uint256);
     function announced() external view returns (bytes32 release, uint256 readyAt);
 
     /// @notice Starts a release's waiting period, replacing an earlier announcement. Like `applyRelease`, reverts
@@ -46,5 +49,7 @@ interface IReleaseDirectory {
     /// @notice Makes all changes of the announced release in one transaction, in the order given.
     function applyRelease(Assignment[] calldata changes) external;
     function cancelRelease() external;
+    /// @notice Replaces the guardian at once. Only the owner may call it, and only while the power lasts.
+    function setGuardian(address guardian) external;
     function endPower() external;
 }

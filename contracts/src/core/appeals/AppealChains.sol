@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {RelevanceParams, PROPOSAL_GRID, REPORT_GRID} from "../PoolTypes.sol";
+import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
 import {IPoolBudgetCredit} from "../interfaces/IPoolBudgetCredit.sol";
 import {PullPayment} from "../PullPayment.sol";
@@ -27,7 +28,7 @@ import {
 /// @notice Immutable, ownerless appeal-chain engine for the relevance layer. It holds every
 /// accepted backer contribution and pays refunds and payouts; the pool budget ledger holds the
 /// pool budget.
-contract AppealChains is IAppealChains {
+contract AppealChains is IAppealChains, Controlled {
     enum CollectionResult {
         Collected,
         Rejected,
@@ -67,8 +68,9 @@ contract AppealChains is IAppealChains {
         IPoolParams poolParams_,
         IAppealJuryProvider relevanceEngine_,
         address ordinaryRoundScheduler_,
-        address poolBudgetLedger_
-    ) {
+        address poolBudgetLedger_,
+        IProtocolControls controls_
+    ) Controlled(controls_) {
         poolParams = poolParams_;
         relevanceEngine = relevanceEngine_;
         ordinaryRoundScheduler = ordinaryRoundScheduler_;
@@ -110,7 +112,7 @@ contract AppealChains is IAppealChains {
 
     function onJuryUndrawn(uint256 levelId) external onlyRelevanceEngine nonReentrant {
         LevelRecord storage lvl = _levelAwaitingRuling(levelId);
-        lvl.undrawnAt = uint64(block.timestamp);
+        lvl.undrawnAt = uint64(_time());
         recordOutcome(levelId);
     }
 
@@ -127,7 +129,7 @@ contract AppealChains is IAppealChains {
         } else if (_chains[chainId].everContested) {
             effect = ExitEffect.ProtectedByContest;
         } else {
-            _levels[_chains[chainId].latestLevelId].cancelledAt = uint64(block.timestamp);
+            _levels[_chains[chainId].latestLevelId].cancelledAt = uint64(_time());
             effect = ExitEffect.CancelledInitialProcess;
         }
         emit TerminalExitApplied(poolId, itemId, chainId, effect);
@@ -187,7 +189,7 @@ contract AppealChains is IAppealChains {
         LevelRecord storage lvl = _existingLevel(levelId);
         (LevelStatus status,) = _status(lvl);
         if (status != LevelStatus.ContestedAwaitingJury) revert LevelNotReadyForJury(levelId, status);
-        lvl.juryCommittedAt = uint64(block.timestamp);
+        lvl.juryCommittedAt = uint64(_time());
         ChainRecord storage chainRecord = _chains[lvl.chainId];
         uint256 poolReservedWei;
         (juryId, poolReservedWei) = relevanceEngine.openAppealJury(
@@ -374,7 +376,7 @@ contract AppealChains is IAppealChains {
         LevelRecord storage lvl = _levels[levelId];
         lvl.chainId = chainId;
         lvl.depth = depth;
-        lvl.issuedAt = uint64(block.timestamp);
+        lvl.issuedAt = uint64(_time());
         lvl.admissionClosesAt = lvl.issuedAt + params.appealAdmissionSeconds;
         lvl.fundingClosesAt = lvl.admissionClosesAt + params.appealFundingSeconds;
         lvl.referencedRoundId = ruling.roundId;
@@ -416,7 +418,7 @@ contract AppealChains is IAppealChains {
         _positionByProposal[levelId][proposalHundredths] = positionId;
         _levelPositions[levelId].push(positionId);
         ++lvl.admittedCount;
-        emit PositionAdmitted(positionId, levelId, proposalHundredths, uint64(block.timestamp));
+        emit PositionAdmitted(positionId, levelId, proposalHundredths, uint64(_time()));
     }
 
     function _recordContribution(PositionRecord storage pos, uint256 positionId, uint256 acceptedWei, uint256 excessWei)
@@ -442,7 +444,7 @@ contract AppealChains is IAppealChains {
     function _markFullyFunded(LevelRecord storage lvl, PositionRecord storage pos, uint256 levelId, uint256 positionId)
         private
     {
-        uint64 nowTs = uint64(block.timestamp);
+        uint64 nowTs = uint64(_time());
         pos.fullyFundedAt = nowTs;
         lvl.lastFullyFundedAt = nowTs;
         uint16 fullyFunded = ++lvl.fullyFundedCount;
@@ -478,7 +480,7 @@ contract AppealChains is IAppealChains {
     }
 
     function _isBefore(uint64 deadline) private view returns (bool) {
-        return block.timestamp < deadline;
+        return _time() < deadline;
     }
 
     function _isFinalStatus(LevelStatus status) private pure returns (bool) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
 import {IContestFeeSink} from "../appeals/IAppealChains.sol";
 import {IPoolBudgetLedger, PoolRewardBudget, EthTotals, CollectionResult} from "./IPoolBudgetLedger.sol";
@@ -14,10 +15,11 @@ import {PullPayment} from "../PullPayment.sol";
 /// payment goes to the owner's standing receiving address as resolved at execution, and a rejected transfer
 /// stays owed for a later retry. Each receiver call forwards `PullPayment.RECEIVER_CALL_GAS`, except a
 /// single-owner request triggered by that owner or its receiving address, which forwards all remaining gas.
-contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant {
+contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, Controlled {
     IPoolParams public immutable pools;
     address public immutable engine;
     address public immutable appeals;
+    address public immutable challenges;
 
     struct Reservation {
         uint256 poolId;
@@ -45,7 +47,10 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant {
         _;
     }
 
-    constructor(IPoolParams pools_, address engine_, address appeals_) {
+    constructor(IPoolParams pools_, address engine_, address appeals_, address challenges_, IProtocolControls controls_)
+        Controlled(controls_)
+    {
+        challenges = challenges_;
         pools = pools_;
         engine = engine_;
         appeals = appeals_;
@@ -54,9 +59,10 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant {
     function credit(uint256 poolId, Inflow inflow) external payable {
         if (msg.value == 0) revert ZeroAmount();
         if (!pools.poolExists(poolId)) revert UnknownPool();
+        if (msg.sender != challenges && msg.sender != appeals) controls.requireEtherWelcome();
         PoolRewardBudget storage pool = _budgets[poolId];
         pool.unencumberedWei += msg.value;
-        pool.lastCreditedAt = uint64(block.timestamp);
+        pool.lastCreditedAt = uint64(_time());
         _totals.received += msg.value;
         _totals.unencumbered += msg.value;
         emit BudgetCredited(poolId, inflow, msg.sender, msg.value, pool.unencumberedWei);
@@ -108,7 +114,7 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant {
         if (amount > held.amount) revert ExceedsReservation();
         held.amount -= amount;
         _budgets[held.poolId].reservedWei -= amount;
-        _budgets[held.poolId].lastDebitedAt = uint64(block.timestamp);
+        _budgets[held.poolId].lastDebitedAt = uint64(_time());
         _totals.reserved -= amount;
         _recordEarned(roundId, amount);
         emit ReservationEarned(held.poolId, juryId, roundId, amount);
@@ -184,7 +190,7 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant {
         PoolRewardBudget storage pool = _budgets[poolId];
         pool.unencumberedWei -= amount;
         pool.reservedWei += amount;
-        pool.lastDebitedAt = uint64(block.timestamp);
+        pool.lastDebitedAt = uint64(_time());
         _totals.unencumbered -= amount;
         _totals.reserved += amount;
         emit FeeReserved(poolId, juryId, amount, pool.unencumberedWei);

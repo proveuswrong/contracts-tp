@@ -5,6 +5,7 @@ import {stdJson} from "forge-std/StdJson.sol";
 import {ProtocolFixture} from "./ProtocolFixture.sol";
 import {FixedCode} from "../../src/release/FixedCode.sol";
 import {IReleaseDirectory} from "../../src/release/IReleaseDirectory.sol";
+import {ISafeguards} from "../../src/release/ISafeguards.sol";
 import {PermanentAddress} from "../../src/release/PermanentAddress.sol";
 
 /// @notice The names of all functions that can change protocol state, by owning contract. A new name, such as a
@@ -13,7 +14,8 @@ contract ExternalSurfaceTest is ProtocolFixture {
     using stdJson for string;
 
     uint256 private constant WORD_BYTES = 32;
-    uint256 private constant CONTRACTS = MODULES + 1;
+    uint256 private constant FIXED_CONTRACTS = 2;
+    uint256 private constant CONTRACTS = MODULES + FIXED_CONTRACTS;
     uint256 private constant DEVELOPMENT_ADAPTERS = 3;
     uint256 private constant DEPLOYED_ADDRESSES = CONTRACTS + DEVELOPMENT_ADAPTERS;
 
@@ -24,7 +26,8 @@ contract ExternalSurfaceTest is ProtocolFixture {
 
     function _deployed() private view returns (Deployed[CONTRACTS] memory) {
         return [
-            Deployed(modules.releaseDirectory, "announce,applyRelease,cancelRelease,endPower"),
+            Deployed(modules.releaseDirectory, "announce,applyRelease,cancelRelease,endPower,setGuardian"),
+            Deployed(modules.safeguards, "endStop,pause,setCaps,settleStop,stop,unpause"),
             Deployed(modules.poolRegistry, "createPool,deprecatePool,setSuccessor"),
             Deployed(modules.reputationLedger, "recordOutcome"),
             Deployed(
@@ -130,13 +133,16 @@ contract ExternalSurfaceTest is ProtocolFixture {
         return string.concat(".abi[", vm.toString(index), "]");
     }
 
-    /// @return The code assigned to `at`, or `at` itself for the directory, which no release can change.
+    /// @return The code assigned to `at`, or `at` itself for the contracts no release can change.
     function _codeBehind(address at) private view returns (address) {
-        return at == modules.releaseDirectory ? at : IReleaseDirectory(modules.releaseDirectory).codeOf(at);
+        address code = IReleaseDirectory(modules.releaseDirectory).codeOf(at);
+        return code == address(0) ? at : code;
     }
 
     function test_everyModuleRunsBehindTheDirectoryAndNothingElseCanChange() public {
-        bytes32 permanent = address(new PermanentAddress(IReleaseDirectory(modules.releaseDirectory))).codehash;
+        bytes32 permanent =
+            address(new PermanentAddress(IReleaseDirectory(modules.releaseDirectory), ISafeguards(modules.safeguards)))
+        .codehash;
         address[DEPLOYED_ADDRESSES] memory all = _allAddresses();
         uint256 replaceable;
         for (uint256 i; i < all.length; ++i) {
