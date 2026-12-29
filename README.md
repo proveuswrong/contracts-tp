@@ -42,7 +42,9 @@ forge build --sizes
 forge test
 ```
 
-The tests are unit, integration, fuzz and invariant tests; they need no network.
+The tests are unit, integration, fuzz and invariant tests; they need no network. One more runs the
+Kleros adapter against the court deployed on Arbitrum Sepolia when `ARBITRUM_SEPOLIA_RPC_URL` names
+an endpoint, and is skipped otherwise.
 
 ## Deploy to a local chain
 
@@ -62,6 +64,7 @@ public network.
 
 - `contracts/src/core`: the application-neutral curation mechanism.
 - `contracts/src/truthpost`: the news profile.
+- `contracts/src/court`: the adapter to the Kleros v2 court.
 - `contracts/src/dev`: development-only adapters.
 - `fixtures`: the pool parameter profiles and the synthetic pool policies the deployment pins.
 

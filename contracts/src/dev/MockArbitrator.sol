@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
-import {IDisputeAdapter, IArbitrable, DisputePhase} from "../core/challenge/IArbitrator.sol";
+import {IArbitrator, IDisputeAdapter, IArbitrable, DisputePhase} from "../core/challenge/IArbitrator.sol";
 import {BINARY_RULINGS} from "../core/challenge/IChallengeSubject.sol";
 
 /// @notice Development only. Anyone can simulate phases and verdicts. No jury or decentralized adjudication.
-contract MockArbitrator is IDisputeAdapter {
+contract MockArbitrator is IArbitrator, IDisputeAdapter {
     error NoDispute();
     error WrongPhase();
     error InvalidDispute();
@@ -33,7 +33,9 @@ contract MockArbitrator is IDisputeAdapter {
     }
 
     function createDispute(uint256 choices, bytes calldata) external payable returns (uint256 id) {
-        if (msg.value != fee || choices != BINARY_RULINGS) revert InvalidDispute();
+        if (msg.value != fee || choices != BINARY_RULINGS) {
+            revert InvalidDispute();
+        }
         id = ++disputeCount;
         Case storage c = cases[id];
         c.arbitrable = IArbitrable(msg.sender);

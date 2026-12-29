@@ -107,7 +107,7 @@ contract ChallengeManager is IChallengeManager {
     }
 
     function _arbitrationFee(ChallengeParams memory params) private view returns (uint256) {
-        return IArbitrator(params.arbitrator).arbitrationCost(params.arbitratorExtraData);
+        return IDisputeAdapter(params.arbitrator).arbitrationCost(params.arbitratorExtraData);
     }
 
     function _hasText(string calldata proposition) private pure returns (bool) {
@@ -192,7 +192,7 @@ contract ChallengeManager is IChallengeManager {
         d.ddrProviderId = params.ddrProviderId;
         d.externalDisputeId = externalId;
         d.metaEvidenceId = c.poolId;
-        emit Dispute(court, externalId, d.metaEvidenceId, _evidenceGroupId(id));
+        emit Dispute(IArbitrator(params.arbitrator), externalId, d.metaEvidenceId, _evidenceGroupId(id));
         _sync(d);
     }
 

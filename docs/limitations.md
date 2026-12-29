@@ -33,6 +33,8 @@ production readiness. Source abbreviations (FP, BP) and line citations (`L`) are
   proposal can prevail by forfeiture regardless of merits, and the admission window does not establish
   truthful reporting or independent judgment (FP L515).
 
+- Accuracy disputes depend on what Kleros can do to its court, listed as the costs of AC-15.
+
 ## Development adapters
 
 The local stack runs on development stand-ins, never production components: a mock arbitrator that

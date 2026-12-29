@@ -15,7 +15,7 @@ import {
     AccuracyDispute
 } from "../../src/core/challenge/ChallengeManagerApi.sol";
 import {AdjudicationOutcome, AdjudicationSource} from "../../src/core/challenge/IChallengeSubject.sol";
-import {DisputePhase, IArbitrable, IArbitrator} from "../../src/core/challenge/IArbitrator.sol";
+import {DisputePhase, IArbitrable, IArbitrator, ICourt} from "../../src/core/challenge/IArbitrator.sol";
 import {WAD} from "../../src/core/PoolTypes.sol";
 
 contract ChallengeManagerTest is AccuracyFixture {
@@ -319,9 +319,7 @@ contract ChallengeManagerTest is AccuracyFixture {
         uint256 externalId = 1;
         uint256 challengeId = 1;
         bytes memory extraData = pools.challengeParams(poolId).arbitratorExtraData;
-        vm.expectCall(
-            address(court), ARBITRATION_FEE, abi.encodeCall(IArbitrator.createDispute, (rulingChoices, extraData))
-        );
+        vm.expectCall(address(court), ARBITRATION_FEE, abi.encodeCall(ICourt.createDispute, (rulingChoices, extraData)));
         vm.expectEmit(address(manager));
         emit IArbitrable.Evidence(standard, challengeId, CHALLENGER, evidenceRef().uriOrCid);
         vm.expectEmit(address(manager));

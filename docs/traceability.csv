@@ -606,10 +606,10 @@ BP-0931-e,BP,"Flow D: Challenge, Dispute, Appeals, Finality",RULE,Continue funde
 BP-0932-a,BP,"Flow D: Challenge, Dispute, Appeals, Finality",RULE,Debunk for all four successful reasons.,specified,contracts/src/truthpost/ClaimRegistry.sol; see webapp,contracts/test/accuracy/ChallengeManager.t.sol::testEveryFiledReasonIsRecordedApartFromTheVerdictAndCanDebunk; see webapp,tested,
 BP-0932-b,BP,"Flow D: Challenge, Dispute, Appeals, Finality",RULE,Apply same economic effects on timeout forfeiture.,specified,contracts/src/truthpost/ClaimRegistry.sol,,not-applicable,AC-14
 BP-0932-c,BP,"Flow D: Challenge, Dispute, Appeals, Finality",RULE,Record Timeout instead of DDR for forfeiture.,specified,contracts/src/truthpost/ClaimRegistry.sol,,not-applicable,AC-14
-BP-0933-a,BP,"Flow D: Challenge, Dispute, Appeals, Finality",MAY,Author may fund either side.,open,External adjudication,,blocked,O-2
-BP-0933-b,BP,"Flow D: Challenge, Dispute, Appeals, Finality",MAY,Challenger may fund either side.,open,External adjudication,,blocked,O-2
-BP-0933-c,BP,"Flow D: Challenge, Dispute, Appeals, Finality",MAY,Third parties may fund either side.,open,External adjudication,,blocked,O-2
-BP-0933-d,BP,"Flow D: Challenge, Dispute, Appeals, Finality",RULE,Unfunded author loses appeal opportunity.,open,External adjudication,,blocked,O-2
+BP-0933-a,BP,"Flow D: Challenge, Dispute, Appeals, Finality",MAY,Author may fund either side.,specified,External adjudication,,not-applicable,AC-15
+BP-0933-b,BP,"Flow D: Challenge, Dispute, Appeals, Finality",MAY,Challenger may fund either side.,specified,External adjudication,,not-applicable,AC-15
+BP-0933-c,BP,"Flow D: Challenge, Dispute, Appeals, Finality",MAY,Third parties may fund either side.,specified,External adjudication,,not-applicable,AC-15
+BP-0933-d,BP,"Flow D: Challenge, Dispute, Appeals, Finality",RULE,Unfunded author loses appeal opportunity.,specified,External adjudication,,not-applicable,AC-15
 BP-0938-a,BP,"Flow D: Challenge, Dispute, Appeals, Finality",RULE,Winning challenger receives opening bond.,specified,contracts/src/core/challenge/ChallengeManager.sol,contracts/test/integration/Publication.t.sol::test_adjustmentCancelledOnDisputeAndFailedDefenseDoesNotBanFreshPublication,tested,BP-0450-f
 BP-0939-a,BP,"Flow D: Challenge, Dispute, Appeals, Finality",RULE,Return winning challenger's counter-stake.,specified,contracts/src/core/challenge/ChallengeManager.sol,contracts/test/accuracy/ChallengeManager.t.sol::testDebunkOneClaimLeavesOtherClaimsWithIdenticalContentIndependent,tested,
 BP-0940-a,BP,"Flow D: Challenge, Dispute, Appeals, Finality",RULE,Retain activated tax on challenger victory.,specified,contracts/src/core/challenge/ChallengeManager.sol; contracts/src/core/relevance/PoolBudgetLedger.sol,contracts/test/integration/Publication.t.sol::test_queuedEscrowIsNotServiceBudgetAndDebunkRefundsEveryUnusedComponent,tested,
@@ -1123,7 +1123,7 @@ BP-1322-a,BP,On-Chain Module Layout,MUST,Use immutable contracts.,specified,cont
 BP-1322-b,BP,On-Chain Module Layout,MUST,Require redeployment for protocol changes.,specified,contracts/script/Wiring.sol,contracts/test/integration/ExternalSurface.t.sol::test_noDeployedContractCanReplaceOrDestroyItsCode,tested,
 BP-1322-c,BP,On-Chain Module Layout,MUST,Require explicit user migration.,specified,contracts/script/Wiring.sol,,implemented,
 BP-1322-d,BP,On-Chain Module Layout,MUST,Require explicit interface migration.,specified,see indexer; see webapp,,implemented,
-BP-1326-a,BP,DDR Integration Specification,MUST,Implement IArbitrable for Kleros v1.,specified,contracts/src/core/challenge/ChallengeManager.sol,contracts/test/accuracy/ChallengeManager.t.sol::testActivationAndRulingSpeakTheArbitrationStandard,tested,
+BP-1326-a,BP,DDR Integration Specification,MUST,Implement IArbitrable for Kleros v1.,specified,contracts/src/core/challenge/ChallengeManager.sol,contracts/test/accuracy/ChallengeManager.t.sol::testActivationAndRulingSpeakTheArbitrationStandard; contracts/test/court/KlerosV2Court.t.sol::testAChallengeFollowsItsKlerosDisputeFromFeeToRuling,tested,AC-15
 BP-1328-a,BP,DDR Integration Specification,MUST,Never promise protocol-level resistance to external capture.,specified,docs/limitations.md,,implemented,
 BP-1334-a,BP,Required Adapter Interface,MUST,Call createDispute with two rulings and extraData at activation.,specified,contracts/src/core/challenge/ChallengeManager.sol,contracts/test/accuracy/ChallengeManager.t.sol::testActivationAndRulingSpeakTheArbitrationStandard,tested,
 BP-1334-b,BP,Required Adapter Interface,RULE,Handle an arbitrator refusal outside the two named rulings.,specified,contracts/src/core/challenge/ChallengeManager.sol,contracts/test/accuracy/Timeout.t.sol::testRefusalFailsTheChallengeAtOnceWithoutPunishingEitherParty; contracts/test/accuracy/Timeout.t.sol::testRefusalOpensTheNextQueuedChallengesWindow,tested,AC-10
@@ -1151,7 +1151,7 @@ BP-1354-a,BP,Timeout And Fallback,RULE,Slash bond on timeout debunking.,specifie
 BP-1354-b,BP,Timeout And Fallback,RULE,Slash reputation on timeout debunking.,specified,contracts/src/truthpost/ReputationLedger.sol,,not-applicable,AC-14
 BP-1354-c,BP,Timeout And Fallback,RULE,Remove timeout-debunked claim from active feeds.,specified,see indexer,,not-applicable,AC-14
 BP-1366-a,BP,Timeout And Fallback,SHOULD,Clearly label forfeiture outcomes.,specified,see webapp,,not-applicable,AC-14
-BP-1370-a,BP,Appeal Handling,MAY,Any address may fund either accuracy appeal side.,open,External adjudication,,blocked,O-2
+BP-1370-a,BP,Appeal Handling,MAY,Any address may fund either accuracy appeal side.,specified,External adjudication,,not-applicable,AC-15
 BP-1370-b,BP,Appeal Handling,MUST,Never add internal accuracy appeals.,specified,contracts/src/core/challenge/ChallengeManager.sol,contracts/test/integration/ExternalSurface.t.sol::test_onlyTheListedFunctionsChangeState,tested,
 BP-1372-a,BP,Appeal Handling,RULE,Relevance appeals independent of external accuracy appeals.,specified,contracts/src/core/appeals/AppealChains.sol,,implemented,
 BP-1380-a,BP,Migration And Version Coexistence,RULE,Keep original deployment queryable and authoritative for existing state.,specified,contracts/script/Wiring.sol,contracts/test/integration/IsolationJourneys.t.sol::test_newDeploymentWithIdenticalIdsCannotReuseOldCommitmentsStakeOrScore,tested,Contract isolation only. Mixed-deployment reads require separate checks under BP-1383-a.

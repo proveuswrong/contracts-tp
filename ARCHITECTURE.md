@@ -14,6 +14,7 @@ This file is the map; invariants, boundary guarantees and rationale are in
 |---|---|---|
 | Core mechanism | `contracts/src/core` | Challenges, curator stake, the pool jury-service budget, relevance rounds, appeals; application-neutral |
 | News profile | `contracts/src/truthpost` | The pool registry, the claim registry and the reputation ledger |
+| Court adapter | `contracts/src/court` | The connection to Kleros v2, which decides accuracy disputes and collects their appeal funds |
 | Development adapters | `contracts/src/dev` | Mock arbitrator, test token, block-hash randomness |
 | Deployment | `contracts/script` | The local deployment and the news pool built from the fixtures |
 | Fixtures | `fixtures` | Pool parameter profiles and the synthetic pool policies with their pinned references |
