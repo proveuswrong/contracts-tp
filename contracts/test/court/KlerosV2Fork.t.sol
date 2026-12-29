@@ -11,10 +11,6 @@ import {OperationalState} from "../../src/truthpost/ClaimRegistryApi.sol";
 /// @notice Runs against the court deployed on Arbitrum Sepolia, listed at
 /// https://docs.kleros.io/reference/contracts/deployment-addresses. Skipped unless ARBITRUM_SEPOLIA_RPC_URL is set.
 contract KlerosV2ForkTest is AccuracyFixture {
-    address private constant KLEROS_CORE = 0xE8442307d36e9bf6aB27F1A009F95CE8E11C3479;
-    uint256 private constant GENERAL_COURT = 1;
-    uint256 private constant JURORS = 3;
-    uint256 private constant CLASSIC_DISPUTE_KIT = 1;
     uint256 private constant EXECUTED_DISPUTE = 280;
 
     function testTheDeployedCourtAcceptsADisputeAndItsAddressCanRuleOnIt() public {
@@ -22,9 +18,15 @@ contract KlerosV2ForkTest is AccuracyFixture {
         vm.skip(bytes(url).length == 0);
         vm.createSelectFork(url);
         setUp();
-        KlerosV2Court kleros = new KlerosV2Court(KLEROS_CORE, 0, address(0), address(manager));
+        string memory externals = vm.readFile("../fixtures/test-network/externals.json");
+        address core = vm.parseJsonAddress(externals, ".stableCourt.core");
+        KlerosV2Court kleros = new KlerosV2Court(core, 0, address(0), address(manager));
         PoolConfig memory p = config(address(kleros));
-        p.challenge.arbitratorExtraData = abi.encode(GENERAL_COURT, JURORS, CLASSIC_DISPUTE_KIT);
+        p.challenge.arbitratorExtraData = abi.encode(
+            vm.parseJsonUint(externals, ".stableCourt.courtId"),
+            vm.parseJsonUint(externals, ".stableCourt.jurors"),
+            vm.parseJsonUint(externals, ".stableCourt.disputeKitId")
+        );
         uint256 item = claims.createClaim{value: BOND}(pools.createPool(p), content());
         uint256 challengeId = file(item, CHALLENGER, ReasonType.Debunking);
         uint256 externalId = manager.dispute(challengeId).externalDisputeId;
@@ -34,7 +36,7 @@ contract KlerosV2ForkTest is AccuracyFixture {
         assertEq(round, 1);
         (phase,) = kleros.disputePhase(EXECUTED_DISPUTE);
         assertEq(uint256(phase), uint256(DisputePhase.Finalized));
-        vm.prank(KLEROS_CORE);
+        vm.prank(core);
         kleros.rule(externalId, DEBUNKED);
         assertEq(uint256(readClaim(item).operationalState), uint256(OperationalState.Closed));
     }

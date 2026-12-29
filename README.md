@@ -42,9 +42,9 @@ forge build --sizes
 forge test
 ```
 
-The tests are unit, integration, fuzz and invariant tests; they need no network. One more runs the
-Kleros adapter against the court deployed on Arbitrum Sepolia when `ARBITRUM_SEPOLIA_RPC_URL` names
-an endpoint, and is skipped otherwise.
+The tests are unit, integration, fuzz and invariant tests; they need no network. A few more run
+against the Kleros and Chainlink contracts on a copy of Arbitrum Sepolia when
+`ARBITRUM_SEPOLIA_RPC_URL` names an endpoint, and are skipped otherwise.
 
 ## Deploy to a local chain
 
@@ -57,8 +57,19 @@ TRUTH_POST_PROFILE=development TRUTH_POST_DEPLOYMENT_FILE=<record name>.json \
 
 It writes a deployment record that names every contract and the development adapters in use.
 The webapp repository's local stack runs this for you. The script deploys development adapters
-only: a mock arbitrator, a test token and block-hash randomness. Nothing here is meant for a
-public network.
+only: a mock arbitrator, a test token and block-hash randomness.
+
+## Deploy to the public test network
+
+`contracts/script/DeployTestNetwork.s.sol` deploys to Arbitrum Sepolia with Chainlink randomness, a
+token anyone can mint and two pools (REL-12). Without `--broadcast` it only simulates:
+
+```sh
+TRUTH_POST_DEPLOYMENT_FILE=<record name>.json TRUTH_POST_GUARDIAN=<guard address> \
+  forge script script/DeployTestNetwork.s.sol:DeployTestNetwork --rpc-url <url> --sender <account>
+```
+
+Nothing here is meant for a network where money has value.
 
 ## Layout
 

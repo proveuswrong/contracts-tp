@@ -14,10 +14,10 @@ interface IArbGasInfo {
 /// @notice Runs against Chainlink's direct funding contract on Arbitrum Sepolia, listed at
 /// https://docs.chain.link/vrf/v2-5/supported-networks. Skipped unless ARBITRUM_SEPOLIA_RPC_URL is set.
 contract ChainlinkRandomnessForkTest is Test {
-    address private constant WRAPPER = 0x29576aB8152A09b9DC634804e4aDE73dA1f3a3CC;
     address private constant ARB_GAS_INFO = 0x000000000000000000000000000000000000006C;
     uint256 private constant L1_WEI_PER_BYTE = 1 gwei;
     uint256 private constant GAS_PRICE = 0.1 gwei;
+    address private wrapper;
     ChainlinkRandomness private source;
 
     function setUp() public {
@@ -30,15 +30,16 @@ contract ChainlinkRandomnessForkTest is Test {
             abi.encodeCall(IArbGasInfo.getPricesInWei, ()),
             abi.encode(0, L1_WEI_PER_BYTE, 0, 0, GAS_PRICE, GAS_PRICE)
         );
-        source = new ChainlinkRandomness(IVRFV2PlusWrapper(WRAPPER));
+        wrapper = vm.parseJsonAddress(vm.readFile("../fixtures/test-network/externals.json"), ".chainlinkWrapper");
+        source = new ChainlinkRandomness(IVRFV2PlusWrapper(wrapper));
     }
 
     function test_theDeployedServiceTakesThePriceAndOnlyItDelivers() public {
         uint256 price = source.priceWei();
         assertGt(price, 0);
-        uint256 held = WRAPPER.balance;
+        uint256 held = wrapper.balance;
         uint256 id = source.request{value: price}();
-        assertEq(WRAPPER.balance, held + price);
+        assertEq(wrapper.balance, held + price);
         (bool available,) = source.randomness(id);
         assertFalse(available);
 
@@ -47,7 +48,7 @@ contract ChainlinkRandomnessForkTest is Test {
         source.rawFulfillRandomWords(id, words);
         words[0] = uint256(keccak256("word"));
         uint256 callbackGas = source.CALLBACK_GAS();
-        vm.prank(WRAPPER);
+        vm.prank(wrapper);
         source.rawFulfillRandomWords{gas: callbackGas}(id, words);
         bytes32 value;
         (available, value) = source.randomness(id);

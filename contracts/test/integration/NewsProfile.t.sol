@@ -4,9 +4,11 @@ pragma solidity ^0.8.30;
 import {Test} from "forge-std/Test.sol";
 import {PoolRegistry} from "../../src/truthpost/PoolRegistry.sol";
 import {PoolConfig} from "../../src/truthpost/PoolRegistryApi.sol";
-import {newsPool, Profile} from "../../script/NewsPool.sol";
+import {CourtChoice, newsPool, Profile, TestNetworkPool, testNetworkPool} from "../../script/NewsPool.sol";
 
 contract NewsProfileTest is Test {
+    uint256 private constant AMOUNT_SCALE = 100;
+
     function test_persistedNewsProfileUsesRawRewardAndTokenUnitsAndPolicyWindows() public {
         string memory profiles = vm.readFile("../fixtures/news-profiles.json");
         string memory policy = vm.readFile("../fixtures/policy-refs.json");
@@ -72,5 +74,29 @@ contract NewsProfileTest is Test {
         assertEq(p.reputation.authorReputationDecayBpsPerEpoch, 100);
         assertEq(p.reputation.authorReputationDecayEpochSeconds, 30 days);
         assertEq(p.reputation.authorBustSlashBps, 5000);
+    }
+
+    function test_testNetworkPoolsShrinkOnlyAmountsWaitsAndTheFastJury() public {
+        PoolRegistry registry = new PoolRegistry();
+        CourtChoice memory choice = CourtChoice(address(this), "court", keccak256("provider"));
+        PoolConfig memory fast = testNetworkPool(TestNetworkPool.Fast, choice);
+        PoolConfig memory paced = testNetworkPool(TestNetworkPool.KlerosPace, choice);
+        registry.createPool(fast);
+        registry.createPool(paced);
+        PoolConfig memory standard = newsPool(Profile.Reference, address(this));
+        assertEq(paced.minAuthorBondWei * AMOUNT_SCALE, standard.minAuthorBondWei);
+        assertEq(paced.challenge.minChallengeStakeWei * AMOUNT_SCALE, standard.challenge.minChallengeStakeWei);
+        assertEq(paced.relevance.ethFeePerSeatWei * AMOUNT_SCALE, standard.relevance.ethFeePerSeatWei);
+        assertEq(paced.relevance.minFirstContributionWei * AMOUNT_SCALE, standard.relevance.minFirstContributionWei);
+        assertEq(paced.relevance.roundTargetSize, standard.relevance.roundTargetSize);
+        assertEq(paced.withdrawalCooldownSeconds, 1 days);
+        assertEq(fast.minAuthorBondWei, paced.minAuthorBondWei);
+        assertEq(fast.relevance.roundTargetSize, 5);
+        assertEq(fast.withdrawalCooldownSeconds, 10 minutes);
+        assertEq(fast.relevance.commitWindowSeconds, 10 minutes);
+        assertEq(fast.relevance.proofWindowSeconds, 5 minutes);
+        assertEq(fast.challenge.arbitratorExtraData, "court");
+        assertEq(fast.relevance.coherenceKWad, standard.relevance.coherenceKWad);
+        assertEq(fast.challenge.challengeTaxBps, standard.challenge.challengeTaxBps);
     }
 }

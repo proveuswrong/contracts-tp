@@ -1,0 +1,47 @@
+{
+	"schema": "truth-post/relevance-policy/v1",
+	"policyVersion": 1,
+	"scoringQuestion": "How relevant is this synthetic claim to an informed reader following the Truth Post News pool today?",
+	"scoreRange": {
+		"min": 0,
+		"max": 1,
+		"gridStep": 0.001,
+		"interpretation": "0.000 means clearly irrelevant or off-topic noise (distinct from an unassessed claim); 1.000 means urgent, high-impact synthetic news central to the pool."
+	},
+	"scoringRubric": [
+		{
+			"scoreBand": "0.000 - 0.199",
+			"minScore": 0,
+			"maxScore": 0.199,
+			"label": "Negligible relevance",
+			"description": "Trivial, purely routine, or outside the pool's reader interest despite being factually well-formed."
+		},
+		{
+			"scoreBand": "0.200 - 0.499",
+			"minScore": 0.2,
+			"maxScore": 0.499,
+			"label": "Modest relevance",
+			"description": "Useful background or narrow local update affecting a small synthetic constituency."
+		},
+		{
+			"scoreBand": "0.500 - 0.799",
+			"minScore": 0.5,
+			"maxScore": 0.799,
+			"label": "High relevance",
+			"description": "Material regional development with clear public impact and timely verifiable evidence."
+		},
+		{
+			"scoreBand": "0.800 - 1.000",
+			"minScore": 0.8,
+			"maxScore": 1,
+			"label": "Front-page relevance",
+			"description": "Major synthetic public-interest event with broad civic, economic, or safety consequences."
+		}
+	],
+	"timelinessRule": "Curators evaluate relevance as of the round's drafting timestamp; breaking synthetic events score higher than stale routine notices.",
+	"commitWindowSeconds": 600,
+	"revealWindowSeconds": 600,
+	"coherenceRule": "When a round issues a ruling, each curator with a timely valid reveal earns the round seat fee unless redirected by a proven pre-reveal leak; curators whose revealed scores fall within the configured coherence band around the adopted mean avoid incoherence slashing and share redistributed stake from outliers.",
+	"nonParticipationRule": "Drafted curators who fail to commit and reveal on time forfeit their round fee and incur the pool's non-participation slash.",
+	"preRevealLeakRule": "A sealed leak report that is registered before reveals begin and proved before the proof cutoff slashes the leaking curator once per round, by up to the leak slash multiplier times the stake their seats lock in it."
+}

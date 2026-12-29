@@ -16,7 +16,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
     uint256 private constant WORD_BYTES = 32;
     uint256 private constant FIXED_CONTRACTS = 2;
     uint256 private constant CONTRACTS = MODULES + FIXED_CONTRACTS;
-    uint256 private constant DEVELOPMENT_ADAPTERS = 3;
+    uint256 private constant DEVELOPMENT_ADAPTERS = 2;
     uint256 private constant DEPLOYED_ADDRESSES = CONTRACTS + DEVELOPMENT_ADAPTERS;
 
     struct Deployed {
@@ -72,8 +72,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
     function test_theListCoversEveryDeployedContractExceptTheDevelopmentAdapters() public view {
         address[DEPLOYED_ADDRESSES] memory all = _allAddresses();
         for (uint256 i; i < all.length; ++i) {
-            bool isAdapter =
-                all[i] == modules.utilityToken || all[i] == modules.randomness || all[i] == modules.arbitrator;
+            bool isAdapter = all[i] == modules.utilityToken || all[i] == modules.randomness;
             assertEq(_isListed(all[i]), !isAdapter);
         }
     }

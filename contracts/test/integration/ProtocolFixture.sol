@@ -4,7 +4,7 @@ pragma solidity ^0.8.30;
 import {Test} from "forge-std/Test.sol";
 import {ReleaseTerms} from "../../src/release/IReleaseDirectory.sol";
 import {noCaps} from "../../src/release/ISafeguards.sol";
-import {Addresses, DeploymentTerms, Wiring} from "../../script/Wiring.sol";
+import {Addresses, DeploymentTerms, MOCK_ARBITRATION_FEE, Wiring} from "../../script/Wiring.sol";
 import {Profile, newsPool} from "../../script/NewsPool.sol";
 import {BPS} from "../../src/core/PoolTypes.sol";
 import {IPoolRegistry, PoolConfig} from "../../src/truthpost/PoolRegistryApi.sol";
@@ -12,6 +12,7 @@ import {IClaimRegistry, Claim, RevisionInput} from "../../src/truthpost/ClaimReg
 import {IReputationLedger} from "../../src/truthpost/ReputationLedgerApi.sol";
 import {AdjudicationOutcome} from "../../src/core/challenge/IChallengeSubject.sol";
 import {IChallengeManager, filingCost, EvidenceRef, ReasonType} from "../../src/core/challenge/ChallengeManagerApi.sol";
+import {BlockhashRandomness} from "../../src/dev/BlockhashRandomness.sol";
 import {MockArbitrator} from "../../src/dev/MockArbitrator.sol";
 import {IPoolBudgetCredit} from "../../src/core/interfaces/IPoolBudgetCredit.sol";
 
@@ -37,13 +38,13 @@ abstract contract ProtocolFixture is Test, Wiring {
     function setUp() public virtual {
         releaseOwner = makeAddr("release owner");
         releaseGuardian = makeAddr("release guardian");
-        modules = deployProtocol(address(this), deploymentTerms());
+        court = new MockArbitrator(MOCK_ARBITRATION_FEE);
+        modules = deployProtocol(address(this), address(new BlockhashRandomness()), deploymentTerms());
         pools = IPoolRegistry(modules.poolRegistry);
         claims = IClaimRegistry(modules.claimRegistry);
         reputation = IReputationLedger(modules.reputationLedger);
         challenges = IChallengeManager(modules.challengeManager);
-        court = MockArbitrator(modules.arbitrator);
-        config = newsPool(Profile.Development, modules.arbitrator);
+        config = newsPool(Profile.Development, address(court));
         pool = pools.createPool(config);
         author = makeAddr("publisher");
         challenger = makeAddr("challenger");

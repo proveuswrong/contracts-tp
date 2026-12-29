@@ -6,12 +6,14 @@ import {StdCheatsSafe} from "forge-std/StdCheats.sol";
 import {Assignment, ReleaseTerms} from "../src/release/IReleaseDirectory.sol";
 import {DepositCaps} from "../src/release/ISafeguards.sol";
 
+/// @dev The fee of the mock arbitrator, which local deployments and tests share.
+uint256 constant MOCK_ARBITRATION_FEE = 0.005 ether;
+
 struct Addresses {
     address releaseDirectory;
     address safeguards;
     address utilityToken;
     address randomness;
-    address arbitrator;
     address poolRegistry;
     address reputationLedger;
     address claimRegistry;
@@ -31,7 +33,6 @@ struct DeploymentTerms {
 /// @dev Deploys everything with predicted addresses, so constructors can refer to one another. The first pass only
 /// predicts; the second deploys and checks each prediction.
 abstract contract Wiring is CommonBase, StdCheatsSafe {
-    uint256 private constant MOCK_ARBITRATION_FEE = 0.005 ether;
     uint256 internal constant MODULES = 9;
 
     struct Pass {
@@ -44,7 +45,12 @@ abstract contract Wiring is CommonBase, StdCheatsSafe {
         uint256 assigned;
     }
 
-    function deployProtocol(address sender, DeploymentTerms memory terms) internal returns (Addresses memory a) {
+    /// @param randomness the source every draw buys from, already deployed.
+    function deployProtocol(address sender, address randomness, DeploymentTerms memory terms)
+        internal
+        returns (Addresses memory a)
+    {
+        a.randomness = randomness;
         uint256 first = vm.getNonce(sender);
         Pass memory prediction = Pass(sender, first, false, address(0), address(0), new Assignment[](MODULES), 0);
         wire(a, prediction, terms);
@@ -58,8 +64,6 @@ abstract contract Wiring is CommonBase, StdCheatsSafe {
         a.utilityToken = single(pass, "TestUtilityToken", "");
         a.safeguards = single(pass, "Safeguards", abi.encode(a.releaseDirectory, etherHolders(a), terms.caps));
         pass.safeguards = a.safeguards;
-        a.randomness = single(pass, "BlockhashRandomness", "");
-        a.arbitrator = single(pass, "MockArbitrator", abi.encode(MOCK_ARBITRATION_FEE));
         a.poolRegistry = module(pass, "PoolRegistry", "");
         a.reputationLedger = module(pass, "ReputationLedger", abi.encode(a.poolRegistry, a.claimRegistry));
         a.claimRegistry = module(

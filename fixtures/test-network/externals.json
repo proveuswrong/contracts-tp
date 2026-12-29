@@ -1,0 +1,24 @@
+{
+	"chainId": 421614,
+	"sources": [
+		"https://github.com/kleros/kleros-v2/blob/dev/contracts/README.md",
+		"https://docs.chain.link/vrf/v2-5/supported-networks"
+	],
+	"chainlinkWrapper": "0x29576aB8152A09b9DC634804e4aDE73dA1f3a3CC",
+	"stableCourt": {
+		"name": "Kleros v2 test network",
+		"core": "0xE8442307d36e9bf6aB27F1A009F95CE8E11C3479",
+		"templateRegistry": "0xe763d31Cb096B4bc7294012B78FC7F148324ebcb",
+		"courtId": 1,
+		"jurors": 3,
+		"disputeKitId": 1
+	},
+	"developmentCourt": {
+		"name": "Kleros v2 development network",
+		"core": "0x244e65F833Be5Ab13c20a00EBc40940BD3514d4C",
+		"templateRegistry": "0xb34F68A2407E283c9e158a6c4D7888eCE6eDA24a",
+		"courtId": 1,
+		"jurors": 3,
+		"disputeKitId": 1
+	}
+}

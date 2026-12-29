@@ -15,6 +15,9 @@ for the client library's deployment parser, identifying the instance and its dev
 with pinned policy identifiers and commit/reveal durations from `fixtures/policy-refs.json`.
 The reference profile uses illustrative parameters, not validated economics. Development shortens
 selected windows without changing the policy package, stake, penalties or fees.
+`contracts/script/DeployTestNetwork.s.sol` uses the same wiring with Kleros and Chainlink in place of the
+mock arbitrator and block-hash randomness, and registers the page Kleros shows jurors. Its record names the fast pool's court as
+arbitrator; each pool's configuration names its own.
 
 Every module is deployed as code and a `PermanentAddress` that runs it. The pair is recorded in the
 `ReleaseDirectory` when it is created, before either exists, because the addresses are predicted. Modules

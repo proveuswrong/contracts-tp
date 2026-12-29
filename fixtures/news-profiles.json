@@ -5,20 +5,24 @@
 		"withdrawalCooldownSeconds": {
 			"reference": "604800",
 			"source": "BP:84",
-			"development": "86400"
+			"development": "86400",
+			"testNetworkFast": "600"
 		},
 		"protocolGracePeriodSeconds": {
 			"reference": "604800",
 			"source": "BP:108",
-			"development": "86400"
+			"development": "86400",
+			"testNetworkFast": "600"
 		},
 		"minAuthorBondWei": {
 			"reference": "100000000000000000",
-			"source": "Author decision AC-19 (departs from BP:77)"
+			"source": "Author decision AC-19 (departs from BP:77)",
+			"testNetwork": "1000000000000000"
 		},
 		"minChallengeStakeWei": {
 			"reference": "12500000000000000",
-			"source": "BP:86"
+			"source": "BP:86",
+			"testNetwork": "125000000000000"
 		},
 		"challengeTaxBps": {
 			"reference": "50",
@@ -31,7 +35,8 @@
 		"ddrTimeoutSeconds": {
 			"reference": "31536000",
 			"source": "BP:1346",
-			"development": "604800"
+			"development": "604800",
+			"testNetworkFast": "86400"
 		},
 		"seatSize": {
 			"reference": "1000000000000000000",
@@ -39,12 +44,14 @@
 		},
 		"roundTargetSize": {
 			"reference": "15",
-			"source": "BP:88"
+			"source": "BP:88",
+			"testNetworkFast": "5"
 		},
 		"cadenceSeconds": {
 			"reference": "604800",
 			"source": "BP:90",
-			"development": "86400"
+			"development": "86400",
+			"testNetworkFast": "600"
 		},
 		"commitWindowSeconds": {
 			"policy": true,
@@ -57,7 +64,8 @@
 		"proofWindowSeconds": {
 			"reference": "172800",
 			"source": "FP:335",
-			"development": "3600"
+			"development": "3600",
+			"testNetworkFast": "300"
 		},
 		"randomnessDeadlineSeconds": {
 			"reference": "3600",
@@ -77,17 +85,20 @@
 		},
 		"ethFeePerSeatWei": {
 			"reference": "5000000000000000",
-			"source": "FP:289"
+			"source": "FP:289",
+			"testNetwork": "50000000000000"
 		},
 		"appealAdmissionSeconds": {
 			"reference": "259200",
 			"source": "FP:370",
-			"development": "3600"
+			"development": "3600",
+			"testNetworkFast": "600"
 		},
 		"appealFundingSeconds": {
 			"reference": "259200",
 			"source": "FP:370",
-			"development": "3600"
+			"development": "3600",
+			"testNetworkFast": "600"
 		},
 		"appealContributionMultiplierWad": {
 			"reference": "2000000000000000000",
@@ -95,11 +106,13 @@
 		},
 		"minFirstContributionWei": {
 			"reference": "10000000000000000",
-			"source": "author decision; the rule is AP-11 in docs/decisions/appeals.md"
+			"source": "author decision; the rule is AP-11 in docs/decisions/appeals.md",
+			"testNetwork": "100000000000000"
 		},
 		"maxRandomnessFeeWei": {
 			"reference": "2000000000000000",
-			"source": "implementation choice; the rule is RL-17 in docs/decisions/relevance.md"
+			"source": "implementation choice; the rule is RL-17 in docs/decisions/relevance.md",
+			"testNetwork": "100000000000000"
 		},
 		"authorReputationDecayBpsPerEpoch": {
 			"reference": "100",
@@ -117,5 +130,6 @@
 			"reference": "1",
 			"source": "BP:100 (raw reputation units before ledger scaling)"
 		}
-	}
+	},
+	"testNetworkSource": "Public test network only: a hundredth of the reference amounts, room for changes in the price of a random value, and in the fast pool waits of minutes."
 }

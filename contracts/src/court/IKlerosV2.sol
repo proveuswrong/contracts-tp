@@ -31,3 +31,11 @@ interface IArbitrableV2 {
 
     function rule(uint256 disputeId, uint256 ruling) external;
 }
+
+/// @notice Where Kleros keeps the text jurors see, as published in
+/// https://github.com/kleros/kleros-v2/blob/dev/contracts/src/arbitration/DisputeTemplateRegistry.sol
+interface IDisputeTemplateRegistry {
+    function setDisputeTemplate(string memory tag, string memory template, string memory dataMappings)
+        external
+        returns (uint256 templateId);
+}
