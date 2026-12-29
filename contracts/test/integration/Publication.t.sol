@@ -3,7 +3,7 @@ pragma solidity ^0.8.30;
 
 import {ProtocolFixture} from "./ProtocolFixture.sol";
 import {WAD} from "../../src/core/PoolTypes.sol";
-import {Claim, OperationalState, RevisionInput} from "../../src/truthpost/ClaimRegistryApi.sol";
+import {Claim, IClaimRegistry, OperationalState, RevisionInput} from "../../src/truthpost/ClaimRegistryApi.sol";
 import {AdjudicationOutcome, AdjudicationSource} from "../../src/core/challenge/IChallengeSubject.sol";
 import {Challenge, ChallengeQuote, filingCost} from "../../src/core/challenge/ChallengeManagerApi.sol";
 
@@ -85,7 +85,7 @@ contract PublicationTest is ProtocolFixture {
         assertEq(address(claims).balance, BOND);
     }
 
-    function test_challengeCancelsCooldownAndOnlyMeritsDefenseCreatesAuthorReward() public {
+    function test_challengePausesTheWithdrawalAndOnlyMeritsDefenseCreatesAuthorReward() public {
         uint256 item = post(pool);
         vm.prank(author);
         claims.initiateWithdrawal(item);
@@ -93,9 +93,8 @@ contract PublicationTest is ProtocolFixture {
         uint256 first = file(item, challenger);
         vm.warp(oldDeadline);
         rule(first, AdjudicationOutcome.ChallengeFailed);
-        assertEq(uint256(current(item).operationalState), uint256(OperationalState.Live));
-        vm.prank(author);
-        vm.expectRevert();
+        assertEq(uint256(current(item).operationalState), uint256(OperationalState.WithdrawPending));
+        vm.expectRevert(IClaimRegistry.NotReady.selector);
         claims.completeWithdrawal(item);
         ChallengeQuote memory q = challenges.challenge(first).quote;
         uint256 reward = meritsReward(q.counterStakeWei);
@@ -110,7 +109,8 @@ contract PublicationTest is ProtocolFixture {
         assertEq(challenges.creditOf(challenger), q.counterStakeWei);
         assertEq(challenges.creditOf(author), reward);
         assertEq(modules.poolBudgetLedger.balance, 2 * q.challengeTaxWei + q.counterStakeWei - reward);
-        withdraw(item);
+        vm.warp(current(item).withdrawalAvailableAt);
+        claims.completeWithdrawal(item);
         assertEq(challenges.creditOf(author), BOND + reward);
         assertEq(address(claims).balance, 0);
     }

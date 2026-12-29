@@ -39,6 +39,8 @@ struct Revision {
     uint256 publishedAtBlock;
 }
 
+/// @notice While a challenge interrupts a withdrawal, `withdrawalAvailableAt` is zero and `pausedWithdrawalSeconds`
+/// holds the wait left, which resumes once every challenge has failed or been cancelled.
 struct Claim {
     uint256 poolId;
     address author;
@@ -47,6 +49,7 @@ struct Claim {
     uint256 pendingBondAdjustmentWei;
     uint256 bondAdjustmentEffectiveAt;
     uint256 withdrawalAvailableAt;
+    uint256 pausedWithdrawalSeconds;
     OperationalState operationalState;
     OperationalState preChallengeOperationalState;
     AdjudicationOutcome adjudicationOutcome;

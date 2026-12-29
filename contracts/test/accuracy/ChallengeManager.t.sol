@@ -256,25 +256,46 @@ contract ChallengeManagerTest is AccuracyFixture {
         assertEq(manager.challenge(challengeId).challengedManifestCid, content().claimManifestCid);
     }
 
-    function testWithdrawalChallengeRequiresFreshCooldownAndCannotStartAtDeadline() public {
+    function testAPausedWithdrawalResumesItsRemainingWaitOnceNoChallengeIsLeft() public {
         uint256 id = publish();
         claims.initiateWithdrawal(id);
-        uint256 deadline = readClaim(id).withdrawalAvailableAt;
-        vm.warp(deadline - 1);
-        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
+        uint256 wait = readClaim(id).withdrawalAvailableAt - block.timestamp;
+        uint256 left = 1;
+        vm.warp(block.timestamp + wait - left);
+        uint256 first = file(id, CHALLENGER, ReasonType.Debunking);
+        uint256 queued = file(id, CHALLENGER, ReasonType.Debunking);
         assertEq(readClaim(id).withdrawalAvailableAt, 0);
-        vm.warp(deadline);
-        ruleOn(challengeId, FAILED);
-        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
+        assertEq(uint256(readClaim(id).preChallengeOperationalState), uint256(OperationalState.WithdrawPending));
+        vm.expectRevert(IClaimRegistry.WrongState.selector);
+        claims.initiateWithdrawal(id);
+        vm.warp(block.timestamp + wait);
+        ruleOn(first, FAILED);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Challenged));
+        vm.warp(block.timestamp + manager.cancellationWindowSeconds() - 1);
+        vm.prank(CHALLENGER);
+        manager.cancelChallenge(queued);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.WithdrawPending));
+        assertEq(readClaim(id).withdrawalAvailableAt, block.timestamp + left);
         vm.expectRevert(IClaimRegistry.NotReady.selector);
         claims.completeWithdrawal(id);
-        claims.initiateWithdrawal(id);
-        vm.warp(readClaim(id).withdrawalAvailableAt);
+        vm.warp(block.timestamp + left);
         vm.expectRevert(IClaimRegistry.WithdrawalDue.selector);
         manager.quoteChallenge(id);
         assertFalse(exited[id]);
         claims.completeWithdrawal(id);
         assertTrue(exited[id]);
+        assertEq(readClaim(id).pausedWithdrawalSeconds, 0);
+    }
+
+    function testDebunkingEndsAPausedWithdrawal() public {
+        uint256 id = publish();
+        claims.initiateWithdrawal(id);
+        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
+        assertGt(readClaim(id).pausedWithdrawalSeconds, 0);
+        ruleOn(challengeId, DEBUNKED);
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Closed));
+        assertEq(readClaim(id).pausedWithdrawalSeconds, 0);
+        assertEq(readClaim(id).withdrawalAvailableAt, 0);
     }
 
     function testDebunkOneClaimLeavesOtherClaimsWithIdenticalContentIndependent() public {
@@ -343,17 +364,6 @@ contract ChallengeManagerTest is AccuracyFixture {
         assertEq(manager.dispute(active).finalizedAt, finalizedAt);
         manager.collectRefund(queued);
         assertEq(uint256(manager.challenge(queued).status), uint256(ChallengeStatus.Refunded));
-    }
-
-    function testAFailedChallengeOfAWithdrawingClaimRestoresLive() public {
-        uint256 id = publish();
-        claims.initiateWithdrawal(id);
-        uint256 challengeId = file(id, CHALLENGER, ReasonType.Debunking);
-        assertEq(uint256(readClaim(id).preChallengeOperationalState), uint256(OperationalState.WithdrawPending));
-        vm.expectRevert(IClaimRegistry.WrongState.selector);
-        claims.initiateWithdrawal(id);
-        ruleOn(challengeId, FAILED);
-        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
     }
 
     function testActivationAndRulingSpeakTheArbitrationStandard() public {

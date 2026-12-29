@@ -46,7 +46,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | One MetaEvidence per pool | RB | BP L1338 |
 | Queue cancellation window | RB | BP L927, L929-930 |
 | Zero author bond | RB | A claim is "bonded" (BP L11, L164; FP L156, L223) and BP L77 sets no minimum; lead ruling implemented as AC-5 |
-| Failed challenge during a withdrawal cooldown | CONFLICT (O-14) | FP L227, L238 vs BP L739, L741, L929. Lead ruling: follow BP, which is complete, whereas FP is silent on what restoring a cooldown means; implemented as AC-7 |
+| Failed challenge during a withdrawal cooldown | AUTHOR | FP L227, L238 vs BP L739, L741, L929. FP restores the prior state but does not say what that means for a cooldown; the author resumes the wait that was left. This departs from BP; implemented as AC-7 |
 | Challenge at or after the cooldown deadline | RB | BP L735, L738, L1014, L1109; implemented as AC-7 |
 
 ### Revision-pinned assessments and dispute targets

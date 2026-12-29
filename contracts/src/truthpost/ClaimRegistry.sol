@@ -251,8 +251,12 @@ contract ClaimRegistry is IClaimRegistry {
     function onChallengeOpened(uint256 id) external onlyManager {
         Claim storage c = _claim(id);
         c.preChallengeOperationalState = c.operationalState;
-        if (c.operationalState == OperationalState.Live) _leaveLive(c);
-        c.withdrawalAvailableAt = 0;
+        if (c.operationalState == OperationalState.Live) {
+            _leaveLive(c);
+        } else if (c.operationalState == OperationalState.WithdrawPending) {
+            c.pausedWithdrawalSeconds = c.withdrawalAvailableAt - block.timestamp;
+            c.withdrawalAvailableAt = 0;
+        }
         c.operationalState = OperationalState.Challenged;
         _emitClaim(id, c);
     }
@@ -275,6 +279,7 @@ contract ClaimRegistry is IClaimRegistry {
         if (outcome == AdjudicationOutcome.Debunked) {
             c.operationalState = OperationalState.Closed;
             delete c.preChallengeOperationalState;
+            c.pausedWithdrawalSeconds = 0;
             uint256 forfeited = c.authorBondWei;
             c.authorBondWei = 0;
             (bool delivered,) = address(manager).call{value: forfeited}("");
@@ -293,13 +298,17 @@ contract ClaimRegistry is IClaimRegistry {
     }
 
     function _restoreAfterDefense(uint256 id, Claim storage c) private {
-        bool resumeEdit = c.preChallengeOperationalState == OperationalState.PendingEdit;
+        OperationalState previous = c.preChallengeOperationalState;
         delete c.preChallengeOperationalState;
-        if (resumeEdit) {
-            c.operationalState = OperationalState.PendingEdit;
-        } else {
+        if (previous == OperationalState.Live) {
             _resume(c);
             listener.onItemResumedOrdinaryEligibility(c.poolId, id);
+            return;
+        }
+        c.operationalState = previous;
+        if (previous == OperationalState.WithdrawPending) {
+            c.withdrawalAvailableAt = block.timestamp + c.pausedWithdrawalSeconds;
+            c.pausedWithdrawalSeconds = 0;
         }
     }
 }
