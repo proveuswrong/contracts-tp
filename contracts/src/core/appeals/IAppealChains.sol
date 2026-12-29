@@ -70,6 +70,7 @@ struct LevelRecord {
     uint256 plannedSeats;
     uint256 feeCeilingWei;
     uint256 positionTargetWei;
+    uint256 minFirstContributionWei;
     uint256 firstFullyFundedPositionId;
     uint64 juryCommittedAt;
     uint64 undrawnAt;
@@ -218,6 +219,7 @@ interface IAppealChainsErrors {
     error ProposalOffGrid(uint256 proposalHundredths);
     error AdmissionClosed(uint256 levelId);
     error FundingClosed(uint256 levelId);
+    error FirstContributionTooSmall(uint256 levelId, uint256 minimumWei);
     error AppealTermsUnrepresentable(uint256 levelId);
     error LevelNotReadyForJury(uint256 levelId, LevelStatus status);
     error LevelNotAwaitingRuling(uint256 levelId);
@@ -243,7 +245,8 @@ interface IAppealChains is IAppealChainsEvents, IAppealChainsErrors {
 
     function onItemExited(uint256 poolId, uint256 itemId) external;
 
-    /// @notice Admits the position for `proposalHundredths` if absent and open, then accepts
+    /// @notice Admits the position for `proposalHundredths` if absent, open and paid at least the level's
+    /// `minFirstContributionWei`, then accepts
     /// `min(msg.value, C - F)`, returning the excess to the caller in the same call. A zero
     /// acceptance records no contribution and returns `contributionId == 0`.
     function fund(uint256 levelId, uint8 proposalHundredths)

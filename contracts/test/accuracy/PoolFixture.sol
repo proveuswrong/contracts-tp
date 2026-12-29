@@ -18,7 +18,7 @@ abstract contract PoolFixture is Test {
         p.protocolGracePeriodSeconds = 2 days;
         p.challenge = ChallengeParams(101, 200, 7500, 42 days, arbitrator, hex"abcd", sha256("provider"));
         p.relevance = RelevanceParams(
-            10, 5, 1 days, 2 hours, 1 hours, 3 hours, 60, uint128(WAD), 1, 3, 7, 1 days, 2 days, uint128(WAD)
+            10, 5, 1 days, 2 hours, 1 hours, 3 hours, 60, uint128(WAD), 1, 3, 7, 1 days, 2 days, uint128(WAD), 1
         );
         p.reputation = ReputationParams(1000, 5 days, 2500, 2);
     }

@@ -68,7 +68,8 @@ function newsPool(Profile profile, address mockArbitrator) view returns (PoolCon
         ethFeePerSeatWei: abi.decode(values.parameter("ethFeePerSeatWei"), (uint256)),
         appealAdmissionSeconds: abi.decode(values.parameter("appealAdmissionSeconds"), (uint64)),
         appealFundingSeconds: abi.decode(values.parameter("appealFundingSeconds"), (uint64)),
-        appealContributionMultiplierWad: abi.decode(values.parameter("appealContributionMultiplierWad"), (uint128))
+        appealContributionMultiplierWad: abi.decode(values.parameter("appealContributionMultiplierWad"), (uint128)),
+        minFirstContributionWei: abi.decode(values.parameter("minFirstContributionWei"), (uint256))
     });
     config.reputation = ReputationParams({
         authorReputationDecayBpsPerEpoch: abi.decode(values.parameter("authorReputationDecayBpsPerEpoch"), (uint16)),

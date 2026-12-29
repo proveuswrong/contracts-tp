@@ -67,6 +67,7 @@ contract NewsProfileTest is Test {
         assertEq(p.relevance.appealAdmissionSeconds, 72 hours);
         assertEq(p.relevance.appealFundingSeconds, 72 hours);
         assertEq(p.relevance.appealContributionMultiplierWad, 2e18);
+        assertEq(p.relevance.minFirstContributionWei, 0.01 ether);
         assertEq(p.reputation.authorReputationDecayBpsPerEpoch, 100);
         assertEq(p.reputation.authorReputationDecayEpochSeconds, 30 days);
         assertEq(p.reputation.authorBustSlashBps, 5000);

@@ -40,7 +40,7 @@ contract PoolRegistry is IPoolRegistry {
             r.seatSize == 0 || r.roundTargetSize == 0 || r.ethFeePerSeatWei == 0 || r.cadenceSeconds == 0
                 || r.commitWindowSeconds == 0 || r.revealWindowSeconds == 0 || r.proofWindowSeconds == 0
                 || r.randomnessDeadlineSeconds == 0 || r.coherenceKWad == 0 || r.epsilonSigmaWad == 0
-                || r.appealAdmissionSeconds == 0 || r.appealFundingSeconds == 0
+                || r.appealAdmissionSeconds == 0 || r.appealFundingSeconds == 0 || r.minFirstContributionWei == 0
                 || r.appealContributionMultiplierWad <= APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE
                 || !RelevanceRules.representable(r)
         ) revert InvalidPoolConfig();

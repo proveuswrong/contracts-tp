@@ -67,7 +67,7 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 | Appeal retries | RS | No retry cap; terms and reservations are kept (FP L341, L423) |
 | Ordinary resumption after an appeal hold | RS | One full cadence after the last hold ends, with no catch-up backlog (FP L421; RL-13). This is shared scheduling text, so it applies to news |
 | Retry and replacement anchor | OPEN (O-3) | FP L423 "existing cadence"; BP L783, L984-985, L1000 |
-| Zero-funded proposals delaying the appeal jury | OPEN (O-18) | FP L370-381 |
+| Zero-funded proposals delaying the appeal jury | AUTHOR | FP L370-381 admits them. The author requires a minimum first contribution; implemented as AP-11 |
 | Finality-time credits without a transaction | OPEN (O-19) | FP L415 vs L462, L307 |
 | Appeal jury draw failure | AUTHOR | FP L513 lists exceptional cancellation outcomes as open work. A bounded number of failed draws cancels the level and refunds its backers; implemented as RL-16. FP L423's unlimited retry concerns failed quorums and is kept |
 | Representation bounds on stake, seats, timestamps, durations and appeal targets | OPEN (O-15) | FP L513 leaves numerical representation open; the limits and their consequences are listed in `open-questions.md` |

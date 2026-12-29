@@ -1,7 +1,7 @@
 # Appeal decisions
 
 FP denotes the foundational paper and BP the news blueprint. Each entry is a representation or
-liveness choice inside `contracts/src/core/appeals/`; none adds an economic rule. Open economic
+liveness choice inside `contracts/src/core/appeals/`; only AP-11 adds an economic rule. Open economic
 questions stay in `docs/open-questions.md`.
 
 | Id | Decision | Serves | Reason |
@@ -17,3 +17,4 @@ questions stay in `docs/open-questions.md`.
 | AP-8 | This contract is the single source of the adopted score per pinned revision (jury ruling, forfeiture or none), of the ordinary-round hold and of each committee's reference ruling: the chain's latest referenced ruling, which is terminal once `chainFinal` is true. | FP Relevance layer; single source of truth | Consumers read one answer instead of re-deriving chain outcomes. |
 | AP-9 | Payments go to the backer's current receiving address, which only the backer sets by direct call. `collect` forwards all remaining gas when the backer or the receiving address calls it, and `PullPayment.RECEIVER_CALL_GAS` when anyone else does. `collectMany` caps every transfer and skips unknown, locked or collected ids. There, a rejected transfer emits `CollectionFailed` and the entitlement stays collectable. `collect` instead reverts with `TransferFailed`. | FP L509, permissionless collection | A third party can pay anyone out but cannot redirect funds. One heavy receiver cannot starve the rest of a batch. An under-gassed call reverts as a whole instead of recording a rejection. |
 | AP-10 | Backer ETH is held here, apart from the pool budget ledger. A contest-fee share moves to the ledger when its appeal ruling is issued. A rounding remainder is fixed at chain finality but moves at settlement, which the first `settleLevel` or collection on the level performs; until then the pool cannot reserve it. This is a known deviation from FP L462's timing, at most 100 wei per level (O-19). | BP two paying contracts | A backer's principal never depends on the pool budget's solvency. |
+| AP-11 | A new proposal is admitted only with a first contribution of at least the pool's `minFirstContributionWei`, capped at half the level's target. A pool cannot be created with a zero minimum. The minimum is fixed when the level opens. Later contributions to an admitted proposal have no minimum. | FP L370-381 | Author decision, adding an economic rule the paper does not have. Without it, anyone could delay the jury until the funding deadline for the price of gas. If the proposal misses its target, the first contribution is refunded in full like any other, so a delay ties up money without costing it. The cost is a barrier for small backers. |

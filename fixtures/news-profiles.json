@@ -89,6 +89,10 @@
 			"reference": "2000000000000000000",
 			"source": "FP:385"
 		},
+		"minFirstContributionWei": {
+			"reference": "10000000000000000",
+			"source": "author decision; the rule is AP-11 in docs/decisions/appeals.md"
+		},
 		"authorReputationDecayBpsPerEpoch": {
 			"reference": "100",
 			"source": "BP:98"

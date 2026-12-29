@@ -128,7 +128,7 @@ contract ParticipantJourneysTest is RelevanceFixture {
         uint32 assessedRevision = current(item).currentRevision;
         bytes memory score = abi.encode(claims.relevanceScore(item));
         assertEq(uint256(claims.relevanceScore(item).origin), uint256(ScoreOrigin.JuryRuling));
-        uint256 contributed = 1;
+        uint256 contributed = appeals.level(level).minFirstContributionWei;
         uint256 partialFunding = fund(level, LOW, backer, contributed);
         LevelRecord memory opened = appeals.level(level);
         amend(item, "second revision");

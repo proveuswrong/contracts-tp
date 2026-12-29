@@ -42,6 +42,7 @@ contract AppealChains is IAppealChains {
     uint32 private constant FIRST_LEVEL_DEPTH = 1;
     uint256 private constant APPEAL_SEAT_MULTIPLIER = 2;
     uint16 private constant UNOPPOSED_POSITION_COUNT = 1;
+    uint256 private constant FIRST_CONTRIBUTION_TARGET_DIVISOR = 2;
     bytes32 private constant REENTRANCY_SLOT = keccak256("truthpost.appeals.reentrancy");
 
     uint256 public chainCount;
@@ -381,6 +382,8 @@ contract AppealChains is IAppealChains {
         lvl.scoreDenominator = REPORT_GRID * ruling.validSeats;
         lvl.plannedSeats = APPEAL_SEAT_MULTIPLIER * ruling.plannedSeats;
         (lvl.feeCeilingWei, lvl.positionTargetWei) = AppealMath.positionTerms(params, lvl.plannedSeats);
+        lvl.minFirstContributionWei =
+            _min(params.minFirstContributionWei, lvl.positionTargetWei / FIRST_CONTRIBUTION_TARGET_DIVISOR);
         _chains[chainId].latestLevelId = levelId;
         _levelByRuling[ruling.roundId] = levelId;
         emit LevelOpened(
@@ -405,6 +408,8 @@ contract AppealChains is IAppealChains {
     {
         if (!_isBefore(lvl.admissionClosesAt)) revert AdmissionClosed(levelId);
         if (lvl.positionTargetWei == 0) revert AppealTermsUnrepresentable(levelId);
+        uint256 minimumWei = lvl.minFirstContributionWei;
+        if (msg.value < minimumWei) revert FirstContributionTooSmall(levelId, minimumWei);
         positionId = ++positionCount;
         _positions[positionId].levelId = levelId;
         _positions[positionId].proposalHundredths = proposalHundredths;

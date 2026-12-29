@@ -57,6 +57,8 @@ hold.
   (AC-10 and AC-14 in `docs/decisions/accuracy.md`).
 - Leak reports are sealed and can be registered only before reveals begin (RL-8 in
   `docs/decisions/relevance.md`).
+- A new appeal proposal needs a minimum first contribution, so delaying the jury with an unfunded one ties
+  up money (AP-11 in `docs/decisions/appeals.md`).
 - An appeal whose jury repeatedly cannot be drawn ends without a ruling: the appealed score stands and
   its contributions are refundable (RL-16 in `docs/decisions/relevance.md`).
 - A relevance score belongs to one revision and is never inherited by the next.

@@ -218,7 +218,7 @@ contract AppealRuleJourneysTest is RelevanceFixture {
         assertEq(second.potReservedWei, second.feeCeilingWei);
         uint256 unfunded = issue(secondJury, APPEAL_REPORT);
         assertEq(abi.encode(appeals.level(level)), abi.encode(first));
-        fund(unfunded, LOW, backer, ONE_WEI);
+        fund(unfunded, LOW, backer, appeals.level(unfunded).minFirstContributionWei);
         vm.warp(appeals.level(unfunded).fundingClosesAt);
         assertEq(uint256(_status(unfunded)), uint256(LevelStatus.FinalUnfunded));
         assertApproxEqAbs(_payout(low) + _payout(high), pot, ONE_WEI);

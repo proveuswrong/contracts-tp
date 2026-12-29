@@ -12,7 +12,7 @@ import {
     AdoptedScore
 } from "../../src/core/appeals/IAppealChains.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
-import {WAD} from "../../src/core/PoolTypes.sol";
+import {RelevanceParams, WAD} from "../../src/core/PoolTypes.sol";
 
 /// @notice Funding outcomes, admission and funding deadlines, and appeal-ruling intake.
 contract AppealOutcomesTest is AppealTestBase {
@@ -29,7 +29,7 @@ contract AppealOutcomesTest is AppealTestBase {
     uint64 internal constant WIDEST_REPRESENTABLE_ORDINARY = uint64(RelevanceRules.MAX_ROUND_SEATS / 2);
 
     address internal immutable backer = makeAddr("backer");
-    uint256 internal representabilityItem = ITEM;
+    uint256 internal lastIssuedItem = ITEM;
 
     function _aroundDeadline(uint64 period, int256 offsetSeed) internal pure returns (uint256) {
         int256 offset = bound(offsetSeed, -DEADLINE_NEIGHBOURHOOD, DEADLINE_NEIGHBOURHOOD);
@@ -214,8 +214,9 @@ contract AppealOutcomesTest is AppealTestBase {
 
     function _targetFor(uint256 feePerSeat, uint128 kappaWad, uint64 ordinarySeats) internal returns (uint256) {
         _setPool(POOL, feePerSeat, kappaWad);
-        return appeals.level(_issueOrdinaryPlanned(POOL, ++representabilityItem, ORDINARY_SCORE, ordinarySeats))
-        .positionTargetWei;
+        return
+            appeals.level(_issueOrdinaryPlanned(POOL, ++lastIssuedItem, ORDINARY_SCORE, ordinarySeats))
+            .positionTargetWei;
     }
 
     /// O-15 bounds only the position target, at most 2^120 wei, and the next level's seats, at most
@@ -314,6 +315,28 @@ contract AppealOutcomesTest is AppealTestBase {
         uint256 firstPot = 2 * appeals.level(firstLevel).positionTargetWei - FULL_CONTEST_FEE;
         assertEq(_collectAs(address(this), nearest), firstPot);
         assertEq(address(appeals).balance, 0);
+    }
+
+    function _assertFirstContribution(uint256 poolMinimum, uint256 expectedMinimum) private {
+        RelevanceParams memory params = side.relevanceParams(POOL);
+        params.minFirstContributionWei = poolMinimum;
+        side.setParams(POOL, params);
+        uint8 proposal = 30;
+        uint256 levelId = _issueOrdinaryOn(POOL, ++lastIssuedItem, REVISION, ORDINARY_SCORE);
+        vm.expectRevert(
+            abi.encodeWithSelector(IAppealChainsErrors.FirstContributionTooSmall.selector, levelId, expectedMinimum)
+        );
+        appeals.fund{value: expectedMinimum - 1}(levelId, proposal);
+        assertEq(appeals.level(levelId).admittedCount, 0);
+        appeals.fund{value: expectedMinimum}(levelId, proposal);
+        appeals.fund{value: 1}(levelId, proposal);
+        assertEq(appeals.position(appeals.positionOf(levelId, proposal)).fundedWei, expectedMinimum + 1);
+    }
+
+    function test_aProposalOpensOnlyWithThePoolMinimumCappedAtHalfItsTarget() public {
+        uint256 half = DEFAULT_TARGET / 2;
+        _assertFirstContribution(half - 1, half - 1);
+        _assertFirstContribution(half + 1, half);
     }
 
     function test_anUnknownLevelCannotBeReportedUndrawn() public {
