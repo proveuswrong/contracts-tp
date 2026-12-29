@@ -13,7 +13,8 @@ import {
     AccuracyDispute,
     filingCost,
     FeeTopUp,
-    CANCELLATION_WINDOW
+    CANCELLATION_WINDOW,
+    ACTIVATION_PERIOD
 } from "./ChallengeManagerApi.sol";
 import {IArbitrator, IDisputeAdapter, DisputePhase} from "./IArbitrator.sol";
 import {ChallengeParams, BPS} from "../PoolTypes.sol";
@@ -44,7 +45,7 @@ contract ChallengeManager is IChallengeManager {
     mapping(address => mapping(uint256 => uint256)) private externalToInternal;
     mapping(uint256 => bool) private metaEmitted;
     mapping(uint256 => uint256[]) private queueHistory;
-    mapping(uint256 => bool) private mooted;
+    mapping(uint256 claimId => uint256 challengeId) private refundedThrough;
     mapping(uint256 => FeeTopUp) private topUps;
     bool private transient entered;
 
@@ -313,9 +314,7 @@ contract ChallengeManager is IChallengeManager {
         if (target.bondWei != c.quote.bondAtChallengeOpenWei) revert InvalidPayment();
         if (line.queuedChallengeCount != 0) {
             if (outcome == AdjudicationOutcome.Debunked) {
-                mooted[c.claimId] = true;
-                delete queues[c.claimId];
-                emit QueueRefunded(c.claimId);
+                _refundQueue(c.claimId);
             } else {
                 _openWindow(line.firstQueuedChallengeId);
             }
@@ -333,6 +332,12 @@ contract ChallengeManager is IChallengeManager {
         }
         emit ChallengeUpdated(id, c.claimId, c);
         emit QueueUpdated(c.claimId, line);
+    }
+
+    function _refundQueue(uint256 claimId) private {
+        delete queues[claimId];
+        refundedThrough[claimId] = challengeCount;
+        emit QueueRefunded(claimId, challengeCount);
     }
 
     function _openWindow(uint256 id) private {
@@ -379,6 +384,20 @@ contract ChallengeManager is IChallengeManager {
         emit QueueUpdated(c.claimId, line);
     }
 
+    function activationPeriodSeconds() external pure returns (uint256) {
+        return ACTIVATION_PERIOD;
+    }
+
+    function cancelQueue(uint256 claimId) external protected {
+        uint256 head = queues[claimId].firstQueuedChallengeId;
+        _requireHead(head);
+        if (block.timestamp < challenges[head].cancellationWindowEndsAt + ACTIVATION_PERIOD) revert WrongWindow();
+        _releaseTopUp(head, 0);
+        _refundQueue(claimId);
+        subject.onQueueEmptied(claimId);
+        emit QueueUpdated(claimId, queues[claimId]);
+    }
+
     function topUpArbitrationFee(uint256 id) external payable protected {
         _requireHead(id);
         uint256 required = requiredTopUpWei(id);
@@ -422,8 +441,9 @@ contract ChallengeManager is IChallengeManager {
     }
 
     function refundAvailable(uint256 id) public view returns (bool) {
+        _requireFiled(id);
         Challenge storage c = challenges[id];
-        return mooted[c.claimId] && c.status == ChallengeStatus.Queued;
+        return c.status == ChallengeStatus.Queued && id <= refundedThrough[c.claimId];
     }
 
     function collectRefund(uint256 id) external protected {

@@ -60,6 +60,9 @@ hold.
   head, and anyone may cancel a head whose fee is short after its window. Escrow returns to the
   challenger and a top-up to its payer. Progress without a payer is why this departs from the
   blueprint's mandatory activation (AC-11 in `docs/decisions/accuracy.md`).
+- A court that refuses new disputes cannot lock a bond or a queue for good. While no dispute is
+  open and the activation period has passed since the queue head's cancellation window, anyone may end
+  the whole queue without asking the court (AC-18).
 - Only a court ruling moves the bond or the counter-stake to the other side. A refusal, a tie or a
   missed court deadline fails the challenge and returns the counter-stake, whoever paid the court
   (AC-10 and AC-14 in `docs/decisions/accuracy.md`).

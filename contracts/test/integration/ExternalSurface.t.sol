@@ -35,7 +35,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
             ),
             Deployed(
                 modules.challengeManager,
-                "receive,activateChallenge,cancelChallenge,collectRefund,creditBondReturn,fileChallenge,resolveTimeout,rule,"
+                "receive,activateChallenge,cancelChallenge,cancelQueue,collectRefund,creditBondReturn,fileChallenge,resolveTimeout,rule,"
                 "submitEvidence,submitPreChallengeEvidence,syncDispute,topUpArbitrationFee,withdrawCredit"
             ),
             Deployed(

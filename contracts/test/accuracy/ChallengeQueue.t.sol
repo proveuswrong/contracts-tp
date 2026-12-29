@@ -12,6 +12,32 @@ import {
     ReasonType
 } from "../../src/core/challenge/ChallengeManagerApi.sol";
 
+contract ClosedCourt {
+    error Closed();
+
+    fallback() external payable {
+        revert Closed();
+    }
+}
+
+contract RefusingCourt {
+    error Refused();
+
+    uint256 private immutable fee;
+
+    constructor(uint256 fee_) {
+        fee = fee_;
+    }
+
+    function arbitrationCost(bytes calldata) external view returns (uint256) {
+        return fee;
+    }
+
+    function createDispute(uint256, bytes calldata) external payable returns (uint256) {
+        revert Refused();
+    }
+}
+
 contract ChallengeQueueTest is AccuracyFixture {
     address private constant SECOND = address(0xc2);
     address private constant THIRD = address(0xc3);
@@ -224,6 +250,64 @@ contract ChallengeQueueTest is AccuracyFixture {
 
     function fund(address payer) private {
         vm.deal(payer, 1 ether);
+    }
+
+    function testAnyoneEndsAQueueWhoseDisputeTheCourtRefusesFor30Days() public {
+        (uint256 id, uint256 next, uint256 behind) = queueTwoBehindAFailedChallenge();
+        uint256 escrow = price(id);
+        uint256 risenFee = ARBITRATION_FEE + 1;
+        reprice(risenFee);
+        fund(SPONSOR);
+        vm.prank(SPONSOR);
+        manager.topUpArbitrationFee{value: 1}(next);
+        bytes memory working = address(court).code;
+        vm.etch(address(court), address(new RefusingCourt(risenFee)).code);
+
+        uint256 refundableAt = manager.challenge(next).cancellationWindowEndsAt + 30 days;
+        assertEq(manager.activationPeriodSeconds(), 30 days);
+        vm.warp(refundableAt - 1);
+        vm.expectRevert(IChallengeManager.WrongWindow.selector);
+        manager.cancelQueue(id);
+        vm.warp(refundableAt);
+        vm.expectRevert(RefusingCourt.Refused.selector);
+        manager.activateChallenge(next);
+        vm.etch(address(court), address(new ClosedCourt()).code);
+        manager.cancelQueue(id);
+
+        assertEq(uint256(readClaim(id).operationalState), uint256(OperationalState.Live));
+        assertEq(readClaim(id).lastResolvedChallengeId, next - 1);
+        manager.collectRefund(next);
+        manager.collectRefund(behind);
+        assertEq(manager.creditOf(SECOND), escrow);
+        assertEq(manager.creditOf(THIRD), escrow);
+        assertEq(manager.creditOf(SPONSOR), 1);
+        vm.expectRevert(IChallengeManager.WrongWindow.selector);
+        manager.cancelQueue(id);
+
+        vm.etch(address(court), working);
+        uint256 later = file(id, CHALLENGER, ReasonType.Debunking);
+        uint256 waiting = file(id, SECOND, ReasonType.ScopeViolation);
+        assertFalse(manager.refundAvailable(waiting));
+        assertEq(manager.challenge(waiting).queuePosition, 1);
+        ruleOn(later, FAILED);
+        assertEq(manager.queue(id).firstQueuedChallengeId, waiting);
+    }
+
+    function testAChallengeNeverFiledIsNotRefundable() public {
+        uint256 unused = 0;
+        vm.expectRevert(IChallengeManager.InvalidChallenge.selector);
+        manager.refundAvailable(unused);
+        vm.expectRevert(IChallengeManager.InvalidChallenge.selector);
+        manager.collectRefund(unused);
+    }
+
+    function testAQueueBehindAnOpenDisputeCannotBeCancelled() public {
+        uint256 id = publish();
+        file(id, CHALLENGER, ReasonType.Debunking);
+        file(id, SECOND, ReasonType.ScopeViolation);
+        vm.warp(block.timestamp + manager.cancellationWindowSeconds() + manager.activationPeriodSeconds());
+        vm.expectRevert(IChallengeManager.WrongWindow.selector);
+        manager.cancelQueue(id);
     }
 
     function testDebunkCreatesAllRefundsWithoutDoublePaying() public {
