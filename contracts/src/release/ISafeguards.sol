@@ -19,6 +19,7 @@ function noCaps() pure returns (DepositCaps memory) {
 /// stop or cap applies once that power has ended; the clocks keep leaving out the stops there were.
 interface ISafeguards is IProtocolControls {
     event PauseChanged(bool paused);
+    /// @notice `endsAt` never lies after the end of the release power as it stands.
     event StopStarted(uint256 at, uint256 atBlock, uint256 endsAt);
     event StopRenewed(uint256 endsAt);
     /// @notice Totals of what `time` and `countedBlocks` leave out so far.

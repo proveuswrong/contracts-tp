@@ -183,6 +183,8 @@ contract SafeguardJourneysTest is ProtocolFixture {
         safeguards.setCaps(DepositCaps(0, 0, 0));
         vm.prank(releaseGuardian);
         safeguards.pause();
+        vm.expectEmit(modules.safeguards);
+        emit ISafeguards.StopStarted(block.timestamp, block.number, end);
         _stop();
         vm.warp(end - 1);
         assertTrue(safeguards.stopped());

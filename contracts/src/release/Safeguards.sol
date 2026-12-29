@@ -48,14 +48,14 @@ contract Safeguards is ISafeguards {
         uint256 endsAt = block.timestamp + STOP_SECONDS;
         if (stopped()) {
             _stopEndsAt = endsAt;
-            emit StopRenewed(endsAt);
+            emit StopRenewed(_stopEnd());
             return;
         }
         if (_hasUnsettledStop()) _settle();
         _stoppedAt = block.timestamp;
         _stoppedAtBlock = block.number;
         _stopEndsAt = endsAt;
-        emit StopStarted(block.timestamp, block.number, endsAt);
+        emit StopStarted(block.timestamp, block.number, _stopEnd());
     }
 
     function endStop() external onlyOwner {
