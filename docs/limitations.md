@@ -61,6 +61,10 @@ than a pool's withdrawal cooldown leaves an author who disagrees with an announc
 before it applies. Code released before the end can also contain a new privileged function that
 survives it. Only reading each release protects against that.
 
+No automatic check compares a release with the one before it. Someone must check that it keeps the layout of
+existing records, and that records made before a new list was added still show where that list is read, for
+example a dispute's evidence in the case file (REL-5).
+
 The owner or the guardian can also stop every module again and again until that power ends (REL-9), and
 so keep everyone's money locked that long. The court does not stop: its evidence, voting and appeal
 periods keep running while nobody can act here.

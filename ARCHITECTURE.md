@@ -51,8 +51,9 @@ hold.
   code, after announcing it on chain and waiting as long as the deployment's terms say, and only until
   the owner gives that power up or its end date passes. No one can extend it. This departs from the
   blueprint, which asks for immutable contracts from the start (REL-1 in `docs/decisions/releases.md`).
-  From the first live deployment on, a release leaves existing records where they are and only
-  adds new ones (REL-5).
+  From the first live deployment on, a release leaves existing records where they are, only
+  adds new ones and still finds the old ones wherever it reads (REL-5). What modules call on the unchanging
+  safeguards is fixed from then on too (REL-7).
   Until then, users trust the owner with everything the modules hold.
 - While that power lasts, the owner or a guardian can pause new deposits and ordinary rounds, and can stop
   every module for days at a time. A pause never blocks a challenge or an exit; a stop blocks everything

@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {FixedCode} from "../../src/release/FixedCode.sol";
 import {Assignment, IReleaseDirectory, ReleaseTerms} from "../../src/release/IReleaseDirectory.sol";
 import {PermanentAddress} from "../../src/release/PermanentAddress.sol";
+import {IProtocolControls} from "../../src/core/interfaces/IProtocolControls.sol";
 import {DepositCaps} from "../../src/release/ISafeguards.sol";
 import {Safeguards} from "../../src/release/Safeguards.sol";
 import {ReleaseDirectory} from "../../src/release/ReleaseDirectory.sol";
@@ -212,6 +213,24 @@ contract ReleaseDirectoryTest is Test {
         vm.prank(owner);
         vm.expectRevert(abi.encodeWithSelector(IReleaseDirectory.UnsuitableCode.selector, second));
         directory.applyRelease(changes);
+    }
+
+    function test_theSafeguardFunctionsModulesMayCallStayTheSame() public view {
+        function() external view returns (uint256)[2] memory clocks = [safeguards.time, safeguards.countedBlocks];
+        function() external view[2] memory checks = [safeguards.requireEtherWelcome, safeguards.requireRoundsWelcome];
+        function(uint256) external view[2] memory amountChecks =
+            [safeguards.requireBondWelcome, safeguards.requireStakeWelcome];
+        function() external view returns (bool) stopped = safeguards.stopped;
+        assertEq(clocks[0].selector, bytes4(keccak256("time()")));
+        assertEq(clocks[1].selector, bytes4(keccak256("countedBlocks()")));
+        assertEq(checks[0].selector, bytes4(keccak256("requireEtherWelcome()")));
+        assertEq(checks[1].selector, bytes4(keccak256("requireRoundsWelcome()")));
+        assertEq(amountChecks[0].selector, bytes4(keccak256("requireBondWelcome(uint256)")));
+        assertEq(amountChecks[1].selector, bytes4(keccak256("requireStakeWelcome(uint256)")));
+        assertEq(stopped.selector, bytes4(keccak256("stopped()")));
+        bytes4 pinned = clocks[0].selector ^ clocks[1].selector ^ checks[0].selector ^ checks[1].selector
+            ^ amountChecks[0].selector ^ amountChecks[1].selector;
+        assertEq(type(IProtocolControls).interfaceId, pinned);
     }
 
     function test_theEndMustLeaveTimeForOneRelease() public {
