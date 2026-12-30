@@ -69,6 +69,14 @@ TRUTH_POST_DEPLOYMENT_FILE=<record name>.json TRUTH_POST_GUARDIAN=<guard address
   forge script script/DeployTestNetwork.s.sol:DeployTestNetwork --rpc-url <url> --sender <account>
 ```
 
+The fast pool uses Kleros's development court, whose `executeRuling` succeeds even when the delivery to
+our contracts fails. An estimated gas limit is then too low, because the estimate stops at the least gas
+that lets the outer call succeed. Send it with an explicit limit; it can be repeated until the ruling arrives:
+
+```sh
+cast send <Kleros core> 'executeRuling(uint256)' <dispute> --gas-limit 3000000
+```
+
 Nothing here is meant for a network where money has value.
 
 ## Layout
