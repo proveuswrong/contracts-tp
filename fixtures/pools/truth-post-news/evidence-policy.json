@@ -8,6 +8,11 @@
 		"synthetic-outlet-report",
 		"independent-audit"
 	],
+	"supportingSourceClasses": [
+		"witness-statement",
+		"dated-photo",
+		"press-release"
+	],
 	"canonicalSources": [
 		{
 			"name": "Portside Municipal Gazette (Synthetic)",
@@ -31,9 +36,10 @@
 	"tieBreakRules": [
 		"Primary municipal registers and signed notices outweigh secondary summaries.",
 		"Later official corrections supersede earlier preliminary releases when both are authenticated.",
-		"Raw open-format datasets with reproducible hashes outweigh unverified transcriptions."
+		"Raw open-format datasets with reproducible hashes outweigh unverified transcriptions.",
+		"Exception to what must be shown: a record from an accepted source does not protect a claim that is not falsifiable, is outside the pool's scope or breaks its template."
 	],
-	"insufficientEvidenceRule": "If neither author nor challenger supplies verifiable records resolving the challenged proposition, the claim fails only when the template required primary proof at publication.",
+	"insufficientEvidenceRule": "A claim needs at least one record from an accepted source when it's published. With one, the challenger must show that the claim is false. Without one, the claim fails if challenged.",
 	"nonFalsifiabilityRule": "A claim whose central proposition lacks any observable condition that could refute it is debunked under NonFalsifiable.",
 	"evidenceFreshnessRules": {
 		"maxAgeDaysForBreakingNews": 30,

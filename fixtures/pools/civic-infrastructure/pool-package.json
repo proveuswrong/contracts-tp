@@ -10,8 +10,8 @@
 	},
 	"evidencePolicy": {
 		"version": 1,
-		"cid": "bafkreihxnjx3vwpuoucuiejueipv2u5k5vezob3nm5hbagt7agdw33zza4",
-		"contentHash": "0xf76a6fbad9f47505441134221f5d53aaed4997076d674e101a7f01876def3907"
+		"cid": "bafkreicqawpbhos7a7hjh2kj5f5u6amet7rnlk57a366kgowroloodk2em",
+		"contentHash": "0x50059e13ba5f07ce93e949e97b4f01849fe2d5abbf06fde519d68b96e70d5a23"
 	},
 	"relevancePolicy": {
 		"version": 1,

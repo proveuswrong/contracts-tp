@@ -2,16 +2,16 @@
 	"slug": "truth-post-test-fast",
 	"name": "Truth Post Test News (Fast)",
 	"topicDescription": "News pool with waits of minutes on the public test network. Its news, outlets and money are invented; automated participants use it to try out the protocol.",
-	"packageHash": "0x4b8a3ac5a41e04321c2d72b116b5a2d516c7f225e78a61c97de4a222f1d9a5c3",
+	"packageHash": "0x5c7c2d2682f88f835466c66fbd10084f09ccab471422234a249ad64b194259cc",
 	"claimTemplate": {
 		"version": 1,
-		"cid": "bafkreibwejsivdo6xbq6mhlii6np2xz542qub7lnfan3s4lyzkz52qnj6i",
-		"contentHash": "0x3622648a8ddeb861e61d68479afd5f3de6a140fd6d281bb97178cab3dd41a9f2"
+		"cid": "bafkreibdkx5lbkyjzcdzkz5odgmo6cnae7hw6wd26wgndrxnoauotnuc64",
+		"contentHash": "0x2355fab0ab09c8879567ae1998ef09a027cf6f587af58cd1c6ed7028e9b682f7"
 	},
 	"evidencePolicy": {
 		"version": 1,
-		"cid": "bafkreigolwc4c6ckc73betedrzjh7pza4t2zaklnsnwgj6n53me766xnae",
-		"contentHash": "0xce5d85c1784a17f6124c838e527fbf20e4f590296d936c64f9bddb09ff7aed01"
+		"cid": "bafkreigpokfemavgkfm2lfvkf4a23zbldjk5bngmmgdbbrxcoczh2scdxy",
+		"contentHash": "0xcf728a4602a65159a596aa2f01ade42b1a55d0b4cc618610c6e270b27d4843be"
 	},
 	"relevancePolicy": {
 		"version": 1,

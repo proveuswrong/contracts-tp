@@ -36,7 +36,10 @@
 		"public-dataset",
 		"signed-official-notice",
 		"synthetic-outlet-report",
-		"independent-audit"
+		"independent-audit",
+		"witness-statement",
+		"dated-photo",
+		"press-release"
 	],
 	"challengeabilityRequirements": {
 		"requireExplicitPropositions": true,
@@ -45,7 +48,7 @@
 		"guidelines": [
 			"State each verifiable proposition separately so challengers can target a single claim.",
 			"Avoid vague adjectives without measurable thresholds or named synthetic records.",
-			"Attach at least one content-addressed primary evidence document at publication."
+			"Attach the evidence that the evidence policy asks for at publication."
 		]
 	},
 	"amendmentPolicy": {
