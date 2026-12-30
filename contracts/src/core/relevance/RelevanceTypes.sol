@@ -39,7 +39,8 @@ enum SeatOutcome {
 }
 
 /// @notice Exact aggregate of a round's valid reveals in seat units; seat size cancels out of every ratio.
-/// The score is `weightedReportSum / (1000 * validSeats)`.
+/// The score is `weightedReportSum / (REPORT_GRID * validSeats)`: issuing the ruling replaces the sums of the reveals by
+/// those centred on their median (`MedianVote.centred`).
 struct RevealAggregate {
     uint64 validSeats;
     uint256 weightedReportSum;

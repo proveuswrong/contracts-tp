@@ -64,6 +64,8 @@ All manuscript references are at revision `1960ff0` and are cited by line (`L`):
 |---|---|---|
 | `appealWindowSeconds` (BP L244) vs the admission and funding windows | RS | `appealWindowSeconds` is the admission duration; the funding duration is a separate parameter (FP L370-377) |
 | Pool parameters missing from BP | RS | Proof window (FP L327), contribution multiplier above one half (FP L385), ETH budget per seat (FP L278, L289), randomness deadline (BP L985) |
+| A jury's score | AUTHOR | FP step 6 and BP L1003 take the weighted mean. The author chose the weighted median, also as the centre of dispersion and penalties; implemented as RL-19 |
+| Quorum | AUTHOR | FP step 6 requires four fifths of the drawn weight. The author chose two thirds; implemented as RL-20 |
 | Appeal retries | RS | No retry cap; terms and reservations are kept (FP L341, L423) |
 | Ordinary resumption after an appeal hold | RS | One full cadence after the last hold ends, with no catch-up backlog (FP L421; RL-13). This is shared scheduling text, so it applies to news |
 | Retry and replacement anchor | OPEN (O-3) | FP L423 "existing cadence"; BP L783, L984-985, L1000 |

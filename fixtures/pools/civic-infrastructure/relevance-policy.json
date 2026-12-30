@@ -34,7 +34,7 @@
 	"timelinessRule": "Ongoing multi-quarter capital works retain relevance while milestones remain active.",
 	"commitWindowSeconds": 3600,
 	"revealWindowSeconds": 3600,
-	"coherenceRule": "When a round issues a ruling, each curator with a timely valid reveal earns the round seat fee unless redirected by a proven pre-reveal leak; curators within the coherence band around the adopted mean avoid incoherence slashing while outliers are slashed.",
+	"coherenceRule": "When a round issues a ruling, each curator with a timely valid reveal earns the round seat fee unless redirected by a proven pre-reveal leak; curators within the coherence band around the final ruling, the seat-weighted median of its jury, avoid incoherence slashing while outliers are slashed.",
 	"nonParticipationRule": "Missed commitments or reveals forfeit round eligibility and trigger stake slashing.",
 	"preRevealLeakRule": "Proven pre-reveal score leaks incur the pool leak slash multiplier."
 }

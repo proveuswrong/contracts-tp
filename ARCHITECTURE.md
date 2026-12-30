@@ -92,6 +92,8 @@ hold.
 - Every round buys the random value for its draw when it opens and keeps that source across releases. The
   pool's budget pays or, for an appeal, the money raised for it. A pool sets the most a value may cost, and
   a pool whose smallest contest could not pay it for `MAX_FAILED_DRAWS` draws is refused (RL-17 and RL-18).
+- A jury's score is the seat-weighted median of its votes, so a minority has little hold on it. Issuing it reads
+  every drafted seat, and appeals receive sums already centred on it (RL-19 in `docs/decisions/relevance.md`).
 - A relevance score belongs to one revision and is never inherited by the next.
 
 ## Decisions and limits

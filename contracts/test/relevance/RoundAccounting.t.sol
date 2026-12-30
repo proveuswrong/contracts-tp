@@ -15,8 +15,9 @@ import {RelevanceParams, REPORT_GRID} from "../../src/core/PoolTypes.sol";
 /// @notice Who a round pays and penalizes, for ordinary and appeal juries alike.
 contract RoundAccountingTest is RelevanceFixture {
     uint32 internal constant JURY_SEATS = 5;
-    uint16 internal constant OUTLIER_REPORT = 1000;
-    uint256 internal constant OUTLIER_PENALTY = 73;
+    uint16 internal constant OUTLIER_REPORT = 590;
+    uint256 internal constant OUTLIER_PENALTY = 80;
+    uint16 internal constant DISTANT_REPORT = 1000;
     uint256 internal constant ABSENT_SEATS = 1;
     uint256 internal constant OUTLYING_SEATS = 1;
     uint256 internal constant REVEALED_SEATS = JURY_SEATS - ABSENT_SEATS;
@@ -261,7 +262,7 @@ contract RoundAccountingTest is RelevanceFixture {
         revealFirst(roundId, JURY_SEATS);
         toProofCutoff(roundId);
         engine.complete(roundId);
-        uint256 laterRuling = issueUnanimousAppeal(OUTLIER_REPORT);
+        uint256 laterRuling = issueUnanimousAppeal(DISTANT_REPORT);
         appeals.setCommittee(roundId, true, laterRuling);
         engine.settleSeats(roundId, engine.draftedCurators(roundId));
         assertTrue(engine.settleCommittee(roundId, ALL_STEPS));
@@ -502,16 +503,18 @@ contract RoundAccountingTest is RelevanceFixture {
             if (drafted[i] == absent) continue;
             bool coherent = drafted[i] != outlier;
             vm.expectEmit(address(engine));
-            emit IRelevanceEngine.CommitteeGraded(roundId, drafted[i], appealRound, coherent ? 0 : L, coherent);
+            emit IRelevanceEngine.CommitteeGraded(
+                roundId, drafted[i], appealRound, coherent ? 0 : OUTLIER_PENALTY, coherent
+            );
         }
         engine.settleCommittee(roundId, ALL_STEPS);
-        uint256 share = L / COHERENT_CURATORS;
+        uint256 share = OUTLIER_PENALTY / COHERENT_CURATORS;
         assertEq(stakes.rewardBalance(POOL, alice), share);
-        assertEq(stakes.poolTokenBalance(POOL), L + L % COHERENT_CURATORS);
-        assertEq(stakes.stakeOf(POOL, outlier).deposited, 2 * L);
+        assertEq(stakes.poolTokenBalance(POOL), L + OUTLIER_PENALTY % COHERENT_CURATORS);
+        assertEq(stakes.stakeOf(POOL, outlier).deposited, 3 * L - OUTLIER_PENALTY);
         engine.settleCommittee(appealRound, ALL_STEPS);
         assertEq(stakes.rewardBalance(POOL, alice), share);
-        assertEq(stakes.available(POOL, outlier), 2 * L);
+        assertEq(stakes.available(POOL, outlier), 3 * L - OUTLIER_PENALTY);
     }
 
     function test_AStakeOneUnitShortOfASeatIsNeitherDrawnNorSlashed() public {

@@ -244,12 +244,11 @@ contract RelevanceEngineTest is RelevanceFixture {
         engine.complete(roundId);
     }
 
-    function test_QuorumFailsBelowFourFifthsOfDrawnWeight() public {
+    function test_QuorumFailsBelowTwoThirdsOfDrawnWeight() public {
         uint256 roundId = threeCuratorRound();
         allCommit(roundId, MID, MID, MID);
         toReveal(roundId);
         revealAs(roundId, alice, MID);
-        revealAs(roundId, bob, MID);
         toProofCutoff(roundId);
         engine.complete(roundId);
         assertEq(uint8(engine.round(roundId).cancelReason), uint8(CancelReason.QuorumFailed));
@@ -258,7 +257,7 @@ contract RelevanceEngineTest is RelevanceFixture {
         allSettle(roundId);
         assertEq(stakes.available(POOL, alice), L);
         assertEq(uint8(engine.seat(roundId, alice).outcome), uint8(SeatOutcome.ReturnedAfterFailedRound));
-        assertEq(stakes.poolTokenBalance(POOL), L);
+        assertEq(stakes.poolTokenBalance(POOL), 2 * L);
         assertEq(budget.entitlement(alice), 0);
     }
 
@@ -280,23 +279,38 @@ contract RelevanceEngineTest is RelevanceFixture {
         assertEq(at, block.timestamp + CADENCE);
     }
 
-    function test_QuorumHoldsExactlyAtFourFifths() public {
-        uint256 pool2 = 2;
-        _fivePool(pool2);
-        address[5] memory curators = _five();
-        uint256 roundId = _openDraftIn(pool2);
-        assertEq(engine.round(roundId).drawnSeats, 5);
-        for (uint256 i; i < curators.length; ++i) {
-            commitAs(roundId, curators[i], MID);
-        }
+    function test_QuorumHoldsExactlyAtTwoThirdsAndTheAbsentSeatHasNoVote() public {
+        uint256 roundId = threeCuratorRound();
+        allCommit(roundId, 900, 400, MID);
         toReveal(roundId);
-        uint256 allButOne = curators.length - 1;
-        for (uint256 i; i < allButOne; ++i) {
-            revealAs(roundId, curators[i], MID);
-        }
+        revealAs(roundId, alice, 900);
+        revealAs(roundId, bob, 400);
         toProofCutoff(roundId);
         engine.complete(roundId);
         assertEq(uint8(engine.round(roundId).status), uint8(RoundStatus.Finalized));
+        assertEq(appeals.ruling(0).weightedReportSum, 900 + 400);
+    }
+
+    function test_AnIssuedScoreIsTheMedianAndAPenaltyMeasuresDistanceFromIt() public {
+        uint256 roundId = threeCuratorRound();
+        allCommit(roundId, 900, 400, 500);
+        toReveal(roundId);
+        revealAs(roundId, alice, 900);
+        revealAs(roundId, bob, 400);
+        revealAs(roundId, carol, 500);
+        assertEq(engine.round(roundId).aggregate.weightedReportSum, 1800);
+        toProofCutoff(roundId);
+        engine.complete(roundId);
+        IssuedRuling memory ruling = appeals.ruling(0);
+        assertEq(ruling.weightedReportSum, 3 * 500);
+        assertEq(ruling.weightedSquareSum, 3 * 500 * 500 + 400 * 400 + 100 * 100);
+        assertEq(engine.round(roundId).aggregate.weightedReportSum, ruling.weightedReportSum);
+        assertEq(engine.round(roundId).aggregate.weightedSquareSum, ruling.weightedSquareSum);
+        appeals.setCommittee(roundId, true, roundId);
+        uint256 penaltyOfTheVoteFarthestFromTheMedian = 68;
+        vm.expectEmit(address(engine));
+        emit IRelevanceEngine.CommitteeGraded(roundId, alice, roundId, penaltyOfTheVoteFarthestFromTheMedian, false);
+        assertTrue(engine.settleCommittee(roundId, type(uint256).max));
     }
 
     function test_IssuanceEarnsOneFeePerValidSeatAndReturnsTheRestOfTheReservation() public {

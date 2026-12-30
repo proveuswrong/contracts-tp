@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
-import {Test} from "forge-std/Test.sol";
-import {WAD} from "../../src/core/PoolTypes.sol";
+import {Test, stdMath} from "forge-std/Test.sol";
+import {REPORT_GRID, WAD} from "../../src/core/PoolTypes.sol";
 import {CoherenceMath} from "../../src/core/relevance/CoherenceMath.sol";
 import {ItemDueQueue} from "../../src/core/relevance/ItemDueQueue.sol";
+import {MedianVote} from "../../src/core/relevance/MedianVote.sol";
+import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {RevealAggregate} from "../../src/core/relevance/RelevanceTypes.sol";
 import {SeatTicketTree} from "../../src/core/relevance/SeatTicketTree.sol";
 
@@ -35,6 +37,58 @@ contract RelevanceLibrariesTest is Test {
     function assessed(uint16 report, RevealAggregate memory ref) internal pure returns (bool, uint256) {
         CoherenceMath.Assessment memory r = CoherenceMath.assess(WEIGHT, report, ref, WAD, EPSILON);
         return (r.coherent, r.assessed);
+    }
+
+    function centred(uint16[3] memory reports, uint64[3] memory seats)
+        internal
+        pure
+        returns (RevealAggregate memory reveals, RevealAggregate memory result)
+    {
+        uint256[] memory seatsAt = MedianVote.emptyTally();
+        for (uint256 i; i < reports.length; ++i) {
+            seatsAt[reports[i]] += seats[i];
+            reveals.validSeats += seats[i];
+            reveals.weightedReportSum += uint256(seats[i]) * reports[i];
+            reveals.weightedSquareSum += uint256(seats[i]) * reports[i] * reports[i];
+        }
+        result = MedianVote.centred(seatsAt, reveals);
+    }
+
+    function test_TheMedianIgnoresHowFarAMinorityLiesAndKeepsAnEvenSplitsMidpointExact() public pure {
+        (, RevealAggregate memory result) = centred([uint16(1000), 200, 300], [uint64(2), 2, 1]);
+        assertEq(result.weightedReportSum, 300 * 5);
+        assertEq(result.weightedSquareSum, 300 * 300 * 5 + 2 * 700 * 700 + 2 * 100 * 100);
+        (, result) = centred([uint16(701), 700, 0], [uint64(2), 1, 1]);
+        assertEq(result.weightedReportSum, 2 * (700 + 701));
+    }
+
+    function testFuzz_TheMedianHalvesTheSeatsAndKeepsTheSquaresAroundIt(
+        uint16[3] memory reports,
+        uint32[3] memory rawSeats
+    ) public pure {
+        uint64[3] memory seats;
+        for (uint256 i; i < reports.length; ++i) {
+            reports[i] = uint16(bound(reports[i], 0, REPORT_GRID));
+            seats[i] = uint64(bound(rawSeats[i], 1, RelevanceRules.MAX_ROUND_SEATS / reports.length));
+        }
+        (RevealAggregate memory reveals, RevealAggregate memory result) = centred(reports, seats);
+        uint256 total = reveals.validSeats;
+        uint256 below;
+        uint256 above;
+        uint256 scaledSquares;
+        for (uint256 i; i < reports.length; ++i) {
+            uint256 scaled = reports[i] * total;
+            if (scaled < result.weightedReportSum) below += seats[i];
+            if (scaled > result.weightedReportSum) above += seats[i];
+            uint256 distance = stdMath.delta(scaled, result.weightedReportSum);
+            scaledSquares += seats[i] * distance * distance;
+        }
+        assertLe(2 * below, total);
+        assertLe(2 * above, total);
+        assertEq(
+            total * (total * result.weightedSquareSum - result.weightedReportSum * result.weightedReportSum),
+            scaledSquares
+        );
     }
 
     function test_DispersionBandIsInclusiveThenLinearThenCapped() public pure {

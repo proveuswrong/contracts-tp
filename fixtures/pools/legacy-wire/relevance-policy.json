@@ -27,7 +27,7 @@
 	"timelinessRule": "No new ordinary rounds are scheduled once the pool is deprecated.",
 	"commitWindowSeconds": 3600,
 	"revealWindowSeconds": 3600,
-	"coherenceRule": "Historical rounds followed the standard mean coherence rule, paying seat fees on issued rulings for timely valid reveals unless redirected by a proven pre-reveal leak and slashing incoherent outliers.",
+	"coherenceRule": "Historical rounds followed the standard coherence rule, paying seat fees on issued rulings for timely valid reveals unless redirected by a proven pre-reveal leak and slashing incoherent outliers.",
 	"nonParticipationRule": "Historical rounds penalized missed commitments and reveals.",
 	"preRevealLeakRule": "Historical rounds penalized proven pre-reveal leaks."
 }

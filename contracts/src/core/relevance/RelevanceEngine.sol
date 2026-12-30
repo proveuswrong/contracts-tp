@@ -24,6 +24,7 @@ import {
 import {RelevanceHashes} from "./RelevanceHashes.sol";
 import {RelevanceRules} from "./RelevanceRules.sol";
 import {LeakRule} from "./LeakRule.sol";
+import {MedianVote} from "./MedianVote.sol";
 import {CoherenceMath} from "./CoherenceMath.sol";
 import {NonReentrant} from "./NonReentrant.sol";
 
@@ -323,7 +324,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         _acceptProof(roundId, accused, s, registration.seq, reporter);
     }
 
-    /// @notice At or after the proof cutoff: issues the ruling when `5 W >= 4 W_draw`, else fails the attempt.
+    /// @notice At or after the proof cutoff: issues the ruling when `RelevanceRules.meetsQuorum`, else fails the attempt.
     function complete(uint256 roundId) external nonReentrant {
         Round storage r = _roundInProgress(roundId);
         if (LeakRule.mayProve(_time(), r.timetable.proofCutoff)) revert OutsideWindow();
@@ -589,10 +590,21 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         IOrdinaryRoundScheduler(scheduler).onOrdinaryRoundCompleted(jury.poolId, jury.itemId, roundId, false);
     }
 
+    function _centreOnMedian(uint256 roundId, Round storage r) private {
+        address[] storage drafted = _drafted[roundId];
+        uint256[] memory seatsAt = MedianVote.emptyTally();
+        for (uint256 i; i < drafted.length; ++i) {
+            Seat storage s = _seats[roundId][drafted[i]];
+            if (s.revealed) seatsAt[s.report] += s.seats;
+        }
+        r.aggregate = MedianVote.centred(seatsAt, r.aggregate);
+    }
+
     function _issue(uint256 roundId, Round storage r) private {
         Jury storage jury = _juries[r.juryId];
         r.status = RoundStatus.Finalized;
         r.timetable.completedAt = uint64(_time());
+        _centreOnMedian(roundId, r);
         uint256 feeWei = RelevanceRules.seatFeesWei(pools.relevanceParams(jury.poolId), r.aggregate.validSeats);
         (, uint256 reservedWei) = budget.reservation(r.juryId);
         uint256 poolFeeWei = feeWei < reservedWei || jury.kind == RoundKind.Ordinary ? feeWei : reservedWei;

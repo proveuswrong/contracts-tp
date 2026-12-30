@@ -73,7 +73,8 @@ is the item registry's lifecycle listener and owns ordinary-round exclusivity, t
 and appeal-hold resumption. A held item stays queued under a key that never exceeds its true
 eligibility (the later of one cadence after it was last seen held and the appeal module's
 bound; once the hold has ended, the later of its key and `t_clear + cadence`), so rounds start in `(nextRelevanceRoundAt, itemId)` order without a wake call.
-`RelevanceRules` is the single definition of the quorum test, of "one cadence after an
+`MedianVote` turns a round's reveals into its score when the ruling is issued, and centres the sums that
+penalties read on it (RL-19). `RelevanceRules` is the single definition of the quorum test, of "one cadence after an
 anchor" (hold resumption, ordinary replacement, appeal retry) and of which pool parameters
 are representable.
 Representation, timing and liveness choices are in `docs/decisions/relevance.md`.

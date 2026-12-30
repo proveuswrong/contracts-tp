@@ -5,8 +5,8 @@ import {RelevanceParams} from "../PoolTypes.sol";
 
 /// @notice Fixed rules shared by the round engine, the scheduler and the appeal module.
 library RelevanceRules {
-    uint256 internal constant QUORUM_NUMERATOR = 4;
-    uint256 internal constant QUORUM_DENOMINATOR = 5;
+    uint256 internal constant QUORUM_NUMERATOR = 2;
+    uint256 internal constant QUORUM_DENOMINATOR = 3;
     uint256 internal constant DRAFT_VISIT_MULTIPLE = 3;
     uint256 internal constant MAX_FAILED_DRAWS = 4;
     /// @notice Representation bounds (docs/open-questions.md, O-15): stake and seat totals keep coherence
@@ -16,7 +16,7 @@ library RelevanceRules {
     uint64 internal constant TIMESTAMP_HORIZON = type(uint48).max;
     uint64 internal constant MAX_DURATION_SECONDS = type(uint64).max - TIMESTAMP_HORIZON;
 
-    /// @notice FP Relevance layer step 6: `W_draw > 0` and `5 W >= 4 W_draw`, in seats since every seat weighs `L`.
+    /// @notice Whether enough of the drawn weight was revealed (RL-20), in seats since every seat weighs `L`.
     function meetsQuorum(uint256 validSeats, uint256 drawnSeats) internal pure returns (bool) {
         return drawnSeats > 0 && QUORUM_DENOMINATOR * validSeats >= QUORUM_NUMERATOR * drawnSeats;
     }
