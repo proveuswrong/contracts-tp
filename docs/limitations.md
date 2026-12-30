@@ -53,6 +53,15 @@ deadline is not used, and its price is not returned. While Chainlink refuses req
 pool's ceiling, no round of that pool opens. A contested appeal then waits with its backers' money until requests
 succeed again or a release replaces the source, unless its pot can no longer cover the jury and another draw, and it ends undrawn (RL-18).
 
+## The size of an appeal jury
+
+A jury is drawn in one call (O-15 in `docs/open-questions.md`), and [Arbitrum](https://docs.arbitrum.io/run-a-node/arbos-releases/arbos51)
+allows a call 32 million gas. Each appeal doubles the jury. In measurements with 40 and 200 curators, 127 seats took 21 to
+26 million gas, and 55 million when hardly any stake was unlocked; 255 seats took 39 to 49 million. So from 15 seats,
+the third appeal's 120 can usually be drawn. The fourth appeal's 240 cannot, so that appeal ends undrawn and its
+backers get back what the failed draws did not cost (RL-16). The size of a seat hardly matters: seats of a
+tenth of a token cost the same per seat, and fail later because each locks less stake.
+
 ## The power to change code
 
 Until the release directory's power ends (REL-1), its owner can replace any module's code after the

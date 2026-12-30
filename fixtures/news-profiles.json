@@ -55,11 +55,11 @@
 		},
 		"commitWindowSeconds": {
 			"policy": true,
-			"source": "fixtures/pools/truth-post-news/relevance-policy.json:42"
+			"source": "commitWindowSeconds of the relevance policy a pool pins: fixtures/reference/relevance-policy.json for the reference, fixtures/pools/truth-post-news/relevance-policy.json for development (author decision INT-03)"
 		},
 		"revealWindowSeconds": {
 			"policy": true,
-			"source": "fixtures/pools/truth-post-news/relevance-policy.json:43"
+			"source": "revealWindowSeconds of the relevance policy a pool pins: fixtures/reference/relevance-policy.json for the reference, fixtures/pools/truth-post-news/relevance-policy.json for development (author decision INT-03)"
 		},
 		"proofWindowSeconds": {
 			"reference": "172800",

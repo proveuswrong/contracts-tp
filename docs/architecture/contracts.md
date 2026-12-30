@@ -12,9 +12,10 @@ cannot be forwarded, so each receiver's gas use is bounded and a caller cannot f
 modules can refer to one another without a setup step. It emits a deployment record
 for the client library's deployment parser, identifying the instance and its development adapters.
 `contracts/script/NewsPool.sol` builds the local news pool from `fixtures/news-profiles.json`,
-with pinned policy identifiers and commit/reveal durations from `fixtures/policy-refs.json`.
-The reference profile uses illustrative parameters, not validated economics. Development shortens
-selected windows without changing the policy package, stake, penalties or fees.
+with pinned policy identifiers and commit/reveal durations from `fixtures/policy-refs.json` for development and
+`fixtures/reference/policy-refs.json` for the reference profile, which people vote in and which therefore gives
+them a day for each step. The reference uses illustrative parameters, not validated economics. Development shortens
+selected windows, the voting windows in its own relevance policy, without changing stake, penalties or fees.
 `contracts/script/DeployTestNetwork.s.sol` uses the same wiring with Kleros and Chainlink in place of the
 mock arbitrator and block-hash randomness, and registers the page Kleros shows jurors. Its record names the fast pool's court as
 arbitrator; each pool's configuration names its own.

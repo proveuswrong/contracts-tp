@@ -49,10 +49,13 @@ function parameter(NewsSettings memory settings, string memory name) view return
 }
 
 function newsPool(Profile profile, address mockArbitrator) view returns (PoolConfig memory) {
+    bool development = profile == Profile.Development;
     string[] memory overrides;
-    if (profile == Profile.Development) overrides = StdConstants.VM.split(DEVELOPMENT_OVERRIDE, ",");
+    if (development) overrides = StdConstants.VM.split(DEVELOPMENT_OVERRIDE, ",");
     return configuredPool(
-        "../fixtures/policy-refs.json", overrides, CourtChoice(mockArbitrator, "", keccak256("MockArbitrator"))
+        development ? "../fixtures/policy-refs.json" : "../fixtures/reference/policy-refs.json",
+        overrides,
+        CourtChoice(mockArbitrator, "", keccak256("MockArbitrator"))
     );
 }
 

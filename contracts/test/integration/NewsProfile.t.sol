@@ -28,7 +28,7 @@ contract NewsProfileTest is Test {
         );
     }
 
-    function test_developmentShortensDeadlinesButPreservesPinnedPolicyAndEconomics() public view {
+    function test_developmentShortensWaitsButPreservesEconomicsAndTheOtherPolicies() public view {
         PoolConfig memory referencePool = newsPool(Profile.Reference, address(this));
         PoolConfig memory development = newsPool(Profile.Development, address(this));
 
@@ -36,6 +36,8 @@ contract NewsProfileTest is Test {
         assertLt(development.withdrawalCooldownSeconds, referencePool.withdrawalCooldownSeconds);
         assertLt(development.protocolGracePeriodSeconds, referencePool.protocolGracePeriodSeconds);
         assertLt(development.relevance.cadenceSeconds, referencePool.relevance.cadenceSeconds);
+        assertLt(development.relevance.commitWindowSeconds, referencePool.relevance.commitWindowSeconds);
+        assertLt(development.relevance.revealWindowSeconds, referencePool.relevance.revealWindowSeconds);
         assertLt(development.relevance.proofWindowSeconds, referencePool.relevance.proofWindowSeconds);
         assertLt(development.relevance.appealAdmissionSeconds, referencePool.relevance.appealAdmissionSeconds);
         assertLt(development.relevance.appealFundingSeconds, referencePool.relevance.appealFundingSeconds);
@@ -44,6 +46,12 @@ contract NewsProfileTest is Test {
         development.withdrawalCooldownSeconds = referencePool.withdrawalCooldownSeconds;
         development.protocolGracePeriodSeconds = referencePool.protocolGracePeriodSeconds;
         development.relevance.cadenceSeconds = referencePool.relevance.cadenceSeconds;
+        development.relevance.commitWindowSeconds = referencePool.relevance.commitWindowSeconds;
+        development.relevance.revealWindowSeconds = referencePool.relevance.revealWindowSeconds;
+        assertNotEq(development.relevancePolicy.contentHash, referencePool.relevancePolicy.contentHash);
+        assertNotEq(development.packageHash, referencePool.packageHash);
+        development.relevancePolicy = referencePool.relevancePolicy;
+        development.packageHash = referencePool.packageHash;
         development.relevance.proofWindowSeconds = referencePool.relevance.proofWindowSeconds;
         development.relevance.appealAdmissionSeconds = referencePool.relevance.appealAdmissionSeconds;
         development.relevance.appealFundingSeconds = referencePool.relevance.appealFundingSeconds;
@@ -66,6 +74,8 @@ contract NewsProfileTest is Test {
         assertEq(p.relevance.epsilonSigmaWad, 0.02e18);
         assertEq(p.relevance.leakSlashMultiplier, 3);
         assertEq(p.relevance.ethFeePerSeatWei, 0.005 ether);
+        assertEq(p.relevance.commitWindowSeconds, 24 hours);
+        assertEq(p.relevance.revealWindowSeconds, 24 hours);
         assertEq(p.relevance.proofWindowSeconds, 48 hours);
         assertEq(p.relevance.appealAdmissionSeconds, 72 hours);
         assertEq(p.relevance.appealFundingSeconds, 72 hours);
