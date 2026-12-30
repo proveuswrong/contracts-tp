@@ -56,10 +56,13 @@ succeed again or a release replaces the source, unless its pot can no longer cov
 ## The size of an appeal jury
 
 A jury is drawn in one call (O-15 in `docs/open-questions.md`), and [Arbitrum](https://docs.arbitrum.io/run-a-node/arbos-releases/arbos51)
-allows a call 32 million gas. Each appeal doubles the jury. In measurements with 40 and 200 curators, 127 seats took 21 to
-26 million gas, and 55 million when hardly any stake was unlocked; 255 seats took 39 to 49 million. So from 15 seats,
-the third appeal's 120 can usually be drawn. The fourth appeal's 240 cannot, so that appeal ends undrawn and its
-backers get back what the failed draws did not cost (RL-16). The size of a seat hardly matters: seats of a
+allows a call 32 million gas. Each appeal doubles the jury. The cost of a draw grows with the number of curators and,
+slightly, with how often stakes changed. In a pool whose stakes have changed before, drawing 120 seats took 13 million gas with 40 curators and
+20 million with 1,000. Drawing 240 seats took 21 million with 40 curators, 31 million with 200 and 38 million with 1,000.
+
+So from 15 seats, the third appeal's 120 can be drawn, and the fourth appeal's 240 while a pool has fewer than about 200
+curators. Locked stakes raise the cost, because a draw then visits more tickets. An appeal whose jury cannot be drawn ends undrawn
+and its backers get back what the failed draws did not cost (RL-16). The size of a seat hardly matters: seats of a
 tenth of a token cost the same per seat, and fail later because each locks less stake.
 
 ## The power to change code

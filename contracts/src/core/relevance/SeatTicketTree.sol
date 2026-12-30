@@ -60,17 +60,25 @@ library SeatTicketTree {
         return length == 0 ? 0 : checkpoints[length - 1].value;
     }
 
+    /// @notice Looks from the newest checkpoint backwards in doubling steps and then searches the last step, so a
+    /// recent block costs little however long the history is.
     function valueAt(Checkpoint[] storage checkpoints, uint256 blockNumber) internal view returns (uint256) {
-        uint256 high = checkpoints.length;
-        if (high == 0) return 0;
-        if (checkpoints[high - 1].fromBlock <= blockNumber) return checkpoints[high - 1].value;
-        uint256 low;
-        while (low < high) {
-            uint256 mid = (low + high) / 2;
-            if (checkpoints[mid].fromBlock <= blockNumber) low = mid + 1;
-            else high = mid;
+        uint256 later = checkpoints.length;
+        uint256 atMost;
+        for (uint256 step = 1; step <= later; step *= 2) {
+            uint256 candidate = later - step;
+            if (checkpoints[candidate].fromBlock <= blockNumber) {
+                atMost = candidate + 1;
+                break;
+            }
+            later = candidate;
         }
-        return low == 0 ? 0 : checkpoints[low - 1].value;
+        while (atMost < later) {
+            uint256 mid = (atMost + later) / 2;
+            if (checkpoints[mid].fromBlock <= blockNumber) atMost = mid + 1;
+            else later = mid;
+        }
+        return atMost == 0 ? 0 : checkpoints[atMost - 1].value;
     }
 
     function _write(Checkpoint[] storage checkpoints, uint256 value) private {

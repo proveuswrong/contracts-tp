@@ -189,6 +189,23 @@ contract RelevanceLibrariesTest is Test {
         this.setTickets(last + 1);
     }
 
+    function testFuzz_ThePastOfASlotIsWhatWasLastWrittenByThen(uint8[24] memory gaps, uint256 at) public {
+        uint256 slot = 1;
+        uint256 first = block.number;
+        for (uint256 i; i < gaps.length; ++i) {
+            vm.roll(block.number + gaps[i]);
+            tree.set(slot, i + 1);
+        }
+        at = bound(at, first - 1, block.number + 1);
+        uint256 expected;
+        uint256 written = first;
+        for (uint256 i; i < gaps.length; ++i) {
+            written += gaps[i];
+            if (written <= at) expected = i + 1;
+        }
+        assertEq(tree.slotAt(slot, at), expected);
+    }
+
     function setTickets(uint256 slot) external {
         tree.set(slot, 1);
     }
