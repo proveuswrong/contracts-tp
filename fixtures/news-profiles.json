@@ -39,8 +39,8 @@
 			"testNetworkFast": "86400"
 		},
 		"seatSize": {
-			"reference": "1000000000000000000",
-			"source": "BP:92 (configurable; local choice of one whole test utility token in smallest units)"
+			"reference": "100000000000000000",
+			"source": "BP:92 (configurable, in smallest units; author decision INT-03)"
 		},
 		"roundTargetSize": {
 			"reference": "15",

@@ -68,6 +68,7 @@ contract NewsProfileTest is Test {
         assertEq(p.challenge.minChallengeStakeWei, 0.0125 ether);
         assertEq(p.challenge.challengeTaxBps, 50);
         assertEq(p.challenge.counterStakeAuthorSplitBps, 8000);
+        assertEq(p.relevance.seatSize, 0.1e18);
         assertEq(p.relevance.roundTargetSize, 15);
         assertEq(p.relevance.cadenceSeconds, 1 weeks);
         assertEq(p.relevance.coherenceKWad, 1.25e18);
