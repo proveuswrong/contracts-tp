@@ -8,7 +8,7 @@ import {
     IChallengeManager,
     ReasonType
 } from "../core/challenge/ChallengeManagerApi.sol";
-import {Claim, IClaimRegistry} from "./ClaimRegistryApi.sol";
+import {Claim, IClaimRegistry, Revision} from "./ClaimRegistryApi.sol";
 import {IPoolRegistry} from "./PoolRegistryApi.sol";
 import {SafeText} from "./SafeText.sol";
 
@@ -61,12 +61,29 @@ contract KlerosCaseFile {
         address author = claim.author;
         list = string.concat("[", _item("Objection by the challenger", c.challengedProposition, c.counterEvidenceId));
         list = string.concat(
-            list, _beforehand(c), _submitted("Evidence from the challenger", id, c, c.challenger, author)
+            list,
+            _published(c, author),
+            _beforehand(c),
+            _submitted("Evidence from the challenger", id, c, c.challenger, author)
         );
         if (author != c.challenger) {
             list = string.concat(list, _submitted("Evidence from the author", id, c, author, author));
         }
         list = string.concat(list, _submitted("Evidence from someone else", id, c, ANYONE, author), "]");
+    }
+
+    function _published(Challenge memory c, address author) private view returns (string memory list) {
+        Revision memory revision = claims.revision(c.claimId, c.challengedRevision);
+        string[] memory records = revision.content.initialEvidenceCids;
+        for (uint256 i; i < records.length && i < SHOWN_PER_GROUP; ++i) {
+            list = string.concat(
+                list, ",", _entry("Record published with the claim", "", records[i], author, revision.publishedAt)
+            );
+        }
+        string memory article = revision.content.articleBodyCid;
+        list = string.concat(
+            list, ",", _entry("Article published with the claim", "", article, author, revision.publishedAt)
+        );
     }
 
     function _beforehand(Challenge memory c) private view returns (string memory list) {
@@ -95,20 +112,26 @@ contract KlerosCaseFile {
 
     function _item(string memory name, string memory description, uint256 itemId) private view returns (string memory) {
         EvidenceItem memory item = manager.evidenceItem(itemId);
-        string memory content = string.concat(
-            '{"name":"', name, '","description":"', SafeText.json(description), '","fileURI":"', _document(item)
-        );
-        return string.concat(
-            content,
-            '","sender":"',
-            SafeText.hexadecimal(item.submittedBy),
-            '","timestamp":',
-            SafeText.decimal(item.submittedAt),
-            "}"
-        );
+        return _entry(name, description, item.evidence.uriOrCid, item.submittedBy, item.submittedAt);
     }
 
-    function _document(EvidenceItem memory item) private pure returns (string memory) {
-        return SafeText.ipfsPath(item.evidence.uriOrCid);
+    function _entry(
+        string memory name,
+        string memory description,
+        string memory document,
+        address sender,
+        uint256 timestamp
+    ) private pure returns (string memory) {
+        string memory content = string.concat(
+            '{"name":"',
+            name,
+            '","description":"',
+            SafeText.json(description),
+            '","fileURI":"',
+            SafeText.ipfsPath(document)
+        );
+        return string.concat(
+            content, '","sender":"', SafeText.hexadecimal(sender), '","timestamp":', SafeText.decimal(timestamp), "}"
+        );
     }
 }

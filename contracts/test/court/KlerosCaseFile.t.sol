@@ -15,6 +15,7 @@ contract KlerosCaseFileTest is AccuracyFixture {
     function open(string memory objection) private returns (uint256 item, uint256 id) {
         caseFile = new KlerosCaseFile(address(manager), address(claims), address(pools));
         item = publish();
+        skip(1 minutes);
         manager.submitPreChallengeEvidence(item, EvidenceRef("beforehand", sha256("1")));
         uint256 payment = price(item);
         EvidenceRef memory evidence = evidenceRef();
@@ -44,7 +45,15 @@ contract KlerosCaseFileTest is AccuracyFixture {
         assertFalse(vm.keyExistsJson(file.evidence, string.concat("$[", vm.toString(documents.length), "]")));
     }
 
+    function withClaimDocuments(uint256 total) private pure returns (string[] memory documents) {
+        documents = new string[](total);
+        documents[0] = "/ipfs/counter";
+        documents[1] = "/ipfs/source";
+        documents[2] = "/ipfs/body";
+    }
+
     function testJurorsSeeTheObjectionAndWhatEverySideSubmitted() public {
+        uint256 published = block.timestamp;
         (uint256 item, uint256 id) = open("The experiment ran twice");
         submit(id, BYSTANDER, "bystander");
         submit(id, CHALLENGER, "second");
@@ -57,14 +66,17 @@ contract KlerosCaseFileTest is AccuracyFixture {
         assertEq(field(file, 0, "description"), "The experiment ran twice");
         assertEq(vm.parseJsonAddress(file.evidence, "$[0].sender"), CHALLENGER);
         assertEq(vm.parseJsonUint(file.evidence, "$[0].timestamp"), block.timestamp);
-        assertEq(field(file, 1, "name"), "Evidence from the author, before the challenge");
-        assertEq(field(file, 3, "name"), "Evidence from the author");
-        string[] memory documents = new string[](5);
-        documents[0] = "/ipfs/counter";
-        documents[1] = "/ipfs/beforehand";
-        documents[2] = "/ipfs/second";
-        documents[3] = "/ipfs/reply";
-        documents[4] = "/ipfs/bystander";
+        assertEq(field(file, 1, "name"), "Record published with the claim");
+        assertEq(vm.parseJsonAddress(file.evidence, "$[1].sender"), address(this));
+        assertEq(vm.parseJsonUint(file.evidence, "$[1].timestamp"), published);
+        assertEq(field(file, 2, "name"), "Article published with the claim");
+        assertEq(field(file, 3, "name"), "Evidence from the author, before the challenge");
+        assertEq(field(file, 5, "name"), "Evidence from the author");
+        string[] memory documents = withClaimDocuments(7);
+        documents[3] = "/ipfs/beforehand";
+        documents[4] = "/ipfs/second";
+        documents[5] = "/ipfs/reply";
+        documents[6] = "/ipfs/bystander";
         assertEntries(file, documents);
     }
 
@@ -75,21 +87,23 @@ contract KlerosCaseFileTest is AccuracyFixture {
         claims.initiateAmendment(item);
         RevisionInput memory amended = content();
         amended.claimManifestCid = "amended";
+        amended.articleBodyCid = "rewritten";
+        amended.initialEvidenceCids[0] = "newsource";
         claims.finalizeAmendment(item, amended);
         manager.submitPreChallengeEvidence(item, EvidenceRef("afterwards", sha256("1")));
         CaseFile memory file = read(file(item, CHALLENGER, ReasonType.ScopeViolation));
         assertEq(file.claimURI, "/ipfs/amended");
-        string[] memory documents = new string[](2);
-        documents[0] = "/ipfs/counter";
-        documents[1] = "/ipfs/afterwards";
+        string[] memory documents = withClaimDocuments(4);
+        documents[1] = "/ipfs/newsource";
+        documents[2] = "/ipfs/rewritten";
+        documents[3] = "/ipfs/afterwards";
         assertEntries(file, documents);
         assertEntries(read(first), beforeAmendment());
     }
 
     function beforeAmendment() private pure returns (string[] memory documents) {
-        documents = new string[](2);
-        documents[0] = "/ipfs/counter";
-        documents[1] = "/ipfs/beforehand";
+        documents = withClaimDocuments(4);
+        documents[3] = "/ipfs/beforehand";
     }
 
     function testNeitherBystandersNorOtherChallengesCrowdOutTheEvidenceOfAParty() public {
@@ -101,23 +115,41 @@ contract KlerosCaseFileTest is AccuracyFixture {
             submit(id, BYSTANDER, "spam");
             submit(queued, CHALLENGER, "elsewhere");
         }
-        string[] memory documents = new string[](3 + shown);
-        documents[0] = "/ipfs/counter";
-        documents[1] = "/ipfs/beforehand";
-        documents[2] = "/ipfs/second";
-        for (uint256 i = 3; i < documents.length; ++i) {
+        uint256 beforeSpam = 5;
+        string[] memory documents = withClaimDocuments(beforeSpam + shown);
+        documents[3] = "/ipfs/beforehand";
+        documents[4] = "/ipfs/second";
+        for (uint256 i = beforeSpam; i < documents.length; ++i) {
             documents[i] = "/ipfs/spam";
         }
         assertEntries(read(id), documents);
+    }
+
+    function testAClaimWithMoreRecordsThanFitStillShowsItsFirstOnesAndItsArticle() public {
+        caseFile = new KlerosCaseFile(address(manager), address(claims), address(pools));
+        uint256 shown = caseFile.SHOWN_PER_GROUP();
+        RevisionInput memory many = content();
+        many.initialEvidenceCids = new string[](shown + 1);
+        for (uint256 i; i <= shown; ++i) {
+            many.initialEvidenceCids[i] = string.concat("record", vm.toString(i));
+        }
+        uint256 item = claims.createClaim{value: BOND}(poolId, many);
+        CaseFile memory file = read(file(item, CHALLENGER, ReasonType.Debunking));
+        string[] memory documents = new string[](shown + 2);
+        documents[0] = "/ipfs/counter";
+        for (uint256 i; i < shown; ++i) {
+            documents[i + 1] = string.concat("/ipfs/record", vm.toString(i));
+        }
+        documents[shown + 1] = "/ipfs/body";
+        assertEntries(file, documents);
     }
 
     function testEvidenceOfAnAuthorChallengingThemselvesIsShownOnce() public {
         caseFile = new KlerosCaseFile(address(manager), address(claims), address(pools));
         uint256 id = file(publish(), address(this), ReasonType.Debunking);
         submit(id, address(this), "both");
-        string[] memory documents = new string[](2);
-        documents[0] = "/ipfs/counter";
-        documents[1] = "/ipfs/both";
+        string[] memory documents = withClaimDocuments(4);
+        documents[3] = "/ipfs/both";
         assertEntries(read(id), documents);
     }
 
@@ -131,7 +163,7 @@ contract KlerosCaseFileTest is AccuracyFixture {
     function testAReferenceThatIsNoContentIdentifierLeadsNowhere() public {
         (, uint256 id) = open("Objection");
         submit(id, CHALLENGER, 'x","sender":"y');
-        assertEq(field(read(id), 2, "fileURI"), "/ipfs/not-a-content-identifier");
+        assertEq(field(read(id), 4, "fileURI"), "/ipfs/not-a-content-identifier");
     }
 
     function testFuzzAnObjectionReachesJurorsUnchanged(bytes32 word) public {

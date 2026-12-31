@@ -1,21 +1,21 @@
 {
-	"schema": "truth-post/pool-package/v1",
-	"slug": "civic-infrastructure",
-	"name": "Civic Infrastructure Monitor (Synthetic Local)",
-	"topicDescription": "Alternative synthetic pool with distinct staking, cadence, and relevance rubric parameters focused on fictional regional transit and utility projects.",
-	"claimTemplate": {
-		"version": 1,
-		"cid": "bafkreiend4oq6fw5crg2fzw74uhpymarfj5ny5u3b66mtdrrvy3lxyi5oy",
-		"contentHash": "0x8d1f1d0f16dd144da2e6dfe50efc30112a7adc769b0fbcc98e31ae36bbe11d76"
-	},
-	"evidencePolicy": {
-		"version": 1,
-		"cid": "bafkreicqawpbhos7a7hjh2kj5f5u6amet7rnlk57a366kgowroloodk2em",
-		"contentHash": "0x50059e13ba5f07ce93e949e97b4f01849fe2d5abbf06fde519d68b96e70d5a23"
-	},
-	"relevancePolicy": {
-		"version": 1,
-		"cid": "bafkreigzaea2gollbnikt3cqkeg36ejkznyhgqvihchp637vjmegveirba",
-		"contentHash": "0xd90101a3396b0b50a9ec50510dbf112acb707342a8388eff6ff54b086a911108"
-	}
+  "schema": "truth-post/pool-package/v1",
+  "slug": "civic-infrastructure",
+  "name": "Civic Infrastructure Monitor (Synthetic Local)",
+  "topicDescription": "Alternative synthetic pool with distinct staking, cadence, and relevance rubric parameters focused on fictional regional transit and utility projects.",
+  "claimTemplate": {
+    "version": 1,
+    "cid": "bafkreiend4oq6fw5crg2fzw74uhpymarfj5ny5u3b66mtdrrvy3lxyi5oy",
+    "contentHash": "0x8d1f1d0f16dd144da2e6dfe50efc30112a7adc769b0fbcc98e31ae36bbe11d76"
+  },
+  "evidencePolicy": {
+    "version": 1,
+    "cid": "bafkreihe2vy7ypxqpzr6jykbexizgilxv2vxe6f64bhqteladhhusk64y4",
+    "contentHash": "0xe4d571fc3ef07e63e4e14125d1932177aeab7278bee04f09916019cf492bdcc7"
+  },
+  "relevancePolicy": {
+    "version": 1,
+    "cid": "bafkreigzaea2gollbnikt3cqkeg36ejkznyhgqvihchp637vjmegveirba",
+    "contentHash": "0xd90101a3396b0b50a9ec50510dbf112acb707342a8388eff6ff54b086a911108"
+  }
 }

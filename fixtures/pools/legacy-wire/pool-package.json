@@ -1,21 +1,21 @@
 {
-	"schema": "truth-post/pool-package/v1",
-	"slug": "legacy-wire",
-	"name": "Legacy Wire Archive (Synthetic Deprecated Pool)",
-	"topicDescription": "Deprecated synthetic news pool superseded by Truth Post News to exercise successor-pool discovery and archival reading.",
-	"claimTemplate": {
-		"version": 1,
-		"cid": "bafkreifqryfwnswqfs346lw5q3shvp3lmlznay76wkhuoplrn56mtf2w34",
-		"contentHash": "0xb08e0b66cad02cb7cf2edd86e47abf6b62f2d063feb28f473d716f7cc99756df"
-	},
-	"evidencePolicy": {
-		"version": 1,
-		"cid": "bafkreibb25tdjzapqhv62dvsqca54fvhwketx6astzknryptec3tyuchxm",
-		"contentHash": "0x21d76634e40f81ebed0eb28081de16a7b2893bf8129e54d8e1f320b73c5047bb"
-	},
-	"relevancePolicy": {
-		"version": 1,
-		"cid": "bafkreid3lbsgh7dnxbwtqfagjuhq2fakw6fkdfgjzoy4ipyeaxbihujnai",
-		"contentHash": "0x7b586463fc6db86d3814064d0f0d140ab78aa194c9cbb1c43f0405c283d12d02"
-	}
+  "schema": "truth-post/pool-package/v1",
+  "slug": "legacy-wire",
+  "name": "Legacy Wire Archive (Synthetic Deprecated Pool)",
+  "topicDescription": "Deprecated synthetic news pool superseded by Truth Post News to exercise successor-pool discovery and archival reading.",
+  "claimTemplate": {
+    "version": 1,
+    "cid": "bafkreifqryfwnswqfs346lw5q3shvp3lmlznay76wkhuoplrn56mtf2w34",
+    "contentHash": "0xb08e0b66cad02cb7cf2edd86e47abf6b62f2d063feb28f473d716f7cc99756df"
+  },
+  "evidencePolicy": {
+    "version": 1,
+    "cid": "bafkreidpymfnjlx7lsqwqb7b5hn4twteo4jijyg442o6gdtippsiay7rva",
+    "contentHash": "0x6fc30ad4aeff5ca16807e1e9dbc9da64771284e0dce69de30e687be48063f1a8"
+  },
+  "relevancePolicy": {
+    "version": 1,
+    "cid": "bafkreid3lbsgh7dnxbwtqfagjuhq2fakw6fkdfgjzoy4ipyeaxbihujnai",
+    "contentHash": "0x7b586463fc6db86d3814064d0f0d140ab78aa194c9cbb1c43f0405c283d12d02"
+  }
 }

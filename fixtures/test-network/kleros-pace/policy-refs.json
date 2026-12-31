@@ -2,7 +2,7 @@
 	"slug": "truth-post-test-kleros-pace",
 	"name": "Truth Post Test News (Kleros Pace)",
 	"topicDescription": "News pool whose disputes go to Kleros's stable test court on the public test network. Its news, outlets and money are invented; automated participants use it to try out the protocol.",
-	"packageHash": "0x86bcede51bedab5f76caeca5b745802ba4dc318446659e37194dda57b28d46b0",
+	"packageHash": "0xf6aa01131cb12c9040ee99f602df52d1035ee901487949eb26cca38b0878c446",
 	"claimTemplate": {
 		"version": 1,
 		"cid": "bafkreibdkx5lbkyjzcdzkz5odgmo6cnae7hw6wd26wgndrxnoauotnuc64",
@@ -10,8 +10,8 @@
 	},
 	"evidencePolicy": {
 		"version": 1,
-		"cid": "bafkreigpokfemavgkfm2lfvkf4a23zbldjk5bngmmgdbbrxcoczh2scdxy",
-		"contentHash": "0xcf728a4602a65159a596aa2f01ade42b1a55d0b4cc618610c6e270b27d4843be"
+		"cid": "bafkreiey2vxodato3osfu7w4osuujh7uxojxy44rvum2xeaghdzbdkk22a",
+		"contentHash": "0x98d56ee1826edba45a7edc74a9449ff4bb937c7391ad19ab900638f211a95ad0"
 	},
 	"relevancePolicy": {
 		"version": 1,

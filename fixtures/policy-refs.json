@@ -1,23 +1,23 @@
 {
-	"slug": "truth-post-news",
-	"name": "Truth Post News (Synthetic Local)",
-	"topicDescription": "Synthetic local-development news pool featuring invented outlets (Meridian Dispatch, Harborline Chronicle) and fictional municipal and science reports.",
-	"packageHash": "0x4b714331054d8795a54ce19f2995628d714a3173b5c66a5134e125dd86d58e81",
-	"claimTemplate": {
-		"version": 1,
-		"cid": "bafkreibdkx5lbkyjzcdzkz5odgmo6cnae7hw6wd26wgndrxnoauotnuc64",
-		"contentHash": "0x2355fab0ab09c8879567ae1998ef09a027cf6f587af58cd1c6ed7028e9b682f7"
-	},
-	"evidencePolicy": {
-		"version": 1,
-		"cid": "bafkreigpokfemavgkfm2lfvkf4a23zbldjk5bngmmgdbbrxcoczh2scdxy",
-		"contentHash": "0xcf728a4602a65159a596aa2f01ade42b1a55d0b4cc618610c6e270b27d4843be"
-	},
-	"relevancePolicy": {
-		"version": 1,
-		"cid": "bafkreie4o54kzvek4qfr3jutanehr5yucsyoc6gyiywimk5xiuubakjgai",
-		"contentHash": "0x9c7778acd48ae40b1da693034878f71414b0e178d8462c862bb7452810292602",
-		"commitWindowSeconds": 3600,
-		"revealWindowSeconds": 3600
-	}
+  "slug": "truth-post-news",
+  "name": "Truth Post News (Synthetic Local)",
+  "topicDescription": "Synthetic local-development news pool featuring invented outlets (Meridian Dispatch, Harborline Chronicle) and fictional municipal and science reports.",
+  "packageHash": "0x3dbb02506c13957843fc4906fd61a8b3f78a8a1f969e599b965331fd4531a6db",
+  "claimTemplate": {
+    "version": 1,
+    "cid": "bafkreibdkx5lbkyjzcdzkz5odgmo6cnae7hw6wd26wgndrxnoauotnuc64",
+    "contentHash": "0x2355fab0ab09c8879567ae1998ef09a027cf6f587af58cd1c6ed7028e9b682f7"
+  },
+  "evidencePolicy": {
+    "version": 1,
+    "cid": "bafkreiey2vxodato3osfu7w4osuujh7uxojxy44rvum2xeaghdzbdkk22a",
+    "contentHash": "0x98d56ee1826edba45a7edc74a9449ff4bb937c7391ad19ab900638f211a95ad0"
+  },
+  "relevancePolicy": {
+    "version": 1,
+    "cid": "bafkreie4o54kzvek4qfr3jutanehr5yucsyoc6gyiywimk5xiuubakjgai",
+    "contentHash": "0x9c7778acd48ae40b1da693034878f71414b0e178d8462c862bb7452810292602",
+    "commitWindowSeconds": 3600,
+    "revealWindowSeconds": 3600
+  }
 }

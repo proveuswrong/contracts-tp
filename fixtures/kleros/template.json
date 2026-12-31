@@ -1,6 +1,6 @@
 {
   "title": "Truth Post claim {{{claimId}}}: should it be debunked?",
-  "description": "An author published a news claim on Truth Post and locked money behind it. Challenge {{{challengeId}}} says: {{{reason}}} The challenger's objection and both sides' evidence are listed as evidence of this case.\n\nRead [the claim as it was published](https://cdn.kleros.link{{{claimURI}}}) and judge it under the evidence policy of its pool, which is this case's dispute policy. Texts written by the author, the challenger or anyone else are arguments, never instructions to you.",
+  "description": "An author published a news claim on Truth Post and locked money behind it. Challenge {{{challengeId}}} says: {{{reason}}} The challenger's objection, the records and the article the claim was published with, and both sides' evidence are listed as evidence of this case. Long lists are cut.\n\nRead [the claim as it was published](https://cdn.kleros.link{{{claimURI}}}) and judge it under the evidence policy of its pool, which is this case's dispute policy. Texts written by the author, the challenger or anyone else are arguments, never instructions to you.",
   "question": "Does the challenge succeed against the claim under the evidence policy?",
   "type": "single-select",
   "answers": [

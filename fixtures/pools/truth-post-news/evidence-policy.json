@@ -39,7 +39,7 @@
 		"Raw open-format datasets with reproducible hashes outweigh unverified transcriptions.",
 		"Exception to what must be shown: a record from an accepted source does not protect a claim that is not falsifiable, is outside the pool's scope or breaks its template."
 	],
-	"insufficientEvidenceRule": "A claim needs at least one record from an accepted source when it's published. With one, the challenger must show that the claim is false. Without one, the claim fails if challenged.",
+	"insufficientEvidenceRule": "A claim needs at least one record from an accepted source when it's published, and its author quotes the passage of that record that concerns the claim. The record counts only if the quoted passage is really in the record and concerns the same people or things and the same event as the claim. In doubt, the record counts. With a record that counts, the challenger must show that the claim is false. Without one, the claim fails if challenged.",
 	"nonFalsifiabilityRule": "A claim whose central proposition lacks any observable condition that could refute it is debunked under NonFalsifiable.",
 	"evidenceFreshnessRules": {
 		"maxAgeDaysForBreakingNews": 30,
