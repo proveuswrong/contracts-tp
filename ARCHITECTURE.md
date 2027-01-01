@@ -15,12 +15,12 @@ This file is the map; invariants, boundary guarantees and rationale are in
 | Core mechanism | `contracts/src/core` | Challenges, curator stake, the pool jury-service budget, relevance rounds, appeals; application-neutral |
 | News profile | `contracts/src/truthpost` | The pool registry, the claim registry and the reputation ledger |
 | Releases | `contracts/src/release` | The permanent address of every module, which code each one runs until the power to change it ends, and the pause, emergency stop, deposit caps and protocol clock |
-| Token | `contracts/src/token` | The token curators stake, the tax on their fees that creates new tokens, the development fund it feeds at first, and the vault that keeps the stakes of every version of the protocol. None of it can change, and the safeguards do not reach it: no pause or stop holds it, and the deposit caps do not count its ether |
+| Token | `contracts/src/token` | The token curators stake, the faucet that gives some to owners of old Ethereum accounts, the tax on curator fees that creates new tokens, the development fund it feeds at first, and the vault that keeps the stakes of every version of the protocol. The faucet trusts nothing but the root of a tree over Ethereum's block hashes, set at its deployment (TOK-8). None of it can change, and the safeguards do not reach it: no pause or stop holds it, and the deposit caps do not count its ether |
 | Court adapter | `contracts/src/court` | The connection to Kleros v2, which decides accuracy disputes and collects their appeal funds. It takes disputes from one challenge manager only and returns every ruling to it. It names `KlerosCaseFile` of the news profile, which tells Kleros what to show jurors from the pool, the challenged revision of the claim and the challenge records |
 | Randomness | `contracts/src/randomness` | Verifiable random values bought from Chainlink, one per round |
 | Development adapters | `contracts/src/dev` | Mock arbitrator, test token, block-hash randomness |
 | Deployment | `contracts/script` | The local and the public test network deployments, and the pools built from the fixtures |
-| Fixtures | `fixtures` | Pool parameter profiles, the outside contracts of the public test network, the synthetic pool policies with their pinned references, and the template of the page Kleros shows jurors |
+| Fixtures | `fixtures` | Pool parameter profiles, the outside contracts of the public test network, the synthetic pool policies with their pinned references, the template of the page Kleros shows jurors, and recorded pasts of Ethereum accounts for the faucet's tests |
 | Protocol documents | `docs` | Requirement traceability, reconciliation of gaps, open questions, limitations and decisions |
 
 ## What talks to what

@@ -84,9 +84,10 @@ Nothing here is meant for a network where money has value.
 - `contracts/src/core`: the application-neutral curation mechanism.
 - `contracts/src/truthpost`: the news profile.
 - `contracts/src/court`: the adapter to the Kleros v2 court.
+- `contracts/src/token`: the token, its faucet, the tax that creates more of it and the vault for stakes.
 - `contracts/src/dev`: development-only adapters.
-- `fixtures`: the pool parameter profiles, the synthetic pool policies the deployment pins and the
-  template of the page Kleros shows jurors.
+- `fixtures`: the pool parameter profiles, the synthetic pool policies the deployment pins, the
+  template of the page Kleros shows jurors and recorded Ethereum accounts for the faucet's tests.
 
 ## Documents
 

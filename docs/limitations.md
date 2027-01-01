@@ -82,8 +82,15 @@ periods keep running while nobody can act here.
 
 ## The token
 
-The faucet and the Uniswap pool that `TruthToken` names are not built yet, so only development tokens exist. Once the
-release power ends, the tax waits in `CuratorTax` until someone forwards it to the stake vault, which is possible only
+The Uniswap pool that `TruthToken` names is not built yet, and no deployment includes the faucet, so only development
+tokens exist.
+
+The faucet counts accounts, not people: an owner of many old accounts can claim for each, and the work hardly slows a
+graphics card down (TOK-9). Wallets that are contracts cannot claim, since they do not sign or count transactions as the
+faucet reads them. An account's count also rises with each delegation it signs (EIP-7702), not only with transactions.
+Claims need proofs of old blocks, which only archive nodes give; they can refuse to, but cannot forge one.
+
+Once the release power ends, the tax waits in `CuratorTax` until someone forwards it to the stake vault, which is possible only
 while tokens count there. The vault then owes each stake ledger its part. `CuratorStakeLedger` cannot
 collect it or divide it among curators yet: a release has to add that before the power ends, or the ether stays in the
 vault (TOK-5, TOK-7).
