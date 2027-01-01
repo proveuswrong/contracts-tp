@@ -7,6 +7,8 @@ import {AdjudicationOutcome} from "../../src/core/challenge/IChallengeSubject.so
 import {ICuratorStakeLedger} from "../../src/core/relevance/ICuratorStakeLedger.sol";
 import {IOrdinaryRoundScheduler} from "../../src/core/relevance/IOrdinaryRoundScheduler.sol";
 import {IPoolBudgetCredit} from "../../src/core/interfaces/IPoolBudgetCredit.sol";
+import {IPoolBudgetLedger} from "../../src/core/relevance/IPoolBudgetLedger.sol";
+import {SponsorFund} from "../../src/core/relevance/SponsorFund.sol";
 import {IProtocolControls} from "../../src/core/interfaces/IProtocolControls.sol";
 import {TestUtilityToken} from "../../src/dev/TestUtilityToken.sol";
 import {IReleaseDirectory} from "../../src/release/IReleaseDirectory.sol";
@@ -227,6 +229,10 @@ contract SafeguardJourneysTest is ProtocolFixture {
         uint256 item = post(pool);
         uint256 leaving = post(pool);
         _stakeAs(backer);
+        IPoolBudgetLedger sponsored = IPoolBudgetLedger(modules.poolBudgetLedger);
+        uint256 topUp = 1 ether;
+        hoax(backer, topUp);
+        sponsored.credit{value: topUp}(pool, IPoolBudgetCredit.Inflow.TopUp);
         vm.prank(releaseGuardian);
         safeguards.pause();
 
@@ -248,6 +254,11 @@ contract SafeguardJourneysTest is ProtocolFixture {
 
         rule(file(item, challenger), AdjudicationOutcome.ChallengeFailed);
         withdraw(leaving);
+        vm.startPrank(backer);
+        sponsored.giveSponsorNotice(pool, sponsored.sponsorship(pool, backer).shares);
+        skip(SponsorFund.NOTICE_SECONDS);
+        assertEq(sponsored.withdrawSponsorship(pool, backer), topUp);
+        vm.stopPrank();
 
         vm.prank(releaseGuardian);
         vm.expectRevert(ISafeguards.NotAllowed.selector);

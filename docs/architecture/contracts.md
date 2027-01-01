@@ -64,7 +64,8 @@ escrow when the first qualifying proof is included and paid, once the proof wind
 reporter of the earliest registration with an accepted proof; a sealed registration is unique per
 (round, accused curator, seal), so one filed against the wrong curator never blocks the right one. `PoolBudgetLedger` holds only ETH: each pool's jury-service budget, fee
 reservations per jury, earned fees and the recipients' entitlements, paid to each recipient's
-current receiving address by anyone. `RelevanceEngine` runs every jury, ordinary or appeal, from
+current receiving address by anyone. `SponsorFund` tracks which part of a pool's budget its sponsors can
+take back, in shares, so that one step charges a round to all of them (RL-21). `RelevanceEngine` runs every jury, ordinary or appeal, from
 draft to issuance and committee settlement, and calls the appeal module at each issuance.
 Issuance fixes each fee's recipient and amount; permissionless settlement of a listed drafted
 curator moves the fee for all of its seats into the recipient's entitlement, so no loop over a

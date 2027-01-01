@@ -8,7 +8,8 @@ production readiness. Source abbreviations (FP, BP) and line citations (`L`) are
 ## Economics and incentives
 
 - Pool funding is voluntary. No protocol mechanism rewards sponsors, so ordinary relevance rounds
-  pause when no one funds the budget (BP L1087, L1089; RL-11).
+  pause when no one funds the budget (BP L1087, L1089; RL-11). Sponsors can also leave after giving
+  notice (RL-21), so a full budget today does not promise rounds later.
 - Stake splitting is not defended against beyond the aggregate deterrence of escalation and graduated
   slashing; more stake simply means more seats, weight and risk (BP L1252).
 - A timely, valid reveal shows participation, not research effort or accuracy, and the eligibility rule

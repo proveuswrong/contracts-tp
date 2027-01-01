@@ -5,10 +5,11 @@ import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol
 import {IRandomnessSource} from "../interfaces/IRandomnessSource.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
 import {IContestFeeSink} from "../appeals/IAppealChains.sol";
-import {IPoolBudgetLedger, PoolRewardBudget, EthTotals, CollectionResult} from "./IPoolBudgetLedger.sol";
+import {IPoolBudgetLedger, PoolRewardBudget, EthTotals, CollectionResult, Sponsorship} from "./IPoolBudgetLedger.sol";
 import {RelevanceParams} from "../PoolTypes.sol";
 import {RelevanceRules} from "./RelevanceRules.sol";
 import {NonReentrant} from "./NonReentrant.sol";
+import {SponsorFund} from "./SponsorFund.sol";
 import {PullPayment} from "../PullPayment.sol";
 
 /// @notice Pool ETH jury-service budgets. Anyone may credit a pool; only the wired round engine reserves,
@@ -17,7 +18,10 @@ import {PullPayment} from "../PullPayment.sol";
 /// payment goes to the owner's standing receiving address as resolved at execution, and a rejected transfer
 /// stays owed for a later retry. Each receiver call forwards `PullPayment.RECEIVER_CALL_GAS`, except a
 /// single-owner request triggered by that owner or its receiving address, which forwards all remaining gas.
+/// A top-up stays its sponsor's until a round spends it. Every other inflow is the pool's for good and is spent first.
 contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, Controlled {
+    using SponsorFund for SponsorFund.Fund;
+
     IPoolParams public immutable pools;
     address public immutable engine;
     address public immutable appeals;
@@ -26,6 +30,7 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
     struct Reservation {
         uint256 poolId;
         uint256 amount;
+        uint256 sponsorWei;
         bool opened;
     }
 
@@ -34,6 +39,7 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
     mapping(uint256 roundId => uint256 amount) private _earned;
     mapping(address owner => uint256 amount) private _entitlements;
     mapping(address owner => address receiver) private _receivers;
+    mapping(uint256 poolId => SponsorFund.Fund) private _sponsorFunds;
     EthTotals private _totals;
 
     error NotEngine();
@@ -43,6 +49,7 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
     error ReservationExists();
     error ExceedsReservation();
     error ExceedsEarned();
+    error WithdrawalRejected();
 
     modifier onlyEngine() {
         if (msg.sender != engine) revert NotEngine();
@@ -68,7 +75,28 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
         _totals.received += msg.value;
         _totals.unencumbered += msg.value;
         emit BudgetCredited(poolId, inflow, msg.sender, msg.value, pool.unencumberedWei);
+        if (inflow == Inflow.TopUp) {
+            uint256 shares = _sponsorFunds[poolId].pay(msg.sender, msg.value);
+            emit SponsorSharesIssued(poolId, msg.sender, msg.value, shares);
+        }
         _clearPauseIfFunded(poolId, pool);
+    }
+
+    function giveSponsorNotice(uint256 poolId, uint256 shares) external {
+        uint64 withdrawableFrom = _sponsorFunds[poolId].giveNotice(msg.sender, shares, _time());
+        emit SponsorNoticeGiven(poolId, msg.sender, shares, withdrawableFrom);
+    }
+
+    function withdrawSponsorship(uint256 poolId, address receiver) external nonReentrant returns (uint256 amount) {
+        uint256 shares;
+        (shares, amount) = _sponsorFunds[poolId].withdraw(msg.sender, _time());
+        PoolRewardBudget storage pool = _budgets[poolId];
+        pool.unencumberedWei -= amount;
+        pool.lastDebitedAt = uint64(_time());
+        _totals.unencumbered -= amount;
+        _totals.paid += amount;
+        emit SponsorshipWithdrawn(poolId, msg.sender, receiver, shares, amount, pool.unencumberedWei);
+        if (!PullPayment.tryPay(receiver, amount, false)) revert WithdrawalRejected();
     }
 
     function setReceivingAddress(address receiver) external {
@@ -132,6 +160,8 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
         Reservation storage held = _reservations[juryId];
         released = held.amount;
         held.amount = 0;
+        _sponsorFunds[held.poolId].release(held.sponsorWei);
+        held.sponsorWei = 0;
         PoolRewardBudget storage pool = _budgets[held.poolId];
         pool.reservedWei -= released;
         pool.unencumberedWei += released;
@@ -162,6 +192,23 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
         return _budgets[poolId];
     }
 
+    function sponsorship(uint256 poolId, address sponsor) external view returns (Sponsorship memory) {
+        SponsorFund.Fund storage fund = _sponsorFunds[poolId];
+        SponsorFund.Holding memory held = fund.holding(sponsor);
+        return Sponsorship({
+            shares: held.shares,
+            withdrawableWei: fund.worth(held.shares),
+            noticedShares: held.noticedShares,
+            withdrawableFrom: held.withdrawableFrom,
+            withdrawableUntil: SponsorFund.withdrawableUntil(held)
+        });
+    }
+
+    function sponsorFund(uint256 poolId) external view returns (uint256 freeWei, uint256 reservedWei, uint256 shares) {
+        SponsorFund.Fund storage fund = _sponsorFunds[poolId];
+        return (fund.freeWei, fund.reservedWei, fund.shares);
+    }
+
     function reservation(uint256 juryId) external view returns (uint256 poolId, uint256 amount) {
         Reservation storage held = _reservations[juryId];
         return (held.poolId, held.amount);
@@ -188,6 +235,7 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
         Reservation storage held = _reservations[juryId];
         if (amount > held.amount) revert ExceedsReservation();
         poolId = held.poolId;
+        held.sponsorWei -= _sponsorFunds[poolId].spend(amount, held.amount - held.sponsorWei);
         held.amount -= amount;
         _budgets[poolId].reservedWei -= amount;
         _budgets[poolId].lastDebitedAt = uint64(_time());
@@ -206,6 +254,8 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
         held.poolId = poolId;
         held.amount = amount;
         PoolRewardBudget storage pool = _budgets[poolId];
+        SponsorFund.Fund storage fund = _sponsorFunds[poolId];
+        held.sponsorWei = fund.reserve(amount, pool.unencumberedWei - fund.freeWei);
         pool.unencumberedWei -= amount;
         pool.reservedWei += amount;
         pool.lastDebitedAt = uint64(_time());

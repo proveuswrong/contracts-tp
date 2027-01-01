@@ -24,6 +24,16 @@ struct EthTotals {
     uint256 randomness;
 }
 
+/// @notice `withdrawableWei` is what all of the sponsor's shares would pay now. A notice can be used from
+/// `withdrawableFrom` until just before `withdrawableUntil`; both are zero without one.
+struct Sponsorship {
+    uint256 shares;
+    uint256 withdrawableWei;
+    uint256 noticedShares;
+    uint256 withdrawableFrom;
+    uint256 withdrawableUntil;
+}
+
 enum CollectionResult {
     NothingOwed,
     Paid,
@@ -36,6 +46,16 @@ enum CollectionResult {
 interface IPoolBudgetLedger is IPoolBudgetCredit, IRandomnessBuyer {
     event BudgetCredited(
         uint256 indexed poolId, Inflow inflow, address indexed from, uint256 amount, uint256 unencumberedAfter
+    );
+    event SponsorSharesIssued(uint256 indexed poolId, address indexed sponsor, uint256 amount, uint256 shares);
+    event SponsorNoticeGiven(uint256 indexed poolId, address indexed sponsor, uint256 shares, uint64 withdrawableFrom);
+    event SponsorshipWithdrawn(
+        uint256 indexed poolId,
+        address indexed sponsor,
+        address receiver,
+        uint256 shares,
+        uint256 amount,
+        uint256 unencumberedAfter
     );
     event FeeReserved(uint256 indexed poolId, uint256 indexed juryId, uint256 amount, uint256 unencumberedAfter);
     event OrdinaryReservationUnfunded(uint256 indexed poolId, uint256 required, uint256 unencumbered);
@@ -53,10 +73,18 @@ interface IPoolBudgetLedger is IPoolBudgetCredit, IRandomnessBuyer {
     event EntitlementCollected(address indexed owner, address indexed receiver, address indexed caller, uint256 amount);
     event CollectionRejected(address indexed owner, address indexed receiver, address indexed caller, uint256 amount);
 
+    /// @notice Announces a withdrawal of `shares`, replacing the caller's earlier notice; zero cancels it. The ether
+    /// keeps paying rounds meanwhile.
+    function giveSponsorNotice(uint256 poolId, uint256 shares) external;
+    /// @notice Pays the noticed shares' part of the sponsors' unreserved ether, also during a pause. Shares for the
+    /// reserved part stay with the sponsor and need a new notice.
+    function withdrawSponsorship(uint256 poolId, address receiver) external returns (uint256 amount);
     function setReceivingAddress(address receiver) external;
     function collect(address[] calldata owners) external returns (CollectionResult[] memory);
 
     function budget(uint256 poolId) external view returns (PoolRewardBudget memory);
+    function sponsorship(uint256 poolId, address sponsor) external view returns (Sponsorship memory);
+    function sponsorFund(uint256 poolId) external view returns (uint256 freeWei, uint256 reservedWei, uint256 shares);
     function reservation(uint256 juryId) external view returns (uint256 poolId, uint256 amount);
     function earnedUnassigned(uint256 roundId) external view returns (uint256);
     function entitlement(address owner) external view returns (uint256);

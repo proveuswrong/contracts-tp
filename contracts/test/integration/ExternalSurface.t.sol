@@ -48,8 +48,8 @@ contract ExternalSurfaceTest is ProtocolFixture {
             ),
             Deployed(
                     modules.poolBudgetLedger,
-                    "assignFee,buyRandomness,collect,credit,earnFromReservation,receiveContestFeeShare,releaseReservation,"
-                    "reserveOrdinary,reserveUpTo,setReceivingAddress"
+                    "assignFee,buyRandomness,collect,credit,earnFromReservation,giveSponsorNotice,receiveContestFeeShare,releaseReservation,"
+                    "reserveOrdinary,reserveUpTo,setReceivingAddress,withdrawSponsorship"
                 ),
             Deployed(
                 modules.relevanceEngine,

@@ -82,6 +82,8 @@ To change a term, edit `docs/internal-glossary.source.md` and run `node docs/int
 | Service budget | A pool's ether for service fees and random values, as {{PoolRewardBudget}}. The website says budget. |
 | Reservation | The part of a budget set aside for one jury, from {{reservation}}. |
 | Unencumbered | The part of a budget no jury has reserved, {{PoolRewardBudget.unencumberedWei}}. |
+| Sponsor | An account that topped up a budget and can take back its part of what rounds have neither spent nor reserved, as {{Sponsorship}}. |
+| Notice | How long ahead a sponsor announces a withdrawal: {{=NOTICE_SECONDS}}. |
 | Service fee | {{RelevanceParams.ethFeePerSeatWei}} for each valid seat of an issued round. A proved leak sends it to the reporter. The website says curator pay. |
 | Receiving address | Where permissionless collection pays an account. Fees and appeals each keep their own. |
 | Pool token balance | Utility tokens forfeited to a pool, from {{poolTokenBalance}}. No rule spends them. The website says kept tokens. |
