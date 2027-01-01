@@ -82,8 +82,13 @@ periods keep running while nobody can act here.
 
 ## The token
 
-The Uniswap pool that `TruthToken` names is not built yet, and no deployment includes the faucet, so only development
-tokens exist.
+No deployment includes the faucet, `TokenLaunch` or the Uniswap pool yet, so only development tokens exist. The pool keeper's
+tests against Uniswap need a network and are skipped unless `ARBITRUM_SEPOLIA_RPC_URL` names one.
+
+The Uniswap pool starts with tokens only, so nobody can sell before someone has bought. Every batch after the first needs Uniswap's price record
+of the last `PoolKeeper.AVERAGE_SECONDS`. Someone who trades very often can push older prices out of it and delay batches, until anyone pays
+for a longer record and that has filled. While the pool holds few tokens, little ether lifts the price far. Whoever keeps it there longer
+than that makes the next batch start as high, and risks that others sell to them meanwhile. Nothing else in the protocol reads the pool's price, which is easy to move.
 
 The faucet counts accounts, not people: an owner of many old accounts can claim for each, and the work hardly slows a
 graphics card down (TOK-9). Wallets that are contracts cannot claim, since they do not sign or count transactions as the

@@ -90,5 +90,6 @@ To change a term, edit `docs/internal-glossary.source.md` and run `node docs/int
 | New tokens | What {{CuratorTax}} creates for a round's service fees. The committee shares them with the lost stake of its round. |
 | Faucet claim | One grant of tokens from {{Faucet}} to the receiver an eligible Ethereum account names. Not a claim authors publish. |
 | Moment | An Ethereum account at one past block, with its proof, as {{Moment}}. |
+| Batch | Tokens {{PoolKeeper}} puts up for sale on Uniswap at once. |
 | Receiving address | Where permissionless collection pays an account. Fees and appeals each keep their own. |
 | Pool token balance | Lost stake that was not shared among curators, from {{poolTokenBalance}}. No rule spends them. The website says kept tokens. |

@@ -2,9 +2,12 @@
 	"chainId": 421614,
 	"sources": [
 		"https://github.com/kleros/kleros-v2/blob/dev/contracts/README.md",
-		"https://docs.chain.link/vrf/v2-5/supported-networks"
+		"https://docs.chain.link/vrf/v2-5/supported-networks",
+		"https://docs.uniswap.org/contracts/v3/reference/deployments/arbitrum-deployments"
 	],
 	"chainlinkWrapper": "0x29576aB8152A09b9DC634804e4aDE73dA1f3a3CC",
+	"uniswapV3Factory": "0x248AB79Bbb9bC29bB72f7Cd42F17e054Fc40188e",
+	"wrappedEther": "0x980B62Da83eFf3D4576C647993b0c1D7faf17c73",
 	"stableCourt": {
 		"name": "Kleros v2 test network",
 		"core": "0xE8442307d36e9bf6aB27F1A009F95CE8E11C3479",

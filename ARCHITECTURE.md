@@ -15,7 +15,7 @@ This file is the map; invariants, boundary guarantees and rationale are in
 | Core mechanism | `contracts/src/core` | Challenges, curator stake, the pool jury-service budget, relevance rounds, appeals; application-neutral |
 | News profile | `contracts/src/truthpost` | The pool registry, the claim registry and the reputation ledger |
 | Releases | `contracts/src/release` | The permanent address of every module, which code each one runs until the power to change it ends, and the pause, emergency stop, deposit caps and protocol clock |
-| Token | `contracts/src/token` | The token curators stake, the faucet that gives some to owners of old Ethereum accounts, the tax on curator fees that creates new tokens, the development fund it feeds at first, and the vault that keeps the stakes of every version of the protocol. The faucet trusts nothing but the root of a tree over Ethereum's block hashes, set at its deployment (TOK-8). None of it can change, and the safeguards do not reach it: no pause or stop holds it, and the deposit caps do not count its ether |
+| Token | `contracts/src/token` | The token curators stake, the faucet that gives some to owners of old Ethereum accounts, the keeper that sells others on Uniswap, the tax on curator fees that creates new tokens, the development fund it feeds at first, and the vault that keeps the stakes of every version of the protocol. The faucet trusts nothing but the root of a tree over Ethereum's block hashes, set at its deployment (TOK-8). None of it can change, and the safeguards do not reach it: no pause or stop holds it, and the deposit caps do not count its ether |
 | Court adapter | `contracts/src/court` | The connection to Kleros v2, which decides accuracy disputes and collects their appeal funds. It takes disputes from one challenge manager only and returns every ruling to it. It names `KlerosCaseFile` of the news profile, which tells Kleros what to show jurors from the pool, the challenged revision of the claim and the challenge records |
 | Randomness | `contracts/src/randomness` | Verifiable random values bought from Chainlink, one per round |
 | Development adapters | `contracts/src/dev` | Mock arbitrator, test token, block-hash randomness |
@@ -25,8 +25,8 @@ This file is the map; invariants, boundary guarantees and rationale are in
 
 ## What talks to what
 
-The contracts depend on two services outside the protocol: the court for rulings and Chainlink for the
-random value each draw waits for. The core never imports from the news profile; an
+The contracts call three services outside the protocol: the court for rulings, Chainlink for the random value
+each draw waits for, and Uniswap for the token's pool, whose price nothing else here reads. The core never imports from the news profile; an
 application plugs in through the interfaces in `contracts/src/core/interfaces`. The development
 adapters are never a dependency of the other two.
 
@@ -99,7 +99,11 @@ hold.
   pool's budget pays or, for an appeal, the money raised for it. A pool sets the most a value may cost, and
   a pool whose smallest contest could not pay it for `MAX_FAILED_DRAWS` draws is refused (RL-17 and RL-18).
 - After a first grant to the Uniswap pool, new `TruthToken`s appear only for a faucet claim or for curator fees whose tax was
-  paid, and the token itself limits how many. Development deployments use a version of it that anyone can mint.
+  paid, and the token itself limits how many. `TokenLaunch` creates the token, its pool and
+  the first batch in one transaction, and fails if someone opened the pool before, so its price is
+  never someone else's (TOK-12). What the keeper puts into the pool
+  only buyers can take out, and its trading fees can be collected only while the release power lasts (TOK-10, TOK-11). Development deployments use
+  a version of the token that anyone can mint.
   An ordinary round reserves the tax with its fees and pays it only if it issues a score (TOK-1 to TOK-3 in
   `docs/decisions/token.md`). Until the release power ends, its owner says who may pay and how many tokens they get, and
   the tax feeds the development fund. Then the last rate stays, anyone may pay, and anyone can
