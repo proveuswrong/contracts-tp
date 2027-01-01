@@ -13,7 +13,7 @@ import {KlerosCaseFile} from "../src/truthpost/KlerosCaseFile.sol";
 import {IPoolRegistry} from "../src/truthpost/PoolRegistryApi.sol";
 import {CourtChoice, TestNetworkPool, testNetworkPool} from "./NewsPool.sol";
 import {DeploymentRecord, RecordWriter} from "./RecordWriter.sol";
-import {Addresses, DeploymentTerms, Wiring} from "./Wiring.sol";
+import {Addresses, DEVELOPMENT_STAKE_WAIT, DeploymentTerms, Wiring} from "./Wiring.sol";
 
 using stdJson for string;
 
@@ -57,7 +57,8 @@ contract DeployTestNetwork is Script, Wiring, RecordWriter {
             randomness,
             DeploymentTerms(
                 ReleaseTerms(sender, guardian, RELEASE_WAIT, block.timestamp + RELEASE_POWER),
-                DepositCaps({etherWei: TOTAL_ETHER_CAP, bondWei: BOND_CAP, stake: NO_CAP})
+                DepositCaps({etherWei: TOTAL_ETHER_CAP, bondWei: BOND_CAP, stake: NO_CAP}),
+                DEVELOPMENT_STAKE_WAIT
             )
         );
         address caseFile = address(

@@ -10,6 +10,7 @@ import {TicketOrder} from "./RelevanceTypes.sol";
 import {TicketShuffle} from "./TicketShuffle.sol";
 import {RelevanceRules} from "./RelevanceRules.sol";
 import {NonReentrant} from "./NonReentrant.sol";
+import {WaitingDeposit, WaitingStake} from "./WaitingStake.sol";
 
 /// @notice Curator utility-token stakes per pool. Only the wired round engine may lock, release, confiscate or
 /// assign; curators deposit, withdraw unlocked balance at any time and exit once no round lock remains.
@@ -19,10 +20,12 @@ import {NonReentrant} from "./NonReentrant.sol";
 contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
     using CheckedTransfer for ITransferToken;
     using SeatTicketTree for SeatTicketTree.Tree;
+    using WaitingStake for WaitingStake.Queue;
 
     ITransferToken public immutable token;
     IPoolParams public immutable pools;
     address public immutable engine;
+    uint256 public immutable waitSeconds;
 
     struct Pool {
         uint256 deposited;
@@ -33,6 +36,7 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         mapping(address curator => uint256 slot) slotOf;
         mapping(address curator => CuratorStake stake) stakes;
         mapping(address curator => uint256 amount) rewards;
+        mapping(address curator => WaitingStake.Queue) waiting;
     }
 
     mapping(uint256 poolId => Pool) private _pools;
@@ -46,6 +50,8 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
     error UnknownPool();
     error ZeroAmount();
     error NotActive();
+    error NothingToActivate();
+    error WaitTooLong();
     error ExceedsUnlocked();
     error LocksOutstanding();
     error PoolStakeBoundExceeded();
@@ -56,12 +62,18 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         _;
     }
 
-    constructor(ITransferToken token_, IPoolParams pools_, address engine_, IProtocolControls controls_)
-        Controlled(controls_)
-    {
+    constructor(
+        ITransferToken token_,
+        IPoolParams pools_,
+        address engine_,
+        uint256 waitSeconds_,
+        IProtocolControls controls_
+    ) Controlled(controls_) {
+        if (waitSeconds_ > RelevanceRules.MAX_DURATION_SECONDS) revert WaitTooLong();
         token = token_;
         pools = pools_;
         engine = engine_;
+        waitSeconds = waitSeconds_;
     }
 
     function deposit(uint256 poolId, uint256 amount) external nonReentrant {
@@ -79,14 +91,28 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         token.pull(msg.sender, address(this), amount);
         _totals.received += amount;
         controls.requireStakeWelcome(_totals.received - _totals.paidOut);
+        uint256 countsFrom = _time() + waitSeconds;
+        pool.waiting[msg.sender].add(amount, countsFrom);
+        stake.waiting += amount;
         _setDeposited(poolId, msg.sender, stake.deposited + amount);
-        emit StakeDeposited(poolId, msg.sender, stake.stakeId, amount, stake.deposited);
+        emit StakeDeposited(poolId, msg.sender, stake.stakeId, amount, stake.deposited, countsFrom);
+    }
+
+    function activate(uint256 poolId, address curator, uint256 maxDeposits) external nonReentrant {
+        Pool storage pool = _pools[poolId];
+        CuratorStake storage stake = pool.stakes[curator];
+        uint256 amount = pool.waiting[curator].takeDue(_time(), maxDeposits);
+        if (amount == 0) revert NothingToActivate();
+        stake.waiting -= amount;
+        _updateTickets(poolId, curator);
+        emit StakeActivated(poolId, curator, stake.stakeId, amount);
     }
 
     function withdraw(uint256 poolId, uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
         CuratorStake storage stake = _activeStake(poolId, msg.sender);
         if (amount > _unlocked(stake)) revert ExceedsUnlocked();
+        _takeWaiting(poolId, msg.sender, RelevanceRules.min(amount, stake.waiting));
         _setDeposited(poolId, msg.sender, stake.deposited - amount);
         _payOut(msg.sender, amount);
         emit StakeWithdrawn(poolId, msg.sender, stake.stakeId, amount, stake.deposited);
@@ -96,6 +122,7 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         CuratorStake storage stake = _activeStake(poolId, msg.sender);
         if (stake.locked != 0) revert LocksOutstanding();
         uint256 amount = stake.deposited;
+        _takeWaiting(poolId, msg.sender, stake.waiting);
         _setDeposited(poolId, msg.sender, 0);
         stake.status = StakeStatus.Exited;
         if (amount > 0) {
@@ -229,6 +256,10 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         return _pools[poolId].stakes[curator];
     }
 
+    function waitingDeposits(uint256 poolId, address curator) external view returns (WaitingDeposit[] memory) {
+        return _pools[poolId].waiting[curator].list();
+    }
+
     function available(uint256 poolId, address curator) external view returns (uint256) {
         return _unlocked(_pools[poolId].stakes[curator]);
     }
@@ -290,6 +321,8 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         if (amount == 0) return;
         CuratorStake storage stake = _pools[poolId].stakes[curator];
         stake.lastSlashedAt = uint64(_time());
+        uint256 unlockedAfter = _unlocked(stake) - amount;
+        if (stake.waiting > unlockedAfter) _takeWaiting(poolId, curator, stake.waiting - unlockedAfter);
         _setDeposited(poolId, curator, stake.deposited - amount);
     }
 
@@ -299,7 +332,19 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         pool.deposited = pool.deposited + deposited - stake.deposited;
         _totals.deposited = _totals.deposited + deposited - stake.deposited;
         stake.deposited = deposited;
-        uint256 tickets = deposited / pools.relevanceParams(poolId).seatSize;
+        _updateTickets(poolId, curator);
+    }
+
+    function _takeWaiting(uint256 poolId, address curator, uint256 amount) private {
+        Pool storage pool = _pools[poolId];
+        pool.waiting[curator].takeNewest(amount);
+        pool.stakes[curator].waiting -= amount;
+    }
+
+    function _updateTickets(uint256 poolId, address curator) private {
+        Pool storage pool = _pools[poolId];
+        CuratorStake storage stake = pool.stakes[curator];
+        uint256 tickets = (stake.deposited - stake.waiting) / pools.relevanceParams(poolId).seatSize;
         uint256 slot = pool.slotOf[curator];
         if (slot == 0) {
             if (tickets == 0) return;
@@ -315,7 +360,7 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
 
     function _lockSeat(uint256 poolId, uint256 roundId, address curator, uint256 seatSize) private returns (bool) {
         CuratorStake storage stake = _pools[poolId].stakes[curator];
-        bool fundable = stake.status == StakeStatus.Active && _unlocked(stake) >= seatSize;
+        bool fundable = stake.status == StakeStatus.Active && _unlocked(stake) >= stake.waiting + seatSize;
         if (!fundable) return false;
         stake.locked += seatSize;
         _roundLocks[roundId][curator] += seatSize;

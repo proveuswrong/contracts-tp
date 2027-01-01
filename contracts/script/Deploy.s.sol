@@ -9,13 +9,14 @@ import {noCaps} from "../src/release/ISafeguards.sol";
 import {BlockhashRandomness} from "../src/dev/BlockhashRandomness.sol";
 import {MockArbitrator} from "../src/dev/MockArbitrator.sol";
 import {DeploymentRecord, RecordWriter} from "./RecordWriter.sol";
-import {Addresses, DeploymentTerms, MOCK_ARBITRATION_FEE, Wiring} from "./Wiring.sol";
+import {Addresses, DEVELOPMENT_STAKE_WAIT, DeploymentTerms, MOCK_ARBITRATION_FEE, Wiring} from "./Wiring.sol";
 
 contract Deploy is Script, Wiring, RecordWriter {
     string private constant REFERENCE = "reference";
     string private constant DEVELOPMENT = "development";
     uint256 private constant RELEASE_WAIT = 2 days;
     uint256 private constant RELEASE_POWER = 540 days;
+    uint256 private constant REFERENCE_STAKE_WAIT = 7 days;
 
     function run() external {
         require(block.chainid == getChain("anvil").chainId, "Development adapters require local Anvil");
@@ -31,7 +32,9 @@ contract Deploy is Script, Wiring, RecordWriter {
             msg.sender,
             address(new BlockhashRandomness()),
             DeploymentTerms(
-                ReleaseTerms(msg.sender, msg.sender, RELEASE_WAIT, block.timestamp + RELEASE_POWER), noCaps()
+                ReleaseTerms(msg.sender, msg.sender, RELEASE_WAIT, block.timestamp + RELEASE_POWER),
+                noCaps(),
+                development ? DEVELOPMENT_STAKE_WAIT : REFERENCE_STAKE_WAIT
             )
         );
         uint256 poolId = IPoolRegistry(a.poolRegistry)

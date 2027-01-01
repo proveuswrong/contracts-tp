@@ -44,12 +44,18 @@ abstract contract RelevanceFixture is ProtocolFixture {
         ordinaryLock = RelevanceRules.seatWeight(config.relevance.roundTargetSize, config.relevance.seatSize);
     }
 
-    function stake(address actor, uint256 units) internal {
+    function deposit(address actor, uint256 units) internal {
         token.mint(actor, units);
         vm.startPrank(actor);
         token.approve(address(stakes), units);
         stakes.deposit(pool, units);
         vm.stopPrank();
+    }
+
+    function stake(address actor, uint256 units) internal {
+        deposit(actor, units);
+        vm.warp(vm.getBlockTimestamp() + stakes.waitSeconds());
+        stakes.activate(pool, actor, 1);
         vm.roll(vm.getBlockNumber() + 1);
     }
 

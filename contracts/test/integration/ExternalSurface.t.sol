@@ -43,7 +43,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
             ),
             Deployed(
                 modules.stakeLedger,
-                "assignPenaltyShare,claimRewards,collectCoherencePenalty,confiscateForLeak,"
+                "activate,assignPenaltyShare,claimRewards,collectCoherencePenalty,confiscateForLeak,"
                 "creditCommitteeRemainder,deposit,drawSeats,exit,forfeitLock,payLeakPenalty,releaseLock,withdraw"
             ),
             Deployed(

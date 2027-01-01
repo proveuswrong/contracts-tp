@@ -99,6 +99,9 @@ hold.
   a pool whose smallest contest could not pay it for `MAX_FAILED_DRAWS` draws is refused (RL-17 and RL-18).
 - Sponsors can take back what rounds have neither spent nor reserved, after giving notice. Rounds reserve a pool's own
   income first, and then cost every sponsor the same proportion (RL-21).
+- New stake cannot be drawn or back a seat until it has waited for a term of the deployment and someone has
+  activated it, so curators and sponsors see it coming. So that a penalty never has to go through an
+  unbounded list, a curator has few separate waiting deposits, and one more restarts the newest one's wait (RL-24).
 - A large jury is drawn over several calls, which anyone may send. The first fixes the random order, and
   the draw then goes on whatever the randomness deadline or the item does. Stake not yet locked for a seat stays free to move in
   between (RL-22). A jury has a largest size: no pool may ask for more, and a ruling whose appeal would need more is final.

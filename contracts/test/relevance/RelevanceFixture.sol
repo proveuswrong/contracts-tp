@@ -227,7 +227,7 @@ abstract contract RelevanceFixture is Test {
         uint256 nonce = vm.getNonce(address(this));
         address engineAt = vm.computeCreateAddress(address(this), nonce + ENGINE_DEPLOY_INDEX);
         address schedulerAt = vm.computeCreateAddress(address(this), nonce + SCHEDULER_DEPLOY_INDEX);
-        stakes = new CuratorStakeLedger(ITransferToken(address(token)), pools, engineAt, controls);
+        stakes = new CuratorStakeLedger(ITransferToken(address(token)), pools, engineAt, stakeWaitSeconds(), controls);
         budget = new PoolBudgetLedger(pools, engineAt, address(appeals), address(0), controls);
         engine = new RelevanceEngine(
             pools,
@@ -245,6 +245,10 @@ abstract contract RelevanceFixture is Test {
         vm.deal(address(appeals), 100 ether);
     }
 
+    function stakeWaitSeconds() internal pure virtual returns (uint256) {
+        return 0;
+    }
+
     function stake(address curator, uint256 amount) internal {
         stakeIn(POOL, curator, amount);
     }
@@ -255,6 +259,7 @@ abstract contract RelevanceFixture is Test {
         token.approve(address(stakes), amount);
         stakes.deposit(poolId, amount);
         vm.stopPrank();
+        if (stakeWaitSeconds() == 0) stakes.activate(poolId, curator, 1);
     }
 
     function oneReservation() internal view returns (uint256) {

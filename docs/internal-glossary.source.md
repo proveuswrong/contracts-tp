@@ -42,7 +42,8 @@ To change a term, edit `docs/internal-glossary.source.md` and run `node docs/int
 | Term | Meaning |
 |---|---|
 | Seat size | {{RelevanceParams.seatSize}}: the stake one seat locks, and the stake that gives one ticket. |
-| Ticket | One entry in the draw. A curator has as many as whole seat sizes in the deposit, locked or not. |
+| Ticket | One entry in the draw. A curator has as many as whole seat sizes in the deposit, locked or not, but without its waiting stake. |
+| Waiting stake | {{CuratorStake.waiting}}: deposits that have not yet waited {{waitSeconds}} or that nobody has activated since with {{activate}}. |
 | Snapshot | The block before a round opened, {{Timetable.snapshotBlock}}. The draft draws from the tickets of that block. |
 | Jury | One ordinary round, or one appeal level with all its attempts. It holds the reservation of fees. |
 | Attempt | A round seen as one try of its jury. An appeal jury retries with {{retryJury}}, and is abandoned after {{=MAX_FAILED_DRAWS}} attempts that could not be drawn, or once a retry finds that the appeal's money cannot cover both the jury's full fees and {{RelevanceParams.maxRandomnessFeeWei}}. |

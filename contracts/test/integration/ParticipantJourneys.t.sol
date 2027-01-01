@@ -60,7 +60,7 @@ contract ParticipantJourneysTest is RelevanceFixture {
 
     function test_leavingThePoolReleasesNoAppealContribution() public {
         (,, uint256 level) = ordinaryRuling();
-        stake(backer, ordinaryLock);
+        deposit(backer, ordinaryLock);
         uint256 contribution = fund(level, LOW, backer, appeals.level(level).positionTargetWei);
         vm.startPrank(backer);
         stakes.exit(pool);

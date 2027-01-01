@@ -9,6 +9,8 @@ import {DepositCaps} from "../src/release/ISafeguards.sol";
 /// @dev The fee of the mock arbitrator, which local deployments and tests share.
 uint256 constant MOCK_ARBITRATION_FEE = 0.005 ether;
 
+uint256 constant DEVELOPMENT_STAKE_WAIT = 10 minutes;
+
 struct Addresses {
     address releaseDirectory;
     address safeguards;
@@ -28,6 +30,7 @@ struct Addresses {
 struct DeploymentTerms {
     ReleaseTerms release;
     DepositCaps caps;
+    uint256 stakeWaitSeconds;
 }
 
 /// @dev Deploys everything with predicted addresses, so constructors can refer to one another. The first pass only
@@ -75,7 +78,9 @@ abstract contract Wiring is CommonBase, StdCheatsSafe {
             pass, "ChallengeManager", abi.encode(a.poolRegistry, a.claimRegistry, a.poolBudgetLedger, a.safeguards)
         );
         a.stakeLedger = module(
-            pass, "CuratorStakeLedger", abi.encode(a.utilityToken, a.poolRegistry, a.relevanceEngine, a.safeguards)
+            pass,
+            "CuratorStakeLedger",
+            abi.encode(a.utilityToken, a.poolRegistry, a.relevanceEngine, terms.stakeWaitSeconds, a.safeguards)
         );
         a.poolBudgetLedger = module(
             pass,

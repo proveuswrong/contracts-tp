@@ -54,9 +54,13 @@ abstract contract ProtocolFixture is Test, Wiring {
         vm.deal(backer, ACTOR_FUNDS);
     }
 
+    uint256 internal constant STAKE_WAIT = 7 days;
+
     function deploymentTerms() internal view returns (DeploymentTerms memory) {
         return DeploymentTerms(
-            ReleaseTerms(releaseOwner, releaseGuardian, RELEASE_WAIT, block.timestamp + RELEASE_POWER), noCaps()
+            ReleaseTerms(releaseOwner, releaseGuardian, RELEASE_WAIT, block.timestamp + RELEASE_POWER),
+            noCaps(),
+            STAKE_WAIT
         );
     }
 
