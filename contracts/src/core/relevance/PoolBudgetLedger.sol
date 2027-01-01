@@ -204,6 +204,10 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
         });
     }
 
+    function sponsorNoticeSeconds() external pure returns (uint256) {
+        return SponsorFund.NOTICE_SECONDS;
+    }
+
     function sponsorFund(uint256 poolId) external view returns (uint256 freeWei, uint256 reservedWei, uint256 shares) {
         SponsorFund.Fund storage fund = _sponsorFunds[poolId];
         return (fund.freeWei, fund.reservedWei, fund.shares);

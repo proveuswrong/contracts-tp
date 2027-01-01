@@ -109,6 +109,7 @@ contract SponsorWithdrawalsTest is RelevanceFixture {
 
         uint256 half = budget.sponsorship(POOL, alice).shares / 2;
         budget.giveSponsorNotice(POOL, half);
+        assertEq(budget.sponsorNoticeSeconds(), NOTICE);
         skip(NOTICE - 1);
         vm.expectRevert(SponsorFund.NoticeNotWithdrawable.selector);
         budget.withdrawSponsorship(POOL, alice);

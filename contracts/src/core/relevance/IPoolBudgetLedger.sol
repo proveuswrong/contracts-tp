@@ -84,6 +84,8 @@ interface IPoolBudgetLedger is IPoolBudgetCredit, IRandomnessBuyer {
 
     function budget(uint256 poolId) external view returns (PoolRewardBudget memory);
     function sponsorship(uint256 poolId, address sponsor) external view returns (Sponsorship memory);
+    /// @notice How long ahead a sponsor announces a withdrawal.
+    function sponsorNoticeSeconds() external view returns (uint256);
     function sponsorFund(uint256 poolId) external view returns (uint256 freeWei, uint256 reservedWei, uint256 shares);
     function reservation(uint256 juryId) external view returns (uint256 poolId, uint256 amount);
     function earnedUnassigned(uint256 roundId) external view returns (uint256);
