@@ -15,6 +15,7 @@ This file is the map; invariants, boundary guarantees and rationale are in
 | Core mechanism | `contracts/src/core` | Challenges, curator stake, the pool jury-service budget, relevance rounds, appeals; application-neutral |
 | News profile | `contracts/src/truthpost` | The pool registry, the claim registry and the reputation ledger |
 | Releases | `contracts/src/release` | The permanent address of every module, which code each one runs until the power to change it ends, and the pause, emergency stop, deposit caps and protocol clock |
+| Token | `contracts/src/token` | The token curators stake, the tax on their fees that creates new tokens, the development fund it feeds at first, and the vault that keeps the stakes of every version of the protocol. None of it can change, and the safeguards do not reach it: no pause or stop holds it, and the deposit caps do not count its ether |
 | Court adapter | `contracts/src/court` | The connection to Kleros v2, which decides accuracy disputes and collects their appeal funds. It takes disputes from one challenge manager only and returns every ruling to it. It names `KlerosCaseFile` of the news profile, which tells Kleros what to show jurors from the pool, the challenged revision of the claim and the challenge records |
 | Randomness | `contracts/src/randomness` | Verifiable random values bought from Chainlink, one per round |
 | Development adapters | `contracts/src/dev` | Mock arbitrator, test token, block-hash randomness |
@@ -70,7 +71,7 @@ hold.
 - The two assets never share a ledger. Ether funds author bonds, challenges, the pool
   jury-service budget, appeal positions and service fees. The utility token backs curator seats
   and is the only asset slashed or redistributed for coherence, non-participation and leaks. What a
-  round's curators lose for distance or absence is shared by those who revealed a coherent report and
+  round's curators lose for distance or absence, and the new tokens an ordinary round creates, are shared by those who revealed a coherent report and
   have no proved leak; the pool gets the rounding remainder, or all of it when nobody qualifies. An
   issued round waits for its appeals before it settles this. A round that failed its quorum does not,
   and there a report need not be coherent (RL-23).
@@ -97,6 +98,16 @@ hold.
 - Every round buys the random value for its draw when it opens and keeps that source across releases. The
   pool's budget pays or, for an appeal, the money raised for it. A pool sets the most a value may cost, and
   a pool whose smallest contest could not pay it for `MAX_FAILED_DRAWS` draws is refused (RL-17 and RL-18).
+- After a first grant to the Uniswap pool, new `TruthToken`s appear only for a faucet claim or for curator fees whose tax was
+  paid, and the token itself limits how many. Development deployments use a version of it that anyone can mint.
+  An ordinary round reserves the tax with its fees and pays it only if it issues a score (TOK-1 to TOK-3 in
+  `docs/decisions/token.md`). Until the release power ends, its owner says who may pay and how many tokens they get, and
+  the tax feeds the development fund. Then the last rate stays, anyone may pay, and anyone can
+  forward the tax to the vault once tokens count there. The vault then owes it to the addresses that keep tokens there, by
+  the tokens that count (TOK-5). Our stake ledger cannot collect it yet; a release has to add that in time
+  (`docs/limitations.md`).
+- Stakes are kept outside the code that can change, in a vault that counts for each version only the tokens it really
+  holds (TOK-7). The stake ledger still decides who may withdraw them, so the power to change code reaches them.
 - Sponsors can take back what rounds have neither spent nor reserved, after giving notice. Rounds reserve a pool's own
   income first, and then cost every sponsor the same proportion (RL-21).
 - New stake cannot be drawn or back a seat until it has waited for a term of the deployment and someone has

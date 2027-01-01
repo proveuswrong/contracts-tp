@@ -43,6 +43,9 @@ abstract contract RecordWriter is CommonBase {
         vm.serializeAddress(addresses, "releaseDirectory", a.releaseDirectory);
         vm.serializeAddress(addresses, "safeguards", a.safeguards);
         vm.serializeAddress(addresses, "utilityToken", a.utilityToken);
+        vm.serializeAddress(addresses, "developmentFund", a.developmentFund);
+        vm.serializeAddress(addresses, "stakeVault", a.stakeVault);
+        vm.serializeAddress(addresses, "curatorTax", a.curatorTax);
         vm.serializeAddress(addresses, "randomness", a.randomness);
         vm.serializeAddress(addresses, "arbitrator", d.arbitrator);
         vm.serializeAddress(addresses, "poolRegistry", a.poolRegistry);

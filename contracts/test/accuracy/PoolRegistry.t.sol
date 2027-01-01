@@ -6,6 +6,7 @@ import {IPoolRegistry, PoolConfig, Pool, PoolStatus} from "../../src/truthpost/P
 import {PoolRegistry, APPEAL_MULTIPLIER_LOWER_BOUND_EXCLUSIVE} from "../../src/truthpost/PoolRegistry.sol";
 import {BPS} from "../../src/core/PoolTypes.sol";
 import {AppealMath} from "../../src/core/appeals/AppealMath.sol";
+import {TAX_BPS} from "../../src/core/interfaces/ICuratorTax.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 
 contract PoolRegistryTest is PoolFixture {
@@ -56,10 +57,12 @@ contract PoolRegistryTest is PoolFixture {
     function testRejectFirstUnrepresentableOrdinaryBudget() public {
         PoolConfig memory p = config(address(this));
         p.relevance.roundTargetSize = 2;
-        p.relevance.ethFeePerSeatWei = type(uint256).max / p.relevance.roundTargetSize;
+        p.relevance.ethFeePerSeatWei = type(uint256).max / (BPS + TAX_BPS) * BPS / p.relevance.roundTargetSize;
+        p.relevance.maxRandomnessFeeWei =
+            uint128(type(uint256).max - RelevanceRules.ordinaryReservationWei(p.relevance, 0));
         uint256 poolId = pools.createPool(p);
         assertEq(pools.relevanceParams(poolId).ethFeePerSeatWei, p.relevance.ethFeePerSeatWei);
-        ++p.relevance.ethFeePerSeatWei;
+        ++p.relevance.maxRandomnessFeeWei;
         _invalid(p);
         p.relevance.roundTargetSize = 0;
         _invalid(p);

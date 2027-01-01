@@ -15,6 +15,9 @@ struct Addresses {
     address releaseDirectory;
     address safeguards;
     address utilityToken;
+    address developmentFund;
+    address stakeVault;
+    address curatorTax;
     address randomness;
     address poolRegistry;
     address reputationLedger;
@@ -64,7 +67,14 @@ abstract contract Wiring is CommonBase, StdCheatsSafe {
     function wire(Addresses memory a, Pass memory pass, DeploymentTerms memory terms) private {
         a.releaseDirectory = single(pass, "ReleaseDirectory", abi.encode(terms.release, pass.assignments));
         pass.directory = a.releaseDirectory;
-        a.utilityToken = single(pass, "TestUtilityToken", "");
+        a.utilityToken = single(pass, "TestUtilityToken", abi.encode(a.curatorTax));
+        a.developmentFund = single(pass, "DevelopmentFund", abi.encode(terms.release.owner));
+        a.stakeVault = single(pass, "StakeVault", abi.encode(a.utilityToken));
+        a.curatorTax = single(
+            pass,
+            "CuratorTax",
+            abi.encode(a.utilityToken, a.stakeVault, a.releaseDirectory, a.developmentFund, a.poolBudgetLedger)
+        );
         a.safeguards = single(pass, "Safeguards", abi.encode(a.releaseDirectory, etherHolders(a), terms.caps));
         pass.safeguards = a.safeguards;
         a.poolRegistry = module(pass, "PoolRegistry", "");
@@ -80,12 +90,14 @@ abstract contract Wiring is CommonBase, StdCheatsSafe {
         a.stakeLedger = module(
             pass,
             "CuratorStakeLedger",
-            abi.encode(a.utilityToken, a.poolRegistry, a.relevanceEngine, terms.stakeWaitSeconds, a.safeguards)
+            abi.encode(a.stakeVault, a.poolRegistry, a.relevanceEngine, terms.stakeWaitSeconds, a.safeguards)
         );
         a.poolBudgetLedger = module(
             pass,
             "PoolBudgetLedger",
-            abi.encode(a.poolRegistry, a.relevanceEngine, a.appealChains, a.challengeManager, a.safeguards)
+            abi.encode(
+                a.poolRegistry, a.relevanceEngine, a.appealChains, a.challengeManager, a.curatorTax, a.safeguards
+            )
         );
         a.relevanceEngine = module(
             pass,

@@ -63,8 +63,8 @@ contract RandomnessJourneysTest is RelevanceFixture {
         _deliverAndDraw(roundId);
         vote(roundId, INITIAL_REPORT);
         complete(roundId);
-        assertEq(budget.entitlement(curator), ordinaryReserve);
-        assertEq(address(budget).balance, ordinaryReserve);
+        assertEq(budget.entitlement(curator), ordinaryFees);
+        assertEq(address(budget).balance, ordinaryFees);
         assertEq(budget.totals().randomness, ODD_PRICE);
     }
 

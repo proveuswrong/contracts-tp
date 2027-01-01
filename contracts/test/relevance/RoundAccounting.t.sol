@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {taxOn} from "../../src/core/interfaces/ICuratorTax.sol";
 import {RelevanceFixture} from "./RelevanceFixture.sol";
 import {StakeStatus} from "../../src/core/relevance/ICuratorStakeLedger.sol";
 import {IRelevanceEngine} from "../../src/core/relevance/IRelevanceEngine.sol";
+import {IPoolBudgetLedger} from "../../src/core/relevance/IPoolBudgetLedger.sol";
 import {RelevanceEngine} from "../../src/core/relevance/RelevanceEngine.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {
@@ -93,16 +95,46 @@ contract RoundAccountingTest is RelevanceFixture {
         appeals.setCommittee(roundId, true, roundId);
     }
 
+    function test_OnlyAnOrdinaryRoundPaysTheTaxAndItsNewTokensGoToCoherentCurators() public {
+        uint256 claims = 250_000;
+        token.mint(address(this), claims * token.CLAIM_GRANT());
+        uint256 fees = JURY_SEATS * FEE;
+        uint256 tax = taxOn(fees);
+        uint256 newTokens = token.tokensByRule(fees);
+        assertGt(newTokens, 0);
+        stakeOneSeatEach();
+        uint256 roundId = openAndDraft();
+        commitAll(roundId);
+        reportLeak(roundId, alice, MID, reporter);
+        revealFirst(roundId, JURY_SEATS);
+        toProofCutoff(roundId);
+        vm.expectEmit(address(budget));
+        emit IPoolBudgetLedger.CuratorTaxPaid(POOL, engine.round(roundId).juryId, fees, tax, newTokens);
+        engine.complete(roundId);
+        assertEq(address(curatorTax).balance, tax);
+        uint256 appealRound = issueUnanimousAppeal(MID);
+        assertEq(address(curatorTax).balance, tax);
+        assertEq(stakes.committeeEscrow(appealRound), 0);
+        appeals.setCommittee(roundId, true, roundId);
+        assertEq(stakes.committeeEscrow(roundId), newTokens);
+        engine.settleCommittee(roundId, ALL_STEPS);
+        uint256 leakedSeats = 1;
+        uint256 sharing = JURY_SEATS - OUTLYING_SEATS - leakedSeats;
+        assertEq(stakes.rewardBalance(POOL, bob), (newTokens + OUTLIER_PENALTY) / sharing);
+        assertEq(stakes.rewardBalance(POOL, alice), 0);
+        assertEq(stakes.rewardBalance(POOL, outlier), 0);
+    }
+
     function test_AnAbsentSeatEarnsNothingAndItsStakeGoesToTheCoherentCurators() public {
         stakeOneSeatEach();
         uint256 roundId = openAndDraft();
         stake(absent, L);
-        assertEq(budget.budget(POOL).reservedWei, JURY_SEATS * FEE);
+        assertEq(budget.budget(POOL).reservedWei, JURY_SEATS * FEE + taxOn(JURY_SEATS * FEE));
         finishWithOneAbsence(roundId);
         assertEq(budget.earnedUnassigned(roundId), 0);
         assertEq(budget.entitlement(absent), 0);
         assertEq(budget.totals().entitlements, REVEALED_FEES);
-        assertEq(budget.budget(POOL).unencumberedWei, POOL_BUDGET - REVEALED_FEES);
+        assertEq(budget.budget(POOL).unencumberedWei, POOL_BUDGET - REVEALED_FEES - taxOn(REVEALED_FEES));
         assertEq(engine.round(roundId).timetable.completedAt, block.timestamp);
         assertEq(stakes.committeeEscrow(roundId), L);
         assertEq(stakes.available(POOL, absent), L);

@@ -32,7 +32,7 @@ contract AppealJourneysTest is RelevanceFixture {
         assertEq(appeals.adoptedScore(pool, item, revision).sourceId, next);
         assertEntitlement(low, EntitlementKind.Locked, 0);
         assertEntitlement(high, EntitlementKind.Locked, 0);
-        assertEq(budget.entitlement(curator), ordinaryReserve + terms.feeCeilingWei);
+        assertEq(budget.entitlement(curator), ordinaryFees + terms.feeCeilingWei);
         LevelRecord memory further = appeals.level(later);
         uint256 unopposed = fund(later, LOW, backer, further.positionTargetWei);
         vm.warp(further.admissionClosesAt);
@@ -51,9 +51,12 @@ contract AppealJourneysTest is RelevanceFixture {
         (bool finality, uint256 referenceRound) = appeals.committeeReference(original);
         assertTrue(finality);
         assertEq(referenceRound, next);
+        uint256 created = stakes.committeeEscrow(original);
+        assertGt(created, 0);
+        assertEq(stakes.committeeEscrow(next), 0);
         gradeAndReward(original);
         gradeAndReward(next);
-        assertEq(stakes.poolTokenBalance(pool), ordinaryLock);
+        assertEq(stakes.poolTokenBalance(pool), ordinaryLock + created);
         assertEq(stakes.stakeOf(pool, curator).locked, 0);
     }
 
@@ -77,7 +80,7 @@ contract AppealJourneysTest is RelevanceFixture {
         appeals.collect(full);
         assertEq(address(appeals).balance, 0);
         assertEq(budget.budget(pool).unencumberedWei, available);
-        assertEq(budget.entitlement(curator), ordinaryReserve);
+        assertEq(budget.entitlement(curator), ordinaryFees);
         assertEq(challenges.creditOf(author), 0);
     }
 
@@ -110,7 +113,7 @@ contract AppealJourneysTest is RelevanceFixture {
         complete(first);
         assertEq(uint256(engine.round(first).status), uint256(RoundStatus.Cancelled));
         assertEq(budget.budget(pool).reservedWei, subsidy);
-        assertEq(budget.entitlement(curator), ordinaryReserve);
+        assertEq(budget.entitlement(curator), ordinaryFees);
         topUp(terms.feeCeilingWei);
         vm.warp(engine.retryAvailableAt(terms.juryId));
         uint256 retry = engine.retryJury(terms.juryId);

@@ -14,7 +14,7 @@ contract ExternalSurfaceTest is ProtocolFixture {
     using stdJson for string;
 
     uint256 private constant WORD_BYTES = 32;
-    uint256 private constant FIXED_CONTRACTS = 2;
+    uint256 private constant FIXED_CONTRACTS = 5;
     uint256 private constant CONTRACTS = MODULES + FIXED_CONTRACTS;
     uint256 private constant DEVELOPMENT_ADAPTERS = 2;
     uint256 private constant DEPLOYED_ADDRESSES = CONTRACTS + DEVELOPMENT_ADAPTERS;
@@ -28,6 +28,9 @@ contract ExternalSurfaceTest is ProtocolFixture {
         return [
             Deployed(modules.releaseDirectory, "announce,applyRelease,cancelRelease,endPower,setGuardian"),
             Deployed(modules.safeguards, "endStop,pause,setCaps,settleStop,stop,unpause"),
+            Deployed(modules.developmentFund, "receive,announce,cancel,pay"),
+            Deployed(modules.stakeVault, "collect,count,deposit,share,withdraw"),
+            Deployed(modules.curatorTax, "forwardToFund,forwardToVault,payFor,setPayer,setRate"),
             Deployed(modules.poolRegistry, "createPool,deprecatePool,setSuccessor"),
             Deployed(modules.reputationLedger, "recordOutcome"),
             Deployed(
@@ -43,12 +46,12 @@ contract ExternalSurfaceTest is ProtocolFixture {
             ),
             Deployed(
                 modules.stakeLedger,
-                "activate,assignPenaltyShare,claimRewards,collectCoherencePenalty,confiscateForLeak,"
+                "activate,addNewTokens,assignCommitteeShare,claimRewards,collectCoherencePenalty,confiscateForLeak,"
                 "creditCommitteeRemainder,deposit,drawSeats,exit,forfeitLock,payLeakPenalty,releaseLock,withdraw"
             ),
             Deployed(
                     modules.poolBudgetLedger,
-                    "assignFee,buyRandomness,collect,credit,earnFromReservation,giveSponsorNotice,receiveContestFeeShare,releaseReservation,"
+                    "assignFee,buyRandomness,collect,credit,earnFromReservation,giveSponsorNotice,payCuratorTax,receiveContestFeeShare,releaseReservation,"
                     "reserveOrdinary,reserveUpTo,setReceivingAddress,withdrawSponsorship"
                 ),
             Deployed(

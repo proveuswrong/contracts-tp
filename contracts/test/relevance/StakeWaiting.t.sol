@@ -5,7 +5,6 @@ import {RelevanceFixture} from "./RelevanceFixture.sol";
 import {CuratorStakeLedger} from "../../src/core/relevance/CuratorStakeLedger.sol";
 import {ICuratorStakeLedger} from "../../src/core/relevance/ICuratorStakeLedger.sol";
 import {RoundStatus} from "../../src/core/relevance/RelevanceTypes.sol";
-import {ITransferToken} from "../../src/core/relevance/ITransferToken.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {WaitingDeposit, WaitingStake} from "../../src/core/relevance/WaitingStake.sol";
 
@@ -60,6 +59,7 @@ contract StakeWaitingTest is RelevanceFixture {
 
     function test_ActivationStopsAtItsNumberOfDeposits() public {
         stake(alice, L);
+        vm.warp(block.timestamp + 1);
         stake(alice, L);
         vm.warp(block.timestamp + WAIT);
         stakes.activate(POOL, alice, 1);
@@ -89,9 +89,8 @@ contract StakeWaitingTest is RelevanceFixture {
     }
 
     function test_AWaitLongerThanAnyDurationIsRefused() public {
-        ITransferToken sameToken = stakes.token();
         vm.expectRevert(CuratorStakeLedger.WaitTooLong.selector);
-        new CuratorStakeLedger(sameToken, pools, address(engine), RelevanceRules.MAX_DURATION_SECONDS + 1, controls);
+        new CuratorStakeLedger(vault, pools, address(engine), RelevanceRules.MAX_DURATION_SECONDS + 1, controls);
     }
 
     function test_AWithdrawalTakesTheNewestWaitingStakeFirst() public {

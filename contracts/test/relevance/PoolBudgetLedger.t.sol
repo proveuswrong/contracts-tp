@@ -51,6 +51,8 @@ contract PoolBudgetLedgerTest is RelevanceFixture {
         vm.expectRevert(PoolBudgetLedger.NotEngine.selector);
         budget.reserveUpTo(POOL, JURY, 1);
         vm.expectRevert(PoolBudgetLedger.NotEngine.selector);
+        budget.payCuratorTax(JURY, 0);
+        vm.expectRevert(PoolBudgetLedger.NotEngine.selector);
         budget.earnFromReservation(JURY, ROUND, 1);
         vm.expectRevert(PoolBudgetLedger.NotEngine.selector);
         budget.assignFee(ROUND, alice, alice, 1);

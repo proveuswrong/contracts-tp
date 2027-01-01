@@ -80,6 +80,18 @@ The owner or the guardian can also stop every module again and again until that 
 so keep everyone's money locked that long. The court does not stop: its evidence, voting and appeal
 periods keep running while nobody can act here.
 
+## The token
+
+The faucet and the Uniswap pool that `TruthToken` names are not built yet, so only development tokens exist. Once the
+release power ends, the tax waits in `CuratorTax` until someone forwards it to the stake vault, which is possible only
+while tokens count there. The vault then owes each stake ledger its part. `CuratorStakeLedger` cannot
+collect it or divide it among curators yet: a release has to add that before the power ends, or the ether stays in the
+vault (TOK-5, TOK-7).
+
+Whoever fills a jury with their own accounts and pays for its round gets the new tokens for little more than the tax. Early on the tax goes to a fund the
+author controls, so the author could do this almost for free; the fund's payments are public in advance
+(TOK-6), but nothing links them to a jury.
+
 ## Reading without an indexer
 
 When no indexer answers, a claim detail is read from the chain directly. Its round and appeal

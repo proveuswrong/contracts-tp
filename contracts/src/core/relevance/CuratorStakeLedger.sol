@@ -3,6 +3,7 @@ pragma solidity ^0.8.30;
 
 import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
+import {IStakeVault} from "../interfaces/IStakeVault.sol";
 import {ICuratorStakeLedger, CuratorStake, StakeStatus, TokenTotals} from "./ICuratorStakeLedger.sol";
 import {ITransferToken, CheckedTransfer} from "./ITransferToken.sol";
 import {SeatTicketTree} from "./SeatTicketTree.sol";
@@ -22,6 +23,7 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
     using SeatTicketTree for SeatTicketTree.Tree;
     using WaitingStake for WaitingStake.Queue;
 
+    IStakeVault public immutable vault;
     ITransferToken public immutable token;
     IPoolParams public immutable pools;
     address public immutable engine;
@@ -63,14 +65,15 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
     }
 
     constructor(
-        ITransferToken token_,
+        IStakeVault vault_,
         IPoolParams pools_,
         address engine_,
         uint256 waitSeconds_,
         IProtocolControls controls_
     ) Controlled(controls_) {
         if (waitSeconds_ > RelevanceRules.MAX_DURATION_SECONDS) revert WaitTooLong();
-        token = token_;
+        vault = vault_;
+        token = vault_.token();
         pools = pools_;
         engine = engine_;
         waitSeconds = waitSeconds_;
@@ -88,8 +91,8 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
             stake.joinedAt = uint64(_time());
             stake.lastSlashedAt = 0;
         }
-        token.pull(msg.sender, address(this), amount);
-        _totals.received += amount;
+        token.pull(msg.sender, address(vault), amount);
+        _receive(amount);
         controls.requireStakeWelcome(_totals.received - _totals.paidOut);
         uint256 countsFrom = _time() + waitSeconds;
         pool.waiting[msg.sender].add(amount, countsFrom);
@@ -232,12 +235,21 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         emit CoherencePenaltyCollected(poolId, roundId, curator, slashed, lock - slashed);
     }
 
-    function assignPenaltyShare(uint256 poolId, uint256 roundId, address curator, uint256 amount) external onlyEngine {
+    function addNewTokens(uint256 poolId, uint256 roundId, uint256 amount) external onlyEngine {
+        _receive(amount);
+        _escrowForCommittee(roundId, amount);
+        emit NewTokensAdded(poolId, roundId, amount);
+    }
+
+    function assignCommitteeShare(uint256 poolId, uint256 roundId, address curator, uint256 amount)
+        external
+        onlyEngine
+    {
         if (amount > _committeeEscrows[roundId]) revert ExceedsCommitteeEscrow();
         _committeeEscrows[roundId] -= amount;
         _totals.committeeEscrows -= amount;
         _credit(poolId, curator, amount);
-        emit PenaltyShareAssigned(poolId, roundId, curator, amount);
+        emit CommitteeShareAssigned(poolId, roundId, curator, amount);
     }
 
     function creditCommitteeRemainder(uint256 poolId, uint256 roundId) external onlyEngine returns (uint256 amount) {
@@ -374,6 +386,11 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         _totals.unclaimedRewards += amount;
     }
 
+    function _receive(uint256 amount) private {
+        vault.deposit(amount);
+        _totals.received += amount;
+    }
+
     function _escrowForCommittee(uint256 roundId, uint256 amount) private {
         _committeeEscrows[roundId] += amount;
         _totals.committeeEscrows += amount;
@@ -386,7 +403,7 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
 
     function _payOut(address to, uint256 amount) private {
         _totals.paidOut += amount;
-        token.pay(to, amount);
+        vault.withdraw(to, amount);
     }
 
     function _unlocked(CuratorStake storage stake) private view returns (uint256) {

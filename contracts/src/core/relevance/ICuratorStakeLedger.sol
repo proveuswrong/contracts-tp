@@ -65,10 +65,11 @@ interface ICuratorStakeLedger {
         uint256 indexed poolId, uint256 indexed roundId, address indexed curator, address reporter, uint256 amount
     );
     event LockForfeited(uint256 indexed poolId, uint256 indexed roundId, address indexed curator, uint256 amount);
+    event NewTokensAdded(uint256 indexed poolId, uint256 indexed roundId, uint256 amount);
     event CoherencePenaltyCollected(
         uint256 indexed poolId, uint256 indexed roundId, address indexed curator, uint256 slashed, uint256 returned
     );
-    event PenaltyShareAssigned(
+    event CommitteeShareAssigned(
         uint256 indexed poolId, uint256 indexed roundId, address indexed curator, uint256 amount
     );
     event CommitteeRemainderCredited(uint256 indexed poolId, uint256 indexed roundId, uint256 amount);
@@ -125,6 +126,8 @@ interface ICuratorStakeLedger {
     function collectCoherencePenalty(uint256 poolId, uint256 roundId, address curator, uint256 assessed)
         external
         returns (uint256 slashed);
-    function assignPenaltyShare(uint256 poolId, uint256 roundId, address curator, uint256 amount) external;
+    /// @notice Adds `amount` of new tokens, just created in the vault, to what the round's committee shares.
+    function addNewTokens(uint256 poolId, uint256 roundId, uint256 amount) external;
+    function assignCommitteeShare(uint256 poolId, uint256 roundId, address curator, uint256 amount) external;
     function creditCommitteeRemainder(uint256 poolId, uint256 roundId) external returns (uint256);
 }

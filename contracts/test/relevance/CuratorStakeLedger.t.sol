@@ -6,6 +6,7 @@ import {TicketOrder} from "../../src/core/relevance/RelevanceTypes.sol";
 import {CuratorStakeLedger} from "../../src/core/relevance/CuratorStakeLedger.sol";
 import {CuratorStake, StakeStatus} from "../../src/core/relevance/ICuratorStakeLedger.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
+import {StakeVault} from "../../src/token/StakeVault.sol";
 import {ITransferToken, CheckedTransfer} from "../../src/core/relevance/ITransferToken.sol";
 
 /// A token whose transfer calls report failure through their return value instead of reverting.
@@ -40,9 +41,11 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
         vm.expectRevert(CuratorStakeLedger.NotEngine.selector);
         stakes.confiscateForLeak(POOL, ROUND, alice, L);
         vm.expectRevert(CuratorStakeLedger.NotEngine.selector);
-        stakes.assignPenaltyShare(POOL, ROUND, alice, 1);
+        stakes.assignCommitteeShare(POOL, ROUND, alice, 1);
         vm.expectRevert(CuratorStakeLedger.NotEngine.selector);
         stakes.creditCommitteeRemainder(POOL, ROUND);
+        vm.expectRevert(CuratorStakeLedger.NotEngine.selector);
+        stakes.addNewTokens(POOL, ROUND, 0);
     }
 
     /// A sub-seat deposit holds no ticket, so it takes no ticket slot: slots follow first-ticket order.
@@ -93,7 +96,8 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
         ITransferToken[2] memory failing =
             [ITransferToken(address(new FalseReturningToken())), ITransferToken(makeAddr("codeless token"))];
         for (uint256 i; i < failing.length; ++i) {
-            CuratorStakeLedger ledger = new CuratorStakeLedger(failing[i], pools, address(engine), 0, controls);
+            CuratorStakeLedger ledger =
+                new CuratorStakeLedger(new StakeVault(failing[i]), pools, address(engine), 0, controls);
             vm.expectRevert(CheckedTransfer.TokenTransferFailed.selector);
             vm.prank(alice);
             ledger.deposit(POOL, L);

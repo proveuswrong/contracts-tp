@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {taxOn} from "../../src/core/interfaces/ICuratorTax.sol";
 import {RelevanceFixture} from "./RelevanceFixture.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {Vm} from "forge-std/Vm.sol";
@@ -328,7 +329,8 @@ contract RelevanceEngineTest is RelevanceFixture {
         engine.complete(roundId);
         assertEq(budget.earnedUnassigned(roundId), 3 * FEE);
         assertEq(budget.budget(POOL).reservedWei, 0);
-        assertEq(budget.budget(POOL).unencumberedWei, 1 ether - 3 * FEE);
+        uint256 fees = 3 * FEE;
+        assertEq(budget.budget(POOL).unencumberedWei, 1 ether - fees - taxOn(fees));
         IssuedRuling memory ruling = appeals.ruling(0);
         assertEq(ruling.juryId, engine.round(roundId).juryId);
         assertEq(ruling.levelId, 0);

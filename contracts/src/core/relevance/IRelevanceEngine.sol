@@ -83,7 +83,7 @@ interface IRelevanceEngine {
     event CommitteeSettled(
         uint256 indexed roundId,
         uint256 referenceRoundId,
-        uint256 slashedTotal,
+        uint256 sharedTotal,
         uint256 sharingWeight,
         uint256 rewardedTotal,
         uint256 remainder

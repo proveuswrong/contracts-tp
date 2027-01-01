@@ -162,10 +162,10 @@ contract RelevanceInvariant is RelevanceFixture, StatefulProtocol {
         address[] memory owners = new address[](2);
         owners[0] = curator;
         owners[1] = backer;
-        uint256 stakeBalance = token.balanceOf(address(stakes));
+        uint256 stakeBalance = token.balanceOf(vault);
         appeals.collectMany(ids);
         budget.collect(owners);
-        assertEq(token.balanceOf(address(stakes)), stakeBalance);
+        assertEq(token.balanceOf(vault), stakeBalance);
         uint256 rewards = stakes.rewardBalance(pool, backer);
         if (rewards != 0) {
             uint256 balance = token.balanceOf(backer);
@@ -237,7 +237,7 @@ contract RelevanceInvariant is RelevanceFixture, StatefulProtocol {
         assertEq(eth.earnedUnassigned, unassigned);
         assertEq(budget.earnedUnassigned(attempt), unassigned);
         assertEq(address(budget).balance, funds.unencumberedWei + funds.reservedWei + eth.earnedUnassigned + owed);
-        assertEq(eth.received, address(budget).balance + eth.paid);
+        assertEq(eth.received, address(budget).balance + eth.paid + eth.tax);
         assertEq(address(claims).balance, current(item).authorBondWei);
         uint256 escrow;
         if (challengeId != 0) {
@@ -268,11 +268,12 @@ contract RelevanceInvariant is RelevanceFixture, StatefulProtocol {
         assertEq(t.deposited, position.deposited);
         assertEq(t.poolBalances, stakes.poolTokenBalance(pool));
         assertEq(t.unclaimedRewards, stakes.rewardBalance(pool, curator) + stakes.rewardBalance(pool, backer));
-        uint256 held = token.balanceOf(address(stakes));
+        uint256 held = token.balanceOf(vault);
         assertEq(t.leakEscrows, stakes.leakEscrow(attempt, curator));
         assertEq(held, position.deposited + t.poolBalances + t.unclaimedRewards + t.committeeEscrows + t.leakEscrows);
         assertEq(t.received, held + t.paidOut);
-        assertEq(token.totalSupply(), held + token.balanceOf(curator) + token.balanceOf(backer));
+        uint256 created = token.totalSupply() - token.balanceOf(token.poolKeeper());
+        assertEq(created, held + token.balanceOf(curator) + token.balanceOf(backer));
     }
 
     function outstandingAppealCapital() private view returns (uint256) {

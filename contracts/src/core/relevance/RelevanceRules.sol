@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {RelevanceParams} from "../PoolTypes.sol";
+import {taxOn} from "../interfaces/ICuratorTax.sol";
 
 /// @notice Fixed rules shared by the round engine, the scheduler and the appeal module.
 library RelevanceRules {
@@ -54,7 +55,7 @@ library RelevanceRules {
         return seats * seatSize;
     }
 
-    /// @notice The seat fees of a full round and the price of its randomness.
+    /// @notice The seat fees of a full round, the tax on them and the price of its randomness.
     function ordinaryReservationWei(RelevanceParams memory params, uint256 randomnessWei)
         internal
         pure
@@ -72,9 +73,10 @@ library RelevanceRules {
     {
         (bool feesFit, uint256 seatFees) = trySeatFeesWei(params, params.roundTargetSize);
         unchecked {
-            reservation = seatFees + randomnessWei;
+            uint256 taxedFees = seatFees + taxOn(seatFees);
+            reservation = taxedFees + randomnessWei;
+            fits = feesFit && taxedFees >= seatFees && reservation >= taxedFees;
         }
-        fits = feesFit && reservation >= seatFees;
     }
 
     /// @notice Whether each duration sequence added to one anchor (randomness deadline; commit, reveal, proof;

@@ -28,6 +28,8 @@ abstract contract RelevanceFixture is ProtocolFixture {
     IAppealChains internal appeals;
     address internal curator;
     uint256 internal ordinaryReserve;
+    uint256 internal ordinaryFees;
+    address internal vault;
     uint256 internal ordinaryLock;
 
     function setUp() public virtual override {
@@ -39,6 +41,8 @@ abstract contract RelevanceFixture is ProtocolFixture {
         engine = IRelevanceEngine(modules.relevanceEngine);
         appeals = IAppealChains(modules.appealChains);
         curator = makeAddr("curator");
+        vault = modules.stakeVault;
+        ordinaryFees = RelevanceRules.seatFeesWei(config.relevance, config.relevance.roundTargetSize);
         ordinaryReserve =
             RelevanceRules.ordinaryReservationWei(config.relevance, IRandomnessSource(modules.randomness).priceWei());
         ordinaryLock = RelevanceRules.seatWeight(config.relevance.roundTargetSize, config.relevance.seatSize);

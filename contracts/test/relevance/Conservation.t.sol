@@ -17,10 +17,10 @@ contract ConservationTest is RelevanceFixture {
         uint256 unlocked = t.deposited - t.locked;
         uint256 held = t.locked + unlocked + t.poolBalances + t.unclaimedRewards + t.committeeEscrows + t.leakEscrows;
         assertEq(t.received, held + t.paidOut, "tokens in = locks + unlocked + pool + owed + escrows + paid out");
-        assertEq(token.balanceOf(address(stakes)), held, "token balance backs every held token");
+        assertEq(token.balanceOf(address(vault)), held, "token balance backs every held token");
         EthTotals memory e = budget.totals();
         uint256 owed = e.unencumbered + e.reserved + e.earnedUnassigned + e.entitlements;
-        assertEq(e.received, owed + e.paid, "ETH in = unencumbered + reserved + earned unpaid + paid");
+        assertEq(e.received, owed + e.paid + e.tax, "ETH in = unencumbered + reserved + earned unpaid + paid + tax");
         assertEq(address(budget).balance, owed, "ETH balance backs every unpaid wei");
     }
 

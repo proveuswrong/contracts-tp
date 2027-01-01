@@ -13,7 +13,7 @@ struct PoolRewardBudget {
 }
 
 /// @notice ETH conservation: `received == unencumbered + reserved + earnedUnassigned + entitlements + paid +
-/// randomness`.
+/// randomness + tax`.
 struct EthTotals {
     uint256 received;
     uint256 unencumbered;
@@ -22,6 +22,7 @@ struct EthTotals {
     uint256 entitlements;
     uint256 paid;
     uint256 randomness;
+    uint256 tax;
 }
 
 /// @notice `withdrawableWei` is what all of the sponsor's shares would pay now. A notice can be used from
@@ -64,6 +65,9 @@ interface IPoolBudgetLedger is IPoolBudgetCredit, IRandomnessBuyer {
         uint256 indexed poolId, uint256 indexed juryId, uint256 amount, uint256 unencumberedAfter
     );
     event RandomnessBought(uint256 indexed poolId, uint256 indexed juryId, uint256 amount);
+    event CuratorTaxPaid(
+        uint256 indexed poolId, uint256 indexed juryId, uint256 feesWei, uint256 taxWei, uint256 newTokens
+    );
     /// @notice The part of an issued round's fee drawn from its jury's pool reservation.
     event ReservationEarned(uint256 indexed poolId, uint256 indexed juryId, uint256 indexed roundId, uint256 amount);
     /// @notice An appeal contest's share of an issued round's fee; the round's `RulingIssued` names its jury.
@@ -96,6 +100,9 @@ interface IPoolBudgetLedger is IPoolBudgetCredit, IRandomnessBuyer {
     function reserveOrdinary(uint256 poolId, uint256 juryId, uint256 amount) external returns (bool reserved);
     function reserveUpTo(uint256 poolId, uint256 juryId, uint256 maxAmount) external returns (uint256 reserved);
     function earnFromReservation(uint256 juryId, uint256 roundId, uint256 amount) external;
+    /// @notice Pays the tax on `feesWei` from the jury's reservation.
+    /// @return newTokens What was created in the stake vault for it, which the stake ledger has to book there.
+    function payCuratorTax(uint256 juryId, uint256 feesWei) external returns (uint256 newTokens);
     function releaseReservation(uint256 juryId) external returns (uint256 released);
     function receiveContestFeeShare(uint256 roundId) external payable;
     function assignFee(uint256 roundId, address recipient, address seatHolder, uint256 amount) external;

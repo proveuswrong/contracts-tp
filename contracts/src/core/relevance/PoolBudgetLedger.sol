@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {Controlled, IProtocolControls} from "../interfaces/IProtocolControls.sol";
+import {ICuratorTax, taxOn} from "../interfaces/ICuratorTax.sol";
 import {IRandomnessSource} from "../interfaces/IRandomnessSource.sol";
 import {IPoolParams} from "../interfaces/IPoolParams.sol";
 import {IContestFeeSink} from "../appeals/IAppealChains.sol";
@@ -26,6 +27,7 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
     address public immutable engine;
     address public immutable appeals;
     address public immutable challenges;
+    ICuratorTax public immutable curatorTax;
 
     struct Reservation {
         uint256 poolId;
@@ -56,9 +58,15 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
         _;
     }
 
-    constructor(IPoolParams pools_, address engine_, address appeals_, address challenges_, IProtocolControls controls_)
-        Controlled(controls_)
-    {
+    constructor(
+        IPoolParams pools_,
+        address engine_,
+        address appeals_,
+        address challenges_,
+        ICuratorTax curatorTax_,
+        IProtocolControls controls_
+    ) Controlled(controls_) {
+        curatorTax = curatorTax_;
         challenges = challenges_;
         pools = pools_;
         engine = engine_;
@@ -154,6 +162,14 @@ contract PoolBudgetLedger is IPoolBudgetLedger, IContestFeeSink, NonReentrant, C
         _totals.randomness += priceWei;
         emit RandomnessBought(poolId, juryId, priceWei);
         requestId = source.request{value: priceWei}();
+    }
+
+    function payCuratorTax(uint256 juryId, uint256 feesWei) external onlyEngine returns (uint256 newTokens) {
+        uint256 taxWei = taxOn(feesWei);
+        uint256 poolId = _debitReservation(juryId, taxWei);
+        _totals.tax += taxWei;
+        newTokens = curatorTax.payFor{value: taxWei}(feesWei);
+        emit CuratorTaxPaid(poolId, juryId, feesWei, taxWei, newTokens);
     }
 
     function releaseReservation(uint256 juryId) external onlyEngine returns (uint256 released) {

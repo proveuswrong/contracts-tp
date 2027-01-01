@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
-import {uncappedSafeguards} from "../release/UncappedSafeguards.sol";
+import {openReleases, uncappedSafeguards} from "../release/UncappedSafeguards.sol";
 import {IProtocolControls} from "../../src/core/interfaces/IProtocolControls.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 import {Test} from "forge-std/Test.sol";
@@ -11,6 +11,9 @@ import {ICurationSubject, AssessmentTarget} from "../../src/core/interfaces/ICur
 import {IRandomnessSource} from "../../src/core/interfaces/IRandomnessSource.sol";
 import {IAppealChains, IssuedRuling, AppealJuryRequest} from "../../src/core/appeals/IAppealChains.sol";
 import {TestUtilityToken} from "../../src/dev/TestUtilityToken.sol";
+import {StakeVault} from "../../src/token/StakeVault.sol";
+import {CuratorTax} from "../../src/token/CuratorTax.sol";
+import {ReleaseDirectory} from "../../src/release/ReleaseDirectory.sol";
 import {BlockhashRandomness} from "../../src/dev/BlockhashRandomness.sol";
 import {ITransferToken} from "../../src/core/relevance/ITransferToken.sol";
 import {CuratorStakeLedger} from "../../src/core/relevance/CuratorStakeLedger.sol";
@@ -185,6 +188,8 @@ abstract contract RelevanceFixture is Test {
     FakeAppeals internal appeals;
     IProtocolControls internal controls;
     TestUtilityToken internal token;
+    CuratorTax internal curatorTax;
+    StakeVault internal vault;
     BlockhashRandomness internal randomness;
     CuratorStakeLedger internal stakes;
     PoolBudgetLedger internal budget;
@@ -211,8 +216,8 @@ abstract contract RelevanceFixture is Test {
         p.ethFeePerSeatWei = FEE;
     }
 
-    /// Deployment order after the stand-ins: stake ledger, budget ledger, engine, scheduler. The ledgers and the
-    /// engine take the later addresses as immutables, so `setUp` predicts them and checks each prediction.
+    uint256 internal constant TAX_DEPLOY_INDEX = 2;
+    uint256 internal constant BUDGET_DEPLOY_INDEX = 4;
     uint256 internal constant ENGINE_DEPLOY_INDEX = 2;
     uint256 internal constant SCHEDULER_DEPLOY_INDEX = 3;
 
@@ -221,14 +226,19 @@ abstract contract RelevanceFixture is Test {
         pools.set(POOL, params());
         subject = new FakeSubject();
         appeals = new FakeAppeals();
-        token = new TestUtilityToken();
         randomness = new BlockhashRandomness();
         controls = uncappedSafeguards();
+        ReleaseDirectory releases = openReleases();
+        uint256 tokenNonce = vm.getNonce(address(this));
+        token = new TestUtilityToken(vm.computeCreateAddress(address(this), tokenNonce + TAX_DEPLOY_INDEX));
+        vault = new StakeVault(ITransferToken(address(token)));
+        address budgetAt = vm.computeCreateAddress(address(this), tokenNonce + BUDGET_DEPLOY_INDEX);
+        curatorTax = new CuratorTax(token, vault, releases, makeAddr("fund"), budgetAt);
         uint256 nonce = vm.getNonce(address(this));
         address engineAt = vm.computeCreateAddress(address(this), nonce + ENGINE_DEPLOY_INDEX);
         address schedulerAt = vm.computeCreateAddress(address(this), nonce + SCHEDULER_DEPLOY_INDEX);
-        stakes = new CuratorStakeLedger(ITransferToken(address(token)), pools, engineAt, stakeWaitSeconds(), controls);
-        budget = new PoolBudgetLedger(pools, engineAt, address(appeals), address(0), controls);
+        stakes = new CuratorStakeLedger(vault, pools, engineAt, stakeWaitSeconds(), controls);
+        budget = new PoolBudgetLedger(pools, engineAt, address(appeals), address(0), curatorTax, controls);
         engine = new RelevanceEngine(
             pools,
             IRandomnessSource(address(randomness)),
@@ -239,6 +249,8 @@ abstract contract RelevanceFixture is Test {
             controls
         );
         scheduler = new OrdinaryRoundScheduler(pools, subject, engine, IAppealChains(address(appeals)), controls);
+        assertEq(address(curatorTax), token.curatorTax(), "tax deployment index");
+        assertEq(address(budget), budgetAt, "budget deployment index");
         assertEq(address(engine), engineAt, "engine deployment index");
         assertEq(address(scheduler), schedulerAt, "scheduler deployment index");
         appeals.wire(budget);

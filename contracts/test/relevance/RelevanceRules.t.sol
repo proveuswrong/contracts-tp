@@ -2,7 +2,8 @@
 pragma solidity ^0.8.30;
 
 import {Test} from "forge-std/Test.sol";
-import {RelevanceParams} from "../../src/core/PoolTypes.sol";
+import {BPS, RelevanceParams} from "../../src/core/PoolTypes.sol";
+import {TAX_BPS} from "../../src/core/interfaces/ICuratorTax.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
 
 contract RelevanceRulesTest is Test {
@@ -13,8 +14,14 @@ contract RelevanceRulesTest is Test {
     function largest() internal pure returns (RelevanceParams memory p) {
         p.roundTargetSize = TARGET;
         p.seatSize = RelevanceRules.MAX_POOL_STAKE;
-        p.ethFeePerSeatWei = type(uint256).max / TARGET;
-        p.maxRandomnessFeeWei = uint128(type(uint256).max % TARGET);
+        uint256 untaxedPart = type(uint256).max / (BPS + TAX_BPS) * BPS;
+        p.ethFeePerSeatWei = untaxedPart / TARGET;
+        uint256 left = type(uint256).max - RelevanceRules.ordinaryReservationWei(p, 0);
+        while (left > TARGET) {
+            ++p.ethFeePerSeatWei;
+            left = type(uint256).max - RelevanceRules.ordinaryReservationWei(p, 0);
+        }
+        p.maxRandomnessFeeWei = uint128(left);
         p.cadenceSeconds = MAX - 2;
         p.randomnessDeadlineSeconds = MAX;
         p.commitWindowSeconds = MAX - 2;

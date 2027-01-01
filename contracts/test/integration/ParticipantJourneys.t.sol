@@ -39,7 +39,7 @@ contract ParticipantJourneysTest is RelevanceFixture {
         _serveAppealJury(level);
         uint256 appealFee = appeals.level(level).feeCeilingWei;
         gradeAndReward(roundId);
-        assertEq(budget.entitlement(curator), ordinaryReserve + appealFee);
+        assertEq(budget.entitlement(curator), ordinaryFees + appealFee);
         assertEq(curator.balance, 0);
         uint256 timesCloserToTheRuling = 5;
         assertEq(_payout(high), timesCloserToTheRuling * _payout(low));
@@ -112,7 +112,7 @@ contract ParticipantJourneysTest is RelevanceFixture {
         address[] memory owners = new address[](1);
         owners[0] = curator;
         budget.collect(owners);
-        assertEq(curator.balance, ordinaryReserve);
+        assertEq(curator.balance, ordinaryFees);
         vm.warp(committed.fundingClosesAt);
         assertEq(appeals.level(level).admissionClosesAt, committed.admissionClosesAt);
         assertEq(appeals.level(level).fundingClosesAt, committed.fundingClosesAt);
@@ -178,7 +178,7 @@ contract ParticipantJourneysTest is RelevanceFixture {
         );
         contest(next);
         assertNotEq(startJury(next), 0);
-        assertEq(budget.entitlement(curator), ordinaryReserve + committed.feeCeilingWei);
+        assertEq(budget.entitlement(curator), ordinaryFees + committed.feeCeilingWei);
         assertEq(challenges.creditOf(author), BOND);
         assertEq(current(item).authorBondWei, 0);
     }

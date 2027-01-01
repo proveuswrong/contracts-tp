@@ -13,21 +13,28 @@ library WaitingStake {
     /// @dev Bounds what a withdrawal, an exit or a leak penalty has to go through.
     uint256 internal constant MAX_DEPOSITS = 16;
 
+    error DepositTooLarge();
+
     struct Queue {
         WaitingDeposit[] deposits;
         uint256 oldest;
     }
 
-    /// @notice A deposit past `MAX_DEPOSITS` joins the newest one, which then waits as long as it does.
+    /// @notice A deposit that counts from the same time as the newest one joins it. So does one past `MAX_DEPOSITS`,
+    /// and both then wait as long as it does.
     function add(Queue storage queue, uint256 amount, uint256 countsFrom) internal {
+        if (amount > type(uint192).max) revert DepositTooLarge();
         uint256 length = queue.deposits.length;
-        if (length - queue.oldest == MAX_DEPOSITS) {
+        uint256 waiting = length - queue.oldest;
+        if (waiting > 0) {
             WaitingDeposit storage newest = queue.deposits[length - 1];
-            newest.amount += uint192(amount);
-            newest.countsFrom = uint64(countsFrom);
-        } else {
-            queue.deposits.push(WaitingDeposit(uint192(amount), uint64(countsFrom)));
+            if (waiting == MAX_DEPOSITS || newest.countsFrom == countsFrom) {
+                newest.amount += uint192(amount);
+                newest.countsFrom = uint64(countsFrom);
+                return;
+            }
         }
+        queue.deposits.push(WaitingDeposit(uint192(amount), uint64(countsFrom)));
     }
 
     /// @notice Removes up to `maxDeposits` of the oldest deposits that count by `time`.

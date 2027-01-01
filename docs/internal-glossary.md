@@ -88,5 +88,7 @@ To change a term, edit `docs/internal-glossary.source.md` and run `node docs/int
 | Sponsor | An account that topped up a budget and can take back its part of what rounds have neither spent nor reserved, as `Sponsorship`. |
 | Notice | How long ahead a sponsor announces a withdrawal: 7 days. |
 | Service fee | `RelevanceParams.ethFeePerSeatWei` for each valid seat of an issued round. A proved leak sends it to the reporter. The website says curator pay. |
+| Curator tax | `taxOn` the service fees of an ordinary round, paid to `CuratorTax` on top of them. Not the challenge tax, which a challenger pays to the pool. |
+| New tokens | What `CuratorTax` creates for a round's service fees. The committee shares them with the lost stake of its round. |
 | Receiving address | Where permissionless collection pays an account. Fees and appeals each keep their own. |
 | Pool token balance | Lost stake that was not shared among curators, from `poolTokenBalance`. No rule spends them. The website says kept tokens. |

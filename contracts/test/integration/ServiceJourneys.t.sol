@@ -86,7 +86,7 @@ contract ServiceJourneysTest is RelevanceFixture {
         contest(level);
         uint256 jury = startJury(level);
         assertEq(engine.round(jury).target.targetId, engine.round(roundId).target.targetId);
-        assertEq(budget.entitlement(curator), ordinaryReserve);
+        assertEq(budget.entitlement(curator), ordinaryFees);
         assertEq(uint256(current(item).operationalState), uint256(OperationalState.Closed));
         assertEq(challenges.creditOf(author), 0);
     }
@@ -122,8 +122,8 @@ contract ServiceJourneysTest is RelevanceFixture {
         assertEq(token.balanceOf(challenger), 0);
         assertEq(stakes.roundLock(second, curator), 0);
         assertEq(stakes.roundLock(first, curator), ordinaryLock);
-        assertEq(budget.entitlement(backer), ordinaryReserve);
-        assertEq(budget.entitlement(curator), ordinaryReserve);
+        assertEq(budget.entitlement(backer), ordinaryFees);
+        assertEq(budget.entitlement(curator), ordinaryFees);
         assertEq(budget.entitlement(challenger), 0);
     }
 
@@ -141,8 +141,10 @@ contract ServiceJourneysTest is RelevanceFixture {
         engine.reveal(roundId, 0, SALT);
         vm.prank(challenger);
         engine.reveal(roundId, uint16(REPORT_GRID), SALT);
+        uint256 created = token.tokensByRule(ordinaryFees);
+        assertGt(created, 0);
         complete(roundId);
-        assertEq(budget.totals().entitlements, ordinaryReserve);
+        assertEq(budget.totals().entitlements, ordinaryFees);
         collectAcrossRejection();
         uint256 level = appeals.levelReferencing(roundId);
         vm.warp(appeals.level(level).admissionClosesAt);
@@ -151,8 +153,8 @@ contract ServiceJourneysTest is RelevanceFixture {
         uint256 largeReward = stakes.rewardBalance(pool, curator);
         assertGt(smallReward, 0);
         assertGt(largeReward, smallReward);
-        assertEq(stakes.poolTokenBalance(pool), 1, "Single rounding unit");
-        assertEq(smallReward + largeReward + stakes.poolTokenBalance(pool), oneSeat);
+        assertLt(stakes.poolTokenBalance(pool), config.relevance.roundTargetSize, "Only a rounding remainder");
+        assertEq(smallReward + largeReward + stakes.poolTokenBalance(pool), oneSeat + created);
         assertEq(stakes.rewardBalance(pool, challenger), 0);
         assertEq(stakes.stakeOf(pool, challenger).deposited, 0);
         vm.prank(backer);
@@ -160,7 +162,7 @@ contract ServiceJourneysTest is RelevanceFixture {
         assertEq(token.balanceOf(backer), smallReward);
         assertEq(stakes.totals().unclaimedRewards, largeReward);
         assertEq(address(budget).balance, 0);
-        assertEq(token.balanceOf(address(stakes)), ordinaryLock - smallReward);
+        assertEq(token.balanceOf(vault), ordinaryLock + created - smallReward);
     }
 
     function collectAcrossRejection() private {

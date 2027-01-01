@@ -119,7 +119,7 @@ contract AppealRuleJourneysTest is RelevanceFixture {
         assertEq(uint256(engine.round(failing).cancelReason), uint256(CancelReason.QuorumFailed));
         assertEq(appeals.levelReferencing(failing), 0);
         assertEq(abi.encode(claims.relevanceScore(exited)), score);
-        assertEq(budget.entitlement(curator), ordinaryReserve);
+        assertEq(budget.entitlement(curator), ordinaryFees);
         vm.warp(vm.getBlockTimestamp() + config.relevance.cadenceSeconds);
         assertEq(scheduler.processDue(pool, MAX_DUE_ITEMS), 1);
         assertNotEq(scheduler.activeOrdinaryRound(pool, active), 0);
@@ -206,7 +206,7 @@ contract AppealRuleJourneysTest is RelevanceFixture {
         uint256 pot = address(appeals).balance;
         LevelRecord memory first = appeals.level(level);
         assertEq(first.poolReservedWei, ordinaryReserve);
-        _collectFees(ordinaryReserve + first.feeCeilingWei);
+        _collectFees(ordinaryFees + first.feeCeilingWei);
         _expectEntitlement(low, EntitlementKind.Locked, 0);
         _expectEntitlement(high, EntitlementKind.Locked, 0);
         contest(next);
@@ -285,7 +285,7 @@ contract AppealRuleJourneysTest is RelevanceFixture {
         assertNotEq(scheduler.activeOrdinaryRound(pool, item), 0);
         assertEq(budget.budget(pool).unencumberedWei, 0);
         assertEq(budget.budget(pool).reservedWei, subsidy + ordinaryReserve);
-        assertEq(budget.entitlement(curator), ordinaryReserve);
+        assertEq(budget.entitlement(curator), ordinaryFees);
         assertEq(_levelPositionsAndReservation(pool, level), committed);
     }
 
