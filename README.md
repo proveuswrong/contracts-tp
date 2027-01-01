@@ -91,6 +91,9 @@ Nothing here is meant for a network where money has value.
 ## Documents
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the parts, what each owns and what holds at each boundary.
+- [docs/internal-glossary.md](docs/internal-glossary.md): what the contracts' terms mean. It is generated
+  from [its source](docs/internal-glossary.source.md), and `node docs/internal-glossary.mjs --check` fails when
+  it is out of date or the contracts do not declare a name that the source puts in double braces.
 - [docs/traceability.md](docs/traceability.md): every requirement of the pinned specification
   with its source, status and the modules and tests kept here. The other two repositories index
   their own evidence under the same identifiers.
