@@ -54,11 +54,11 @@ interface ICuratorStakeLedger {
     event LeakPenaltyPaid(
         uint256 indexed poolId, uint256 indexed roundId, address indexed curator, address reporter, uint256 amount
     );
-    event LockForfeitedToPool(uint256 indexed poolId, uint256 indexed roundId, address indexed curator, uint256 amount);
+    event LockForfeited(uint256 indexed poolId, uint256 indexed roundId, address indexed curator, uint256 amount);
     event CoherencePenaltyCollected(
         uint256 indexed poolId, uint256 indexed roundId, address indexed curator, uint256 slashed, uint256 returned
     );
-    event CoherenceRewardAssigned(
+    event PenaltyShareAssigned(
         uint256 indexed poolId, uint256 indexed roundId, address indexed curator, uint256 amount
     );
     event CommitteeRemainderCredited(uint256 indexed poolId, uint256 indexed roundId, uint256 amount);
@@ -101,10 +101,10 @@ interface ICuratorStakeLedger {
     function payLeakPenalty(uint256 poolId, uint256 roundId, address curator, address reporter)
         external
         returns (uint256 paid);
-    function forfeitLockToPool(uint256 poolId, uint256 roundId, address curator) external returns (uint256);
+    function forfeitLock(uint256 poolId, uint256 roundId, address curator) external returns (uint256);
     function collectCoherencePenalty(uint256 poolId, uint256 roundId, address curator, uint256 assessed)
         external
         returns (uint256 slashed);
-    function assignCoherenceReward(uint256 poolId, uint256 roundId, address curator, uint256 amount) external;
+    function assignPenaltyShare(uint256 poolId, uint256 roundId, address curator, uint256 amount) external;
     function creditCommitteeRemainder(uint256 poolId, uint256 roundId) external returns (uint256);
 }

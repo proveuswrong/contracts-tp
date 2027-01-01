@@ -40,7 +40,7 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
         vm.expectRevert(CuratorStakeLedger.NotEngine.selector);
         stakes.confiscateForLeak(POOL, ROUND, alice, L);
         vm.expectRevert(CuratorStakeLedger.NotEngine.selector);
-        stakes.assignCoherenceReward(POOL, ROUND, alice, 1);
+        stakes.assignPenaltyShare(POOL, ROUND, alice, 1);
         vm.expectRevert(CuratorStakeLedger.NotEngine.selector);
         stakes.creditCommitteeRemainder(POOL, ROUND);
     }

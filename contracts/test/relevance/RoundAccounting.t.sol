@@ -6,7 +6,13 @@ import {StakeStatus} from "../../src/core/relevance/ICuratorStakeLedger.sol";
 import {IRelevanceEngine} from "../../src/core/relevance/IRelevanceEngine.sol";
 import {RelevanceEngine} from "../../src/core/relevance/RelevanceEngine.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
-import {CancelReason, RoundKind, RoundStatus, Timetable} from "../../src/core/relevance/RelevanceTypes.sol";
+import {
+    CancelReason,
+    RoundKind,
+    RoundStatus,
+    SeatOutcome,
+    Timetable
+} from "../../src/core/relevance/RelevanceTypes.sol";
 import {AppealJuryRequest} from "../../src/core/appeals/IAppealChains.sol";
 import {AssessmentTarget} from "../../src/core/interfaces/ICurationSubject.sol";
 import {IPoolBudgetCredit} from "../../src/core/interfaces/IPoolBudgetCredit.sol";
@@ -87,7 +93,7 @@ contract RoundAccountingTest is RelevanceFixture {
         appeals.setCommittee(roundId, true, roundId);
     }
 
-    function test_AnAbsentSeatEarnsNothingAndItsForfeitNeverFundsRewards() public {
+    function test_AnAbsentSeatEarnsNothingAndItsStakeGoesToTheCoherentCurators() public {
         stakeOneSeatEach();
         uint256 roundId = openAndDraft();
         stake(absent, L);
@@ -98,22 +104,18 @@ contract RoundAccountingTest is RelevanceFixture {
         assertEq(budget.totals().entitlements, REVEALED_FEES);
         assertEq(budget.budget(POOL).unencumberedWei, POOL_BUDGET - REVEALED_FEES);
         assertEq(engine.round(roundId).timetable.completedAt, block.timestamp);
-        assertEq(stakes.poolTokenBalance(POOL), L);
+        assertEq(stakes.committeeEscrow(roundId), L);
         assertEq(stakes.available(POOL, absent), L);
         expectOutlierSettlement(roundId);
-        assertEq(stakes.poolTokenBalance(POOL), L + OUTLIER_PENALTY % COHERENT_CURATORS);
+        assertEq(stakes.poolTokenBalance(POOL), (L + OUTLIER_PENALTY) % COHERENT_CURATORS);
     }
 
     function expectOutlierSettlement(uint256 roundId) internal {
-        uint256 share = OUTLIER_PENALTY / COHERENT_CURATORS;
+        uint256 lost = L + OUTLIER_PENALTY;
+        uint256 share = lost / COHERENT_CURATORS;
         vm.expectEmit(address(engine));
         emit IRelevanceEngine.CommitteeSettled(
-            roundId,
-            roundId,
-            OUTLIER_PENALTY,
-            COHERENT_CURATORS * L,
-            COHERENT_CURATORS * share,
-            OUTLIER_PENALTY % COHERENT_CURATORS
+            roundId, roundId, lost, COHERENT_CURATORS * L, COHERENT_CURATORS * share, lost % COHERENT_CURATORS
         );
         assertTrue(engine.settleCommittee(roundId, ALL_STEPS));
         assertEq(stakes.rewardBalance(POOL, alice), share);
@@ -136,7 +138,7 @@ contract RoundAccountingTest is RelevanceFixture {
         assertEq(times.proofCutoff - times.revealDeadline, PROOF);
         finishWithOneAbsence(roundId);
         assertEq(budget.entitlement(alice), FEE);
-        assertEq(stakes.poolTokenBalance(POOL), L);
+        assertEq(stakes.committeeEscrow(roundId), L);
         expectOutlierSettlement(roundId);
     }
 
@@ -161,17 +163,64 @@ contract RoundAccountingTest is RelevanceFixture {
         assertEq(reserved, JURY_SEATS * FEE);
     }
 
-    function test_AFailedQuorumStillPaysTheLeakReporterAndSettlesNoCommittee() public {
+    function failQuorum(uint256 revealed, address leaker) internal returns (uint256 roundId) {
         stakeOneSeatEach();
-        uint256 roundId = openAndDraft();
+        roundId = openAndDraft();
         commitAll(roundId);
-        reportLeak(roundId, absent, MID, reporter);
+        if (leaker != address(0)) reportLeak(roundId, leaker, report(leaker), reporter);
+        revealFirst(roundId, revealed);
         toProofCutoff(roundId);
         engine.complete(roundId);
         assertEq(uint8(engine.round(roundId).cancelReason), uint8(CancelReason.QuorumFailed));
-        engine.settleSeats(roundId, one(absent));
+    }
+
+    function test_AfterAFailedQuorumThoseWhoRevealedShareTheStakeOfThoseWhoDidNot() public {
+        uint256 revealed = 2;
+        uint256 roundId = failQuorum(revealed, address(0));
+        while (!engine.settleCommittee(roundId, 1)) {}
+        uint256 lost = (JURY_SEATS - revealed) * L;
+        assertEq(stakes.rewardBalance(POOL, alice), lost / revealed);
+        assertEq(stakes.rewardBalance(POOL, bob), lost / revealed);
+        assertEq(stakes.available(POOL, alice), L);
+        assertEq(stakes.stakeOf(POOL, carol).deposited, 0);
+        assertEq(stakes.poolTokenBalance(POOL), lost % revealed);
+        assertEq(stakes.committeeEscrow(roundId), 0);
+        assertEq(uint8(engine.seat(roundId, alice).outcome), uint8(SeatOutcome.ReturnedAfterFailedRound));
+    }
+
+    function test_AProvenLeakerSharesNothingAndTheReporterIsPaidAlsoAfterAFailedQuorum() public {
+        uint256 revealed = 2;
+        uint256 roundId = failQuorum(revealed, alice);
+        assertTrue(engine.settleCommittee(roundId, ALL_STEPS));
+        assertEq(stakes.rewardBalance(POOL, alice), 0);
         assertEq(stakes.rewardBalance(POOL, reporter), L);
+        assertEq(stakes.rewardBalance(POOL, bob), (JURY_SEATS - revealed) * L);
+    }
+
+    function test_WhenNobodyRevealedThePoolKeepsTheLostStake() public {
+        uint256 roundId = failQuorum(0, address(0));
+        assertTrue(engine.settleCommittee(roundId, ALL_STEPS));
+        assertEq(stakes.poolTokenBalance(POOL), JURY_SEATS * L);
+    }
+
+    function test_ACoherentCuratorWithAProvenLeakSharesNoPenalty() public {
+        stakeOneSeatEach();
+        uint256 roundId = openAndDraft();
+        commitAll(roundId);
+        reportLeak(roundId, alice, MID, reporter);
+        revealFirst(roundId, REVEALED_SEATS);
+        toProofCutoff(roundId);
+        engine.complete(roundId);
         appeals.setCommittee(roundId, true, roundId);
+        assertTrue(engine.settleCommittee(roundId, ALL_STEPS));
+        assertEq(stakes.rewardBalance(POOL, alice), 0);
+        assertEq(stakes.rewardBalance(POOL, bob), (L + OUTLIER_PENALTY) / (COHERENT_CURATORS - 1));
+    }
+
+    function test_ACancelledDrawHasNoCommitteeToSettle() public {
+        uint256 roundId = openIn(POOL, ITEM);
+        draftNow(roundId);
+        assertEq(uint8(engine.round(roundId).status), uint8(RoundStatus.Cancelled));
         vm.expectRevert(RelevanceEngine.WrongStatus.selector);
         engine.settleCommittee(roundId, ALL_STEPS);
     }
@@ -206,7 +255,7 @@ contract RoundAccountingTest is RelevanceFixture {
         emit IRelevanceEngine.CommitteeGraded(roundId, outlier, roundId, OUTLIER_PENALTY, false);
         engine.settleCommittee(roundId, ALL_STEPS);
         assertEq(stakes.stakeOf(POOL, outlier).deposited, 0);
-        assertEq(stakes.rewardBalance(POOL, alice), survivingLock / COHERENT_CURATORS);
+        assertEq(stakes.rewardBalance(POOL, alice), (L + survivingLock) / COHERENT_CURATORS);
     }
 
     function test_AnExhaustedDraftReturnsEveryLockUnslashed() public {
@@ -338,7 +387,7 @@ contract RoundAccountingTest is RelevanceFixture {
         assertEq(uint8(engine.round(roundId).cancelReason), uint8(CancelReason.QuorumFailed));
         engine.settleSeats(roundId, engine.draftedCurators(roundId));
         assertEq(stakes.rewardBalance(POOL, reporter), L);
-        assertEq(stakes.poolTokenBalance(POOL), L);
+        assertEq(stakes.committeeEscrow(roundId), L);
         assertEq(stakes.available(POOL, alice), L);
         assertEq(budget.totals().entitlements, 0);
         (, uint256 reserved) = budget.reservation(juryId);
@@ -400,7 +449,7 @@ contract RoundAccountingTest is RelevanceFixture {
         assertEq(budget.entitlement(absent) + budget.entitlement(reporter), 0);
         assertEq(budget.totals().entitlements, REVEALED_FEES);
         assertEq(budget.entitlement(alice), FEE);
-        assertEq(stakes.poolTokenBalance(POOL), survivingLock);
+        assertEq(stakes.committeeEscrow(roundId), survivingLock);
         assertEq(stakes.roundLock(roundId, absent), 0);
         vm.expectRevert(RelevanceEngine.ChainNotFinal.selector);
         engine.settleCommittee(roundId, ALL_STEPS);
@@ -494,7 +543,7 @@ contract RoundAccountingTest is RelevanceFixture {
         uint256 roundId = openAndDraft();
         stake(outlier, L);
         finishWithOneAbsence(roundId);
-        assertEq(stakes.poolTokenBalance(POOL), L);
+        assertEq(stakes.committeeEscrow(roundId), L);
         uint256 appealRound = issueUnanimousAppeal(MID);
         appeals.setCommittee(roundId, true, appealRound);
         appeals.setCommittee(appealRound, true, appealRound);
@@ -508,9 +557,9 @@ contract RoundAccountingTest is RelevanceFixture {
             );
         }
         engine.settleCommittee(roundId, ALL_STEPS);
-        uint256 share = OUTLIER_PENALTY / COHERENT_CURATORS;
+        uint256 share = (L + OUTLIER_PENALTY) / COHERENT_CURATORS;
         assertEq(stakes.rewardBalance(POOL, alice), share);
-        assertEq(stakes.poolTokenBalance(POOL), L + OUTLIER_PENALTY % COHERENT_CURATORS);
+        assertEq(stakes.poolTokenBalance(POOL), (L + OUTLIER_PENALTY) % COHERENT_CURATORS);
         assertEq(stakes.stakeOf(POOL, outlier).deposited, 3 * L - OUTLIER_PENALTY);
         engine.settleCommittee(appealRound, ALL_STEPS);
         assertEq(stakes.rewardBalance(POOL, alice), share);

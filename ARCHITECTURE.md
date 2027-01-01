@@ -69,7 +69,11 @@ hold.
   place when it ends stays for good.
 - The two assets never share a ledger. Ether funds author bonds, challenges, the pool
   jury-service budget, appeal positions and service fees. The utility token backs curator seats
-  and is the only asset slashed or redistributed for coherence, non-participation and leaks.
+  and is the only asset slashed or redistributed for coherence, non-participation and leaks. What a
+  round's curators lose for distance or absence is shared by those who revealed a coherent report and
+  have no proved leak; the pool gets the rounding remainder, or all of it when nobody qualifies. An
+  issued round waits for its appeals before it settles this. A round that failed its quorum does not,
+  and there a report need not be coherent (RL-23).
 - A risen court fee cannot lock a claim behind its queue. Anyone may top up the fee of the queue
   head, and anyone may cancel a head whose fee is short after its window. Escrow returns to the
   challenger and a top-up to its payer. Progress without a payer is why this departs from the

@@ -179,15 +179,16 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         emit LeakPenaltyPaid(poolId, roundId, curator, reporter, paid);
     }
 
-    function forfeitLockToPool(uint256 poolId, uint256 roundId, address curator)
+    /// @notice Takes what is left of an absent curator's round lock into the committee escrow.
+    function forfeitLock(uint256 poolId, uint256 roundId, address curator)
         external
         onlyEngine
         returns (uint256 amount)
     {
         amount = _takeRoundLock(poolId, roundId, curator);
         _slash(poolId, curator, amount);
-        _toPoolBalance(poolId, amount);
-        emit LockForfeitedToPool(poolId, roundId, curator, amount);
+        _escrowForCommittee(roundId, amount);
+        emit LockForfeited(poolId, roundId, curator, amount);
     }
 
     /// @notice Takes `delta_i = min(r_i, assessed)` from the surviving round lock into the committee escrow and
@@ -200,20 +201,16 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         uint256 lock = _takeRoundLock(poolId, roundId, curator);
         slashed = RelevanceRules.min(lock, assessed);
         _slash(poolId, curator, slashed);
-        _committeeEscrows[roundId] += slashed;
-        _totals.committeeEscrows += slashed;
+        _escrowForCommittee(roundId, slashed);
         emit CoherencePenaltyCollected(poolId, roundId, curator, slashed, lock - slashed);
     }
 
-    function assignCoherenceReward(uint256 poolId, uint256 roundId, address curator, uint256 amount)
-        external
-        onlyEngine
-    {
+    function assignPenaltyShare(uint256 poolId, uint256 roundId, address curator, uint256 amount) external onlyEngine {
         if (amount > _committeeEscrows[roundId]) revert ExceedsCommitteeEscrow();
         _committeeEscrows[roundId] -= amount;
         _totals.committeeEscrows -= amount;
         _credit(poolId, curator, amount);
-        emit CoherenceRewardAssigned(poolId, roundId, curator, amount);
+        emit PenaltyShareAssigned(poolId, roundId, curator, amount);
     }
 
     function creditCommitteeRemainder(uint256 poolId, uint256 roundId) external onlyEngine returns (uint256 amount) {
@@ -330,6 +327,11 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
     function _credit(uint256 poolId, address curator, uint256 amount) private {
         _pools[poolId].rewards[curator] += amount;
         _totals.unclaimedRewards += amount;
+    }
+
+    function _escrowForCommittee(uint256 roundId, uint256 amount) private {
+        _committeeEscrows[roundId] += amount;
+        _totals.committeeEscrows += amount;
     }
 
     function _toPoolBalance(uint256 poolId, uint256 amount) private {

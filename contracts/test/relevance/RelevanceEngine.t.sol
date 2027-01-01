@@ -258,7 +258,7 @@ contract RelevanceEngineTest is RelevanceFixture {
         allSettle(roundId);
         assertEq(stakes.available(POOL, alice), L);
         assertEq(uint8(engine.seat(roundId, alice).outcome), uint8(SeatOutcome.ReturnedAfterFailedRound));
-        assertEq(stakes.poolTokenBalance(POOL), 2 * L);
+        assertEq(stakes.committeeEscrow(roundId), 2 * L);
         assertEq(budget.entitlement(alice), 0);
     }
 
@@ -360,7 +360,7 @@ contract RelevanceEngineTest is RelevanceFixture {
         assertEq(budget.entitlement(bob), FEE);
     }
 
-    function test_NonRevealerForfeitsItsLockToThePoolBalanceWithoutWaitingForFinality() public {
+    function test_NonRevealerForfeitsItsLockToTheCommitteeWithoutWaitingForFinality() public {
         uint256 pool2 = 2;
         _fivePool(pool2);
         address[5] memory curators = _five();
@@ -380,7 +380,7 @@ contract RelevanceEngineTest is RelevanceFixture {
             pool2, curators[absent], roundId, engine.round(roundId).timetable.revealDeadline
         );
         engine.settleSeats(roundId, one(curators[absent]));
-        assertEq(stakes.poolTokenBalance(pool2), L);
+        assertEq(stakes.committeeEscrow(roundId), L);
         assertEq(stakes.stakeOf(pool2, curators[absent]).deposited, 0);
         assertEq(uint8(engine.seat(roundId, curators[absent]).outcome), uint8(SeatOutcome.NonParticipant));
     }

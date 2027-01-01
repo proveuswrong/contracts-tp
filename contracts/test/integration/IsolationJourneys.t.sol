@@ -39,7 +39,7 @@ contract IsolationJourneysTest is RelevanceFixture {
         assertEq(appeals.levelReferencing(failed), 0);
         assertEq(uint256(claims.relevanceScore(item).origin), uint256(ScoreOrigin.None));
         assertEq(stakes.available(pool, curator), seat);
-        assertEq(stakes.poolTokenBalance(pool), 2 * seat);
+        assertEq(stakes.committeeEscrow(failed), 2 * seat);
         assertEq(budget.totals().entitlements, 0);
         assertEq(budget.budget(pool).unencumberedWei, ordinaryReserve);
         vm.roll(vm.getBlockNumber() + 1);
@@ -52,7 +52,7 @@ contract IsolationJourneysTest is RelevanceFixture {
         assertEq(claims.relevanceScore(item).sourceId, replacement);
         assertEq(budget.entitlement(curator), config.relevance.ethFeePerSeatWei);
         assertEq(budget.totals().entitlements, budget.entitlement(curator));
-        assertEq(token.balanceOf(address(stakes)), seat + stakes.poolTokenBalance(pool));
+        assertEq(token.balanceOf(address(stakes)), seat + stakes.committeeEscrow(failed));
     }
 
     function test_oneWeiShortCannotBorrowAReservationFromAnotherPoolOrUseStakedTokens() public {

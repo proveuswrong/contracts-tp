@@ -58,10 +58,10 @@ To change a term, edit `docs/internal-glossary.source.md` and run `node docs/int
 | Relevance ruling | A jury's issued score, announced by `RulingIssued`. It is the seat-weighted median of the reports. The website says score, and keeps ruling for the court. |
 | Seal | The hash from `leakSealHash` that registers a leak report. It also binds the reporter and a nonce. |
 | Proof cutoff | `Timetable.proofCutoff`: the end of the proof window. Before it, a registered report can be proved; from then on, the round can be completed. |
-| Committee | The drafted curators of a round. Once the chain is final, `settleCommittee` settles them together and grades those who revealed against the reference ruling. The website says jury. |
+| Committee | The drafted curators of a round, whom `settleCommittee` settles together. In a round that issued a ruling it grades those who revealed against the reference ruling. The website says jury. |
 | Reference ruling | The last ruling of the appeal chain, from `committeeReference`. Every round of the chain that issued a ruling is graded against it. |
 | Coherent | Said of a report no further from the reference score than `RelevanceParams.coherenceKWad` times the dispersion, which is at least `RelevanceParams.epsilonSigmaWad`. |
-| Non-participation | Failing to reveal. It costs what is left of the round's lock, which goes to the pool. |
+| Non-participation | Failing to reveal. It costs what is left of the round's lock (RL-23 in `docs/decisions/relevance.md` says who gets it). |
 | Cadence | `RelevanceParams.cadenceSeconds`: the wait before a claim's next ordinary round, and before a failed appeal jury is retried. |
 
 ## Appeals
@@ -88,4 +88,4 @@ To change a term, edit `docs/internal-glossary.source.md` and run `node docs/int
 | Notice | How long ahead a sponsor announces a withdrawal: 7 days. |
 | Service fee | `RelevanceParams.ethFeePerSeatWei` for each valid seat of an issued round. A proved leak sends it to the reporter. The website says curator pay. |
 | Receiving address | Where permissionless collection pays an account. Fees and appeals each keep their own. |
-| Pool token balance | Utility tokens forfeited to a pool, from `poolTokenBalance`. No rule spends them. The website says kept tokens. |
+| Pool token balance | Lost stake that was not shared among curators, from `poolTokenBalance`. No rule spends them. The website says kept tokens. |

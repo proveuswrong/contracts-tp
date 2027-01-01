@@ -67,7 +67,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         uint64 drawnSeats;
         RevealAggregate aggregate;
         uint256 committeeCursor;
-        uint256 coherentSeats;
+        uint256 sharingSeats;
         uint256 slashedTotal;
         uint256 pendingFailureSettlements;
         IRandomnessSource randomnessSource;
@@ -77,7 +77,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
     struct Seat {
         uint64 seats;
         bool revealed;
-        bool coherent;
+        bool sharesPenalties;
         uint16 report;
         SeatOutcome outcome;
         bytes32 commitment;
@@ -358,26 +358,32 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
     }
 
     /// @notice Settles each listed curator's seat independently: pays a confiscated leak penalty to the
-    /// selected reporter, forfeits a non-revealer's surviving lock to the pool token balance, returns locks
+    /// selected reporter, takes a non-revealer's surviving lock for the committee, returns locks
     /// after a failed attempt, and assigns each timely valid revealer's fee (to the reporter if one proved a
     /// leak). Locks of revealers in an issued round stay until committee settlement.
     function settleSeats(uint256 roundId, address[] calldata curators) external nonReentrant {
         Round storage r = _rounds[roundId];
-        bool completed = r.status == RoundStatus.Finalized || r.cancelReason == CancelReason.QuorumFailed;
-        if (!completed) revert WrongStatus();
+        _requireCompleted(r);
         for (uint256 i; i < curators.length; ++i) {
             _settleSeat(roundId, r, curators[i]);
         }
     }
 
-    /// @notice Once the appeal chain referencing this round is final, takes up to `maxCurators` steps per call,
-    /// each handling one drafted curator and all of its seats: a first pass collects `delta_i = min(r_i, floor(p_i w_i))` and sums coherent weight, a second pass pays
-    /// `T_i = floor(S w_i / W_H)`, and the rounding remainder (all of `S` when `W_H = 0`) goes to the pool.
+    /// @notice Takes up to `maxCurators` steps per call, each handling one drafted curator and all of its seats. A first
+    /// pass completes what they lost, `S` in all: absent curators' locks not yet taken by `settleSeats` and, once the
+    /// appeal chain referencing this round is final, `delta_i = min(r_i, floor(p_i w_i))`. A second pass pays
+    /// `T_i = floor(S w_i / W_H)` to each curator who revealed a coherent report and has no proved leak, whose weights
+    /// sum to `W_H`. The remainder (all of `S` when `W_H = 0`) goes to the pool. A round that failed its quorum has no
+    /// ruling to measure distance from, so it waits for no appeal and needs no coherence.
     function settleCommittee(uint256 roundId, uint256 maxCurators) external nonReentrant returns (bool done) {
         Round storage r = _rounds[roundId];
-        if (r.status != RoundStatus.Finalized) revert WrongStatus();
-        (bool chainFinal, uint256 referenceRoundId) = appeals.committeeReference(roundId);
-        if (!chainFinal) revert ChainNotFinal();
+        _requireCompleted(r);
+        uint256 referenceRoundId;
+        if (r.status == RoundStatus.Finalized) {
+            bool chainFinal;
+            (chainFinal, referenceRoundId) = appeals.committeeReference(roundId);
+            if (!chainFinal) revert ChainNotFinal();
+        }
         Jury storage jury = _juries[r.juryId];
         address[] storage drafted = _drafted[roundId];
         uint256 passLength = drafted.length;
@@ -394,6 +400,11 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         return true;
     }
 
+    function _requireCompleted(Round storage r) private view {
+        bool completed = r.status == RoundStatus.Finalized || r.cancelReason == CancelReason.QuorumFailed;
+        if (!completed) revert WrongStatus();
+    }
+
     function _committeeEnd(uint256 roundId) private view returns (uint256) {
         uint256 gradingSteps = _drafted[roundId].length;
         uint256 rewardSteps = gradingSteps;
@@ -402,9 +413,9 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
 
     function _finishCommittee(uint256 roundId, Round storage r, uint256 poolId, uint256 referenceRoundId) private {
         uint256 remainder = stakes.creditCommitteeRemainder(poolId, roundId);
-        uint256 coherentWeight = RelevanceRules.seatWeight(r.coherentSeats, pools.relevanceParams(poolId).seatSize);
+        uint256 sharingWeight = RelevanceRules.seatWeight(r.sharingSeats, pools.relevanceParams(poolId).seatSize);
         emit CommitteeSettled(
-            roundId, referenceRoundId, r.slashedTotal, coherentWeight, r.slashedTotal - remainder, remainder
+            roundId, referenceRoundId, r.slashedTotal, sharingWeight, r.slashedTotal - remainder, remainder
         );
     }
 
@@ -661,7 +672,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         uint256 feeWei;
         if (!s.revealed) {
             s.outcome = SeatOutcome.NonParticipant;
-            stakes.forfeitLockToPool(jury.poolId, roundId, curator);
+            r.slashedTotal += stakes.forfeitLock(jury.poolId, roundId, curator);
             emit NonParticipation(jury.poolId, curator, roundId, r.timetable.revealDeadline);
         } else if (r.status == RoundStatus.Cancelled) {
             s.outcome = SeatOutcome.ReturnedAfterFailedRound;
@@ -681,6 +692,20 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         _settleSeat(roundId, r, curator);
         Seat storage s = _seats[roundId][curator];
         if (!s.revealed) return;
+        bool meetsDistanceRule =
+            r.status == RoundStatus.Cancelled || _collectForDistance(roundId, r, s, curator, referenceRoundId);
+        if (!meetsDistanceRule || LeakRule.isRecorded(s.bestLeakSeq)) return;
+        s.sharesPenalties = true;
+        r.sharingSeats += s.seats;
+    }
+
+    function _collectForDistance(
+        uint256 roundId,
+        Round storage r,
+        Seat storage s,
+        address curator,
+        uint256 referenceRoundId
+    ) private returns (bool coherent) {
         uint256 poolId = _juries[r.juryId].poolId;
         RelevanceParams memory params = pools.relevanceParams(poolId);
         uint256 weight = RelevanceRules.seatWeight(s.seats, params.seatSize);
@@ -688,19 +713,18 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
             weight, s.report, _rounds[referenceRoundId].aggregate, params.coherenceKWad, params.epsilonSigmaWad
         );
         r.slashedTotal += stakes.collectCoherencePenalty(poolId, roundId, curator, a.assessed);
-        s.coherent = a.coherent;
-        if (a.coherent) r.coherentSeats += s.seats;
         emit CommitteeGraded(roundId, curator, referenceRoundId, a.assessed, a.coherent);
+        return a.coherent;
     }
 
     /// @dev `T_i = floor(S w_i / W_H)` with `w_i = n_i L` and `W_H = N_H L`; the seat size cancels exactly.
     function _reward(uint256 roundId, Round storage r, uint256 poolId, address curator) private {
         Seat storage s = _seats[roundId][curator];
         if (!s.revealed) return;
-        s.outcome = SeatOutcome.CommitteeSettled;
-        if (!s.coherent) return;
-        uint256 amount = r.slashedTotal * s.seats / r.coherentSeats;
-        if (amount > 0) stakes.assignCoherenceReward(poolId, roundId, curator, amount);
+        if (r.status == RoundStatus.Finalized) s.outcome = SeatOutcome.CommitteeSettled;
+        if (!s.sharesPenalties) return;
+        uint256 amount = r.slashedTotal * s.seats / r.sharingSeats;
+        if (amount > 0) stakes.assignPenaltyShare(poolId, roundId, curator, amount);
     }
 
     function _acceptProof(uint256 roundId, address accused, Seat storage s, uint64 seq, address reporter) private {

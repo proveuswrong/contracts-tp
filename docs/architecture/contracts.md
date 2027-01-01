@@ -57,7 +57,7 @@ marks an entire queue refundable at once, with individual collection independent
 
 `contracts/src/core/relevance` knows items only through `ICurationSubject` and pools through
 `IPoolParams`. `CuratorStakeLedger` holds utility-token deposits, per-round seat locks, the pool's
-accrue-only token balance, coherence rewards and leak escrows; it checkpoints seat tickets per
+accrue-only token balance, curators' rewards, and the escrows for lost stake and leak penalties; it checkpoints seat tickets per
 block so a draft reads the snapshot set. Leak reports are sealed and can be
 registered only before reveals begin (RL-8). A leak penalty is confiscated into a per-(round, curator)
 escrow when the first qualifying proof is included and paid, once the proof window has closed, to the

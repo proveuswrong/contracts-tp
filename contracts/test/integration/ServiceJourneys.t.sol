@@ -66,7 +66,7 @@ contract ServiceJourneysTest is RelevanceFixture {
         uint256 available = budget.budget(pool).unencumberedWei;
         complete(roundId);
         assertEq(uint256(engine.round(roundId).cancelReason), uint256(CancelReason.QuorumFailed));
-        assertEq(stakes.poolTokenBalance(pool), ordinaryLock);
+        assertEq(stakes.committeeEscrow(roundId), ordinaryLock);
         assertEq(budget.budget(pool).unencumberedWei, available + ordinaryReserve);
         assertEq(budget.entitlement(curator), 0);
         assertEq(appeals.levelReferencing(roundId), 0);

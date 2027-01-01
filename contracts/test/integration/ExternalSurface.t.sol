@@ -43,14 +43,14 @@ contract ExternalSurfaceTest is ProtocolFixture {
             ),
             Deployed(
                 modules.stakeLedger,
-                "assignCoherenceReward,claimRewards,collectCoherencePenalty,confiscateForLeak,"
-                "creditCommitteeRemainder,deposit,drawSeats,exit,forfeitLockToPool,payLeakPenalty,releaseLock,withdraw"
+                "assignPenaltyShare,claimRewards,collectCoherencePenalty,confiscateForLeak,"
+                "creditCommitteeRemainder,deposit,drawSeats,exit,forfeitLock,payLeakPenalty,releaseLock,withdraw"
             ),
             Deployed(
-                modules.poolBudgetLedger,
-                "assignFee,buyRandomness,collect,credit,earnFromReservation,giveSponsorNotice,receiveContestFeeShare,releaseReservation,"
-                "reserveOrdinary,reserveUpTo,setReceivingAddress,withdrawSponsorship"
-            ),
+                    modules.poolBudgetLedger,
+                    "assignFee,buyRandomness,collect,credit,earnFromReservation,giveSponsorNotice,receiveContestFeeShare,releaseReservation,"
+                    "reserveOrdinary,reserveUpTo,setReceivingAddress,withdrawSponsorship"
+                ),
             Deployed(
                 modules.relevanceEngine,
                 "cancelScheduledOrdinaryRound,commit,complete,draft,openAppealJury,openOrdinaryRound,openSealedLeak,"
