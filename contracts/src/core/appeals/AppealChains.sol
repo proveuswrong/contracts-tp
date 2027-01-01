@@ -167,7 +167,7 @@ contract AppealChains is IAppealChains, Controlled {
         if (positionId == 0) positionId = _admitPosition(lvl, levelId, proposalHundredths);
         PositionRecord storage pos = _positions[positionId];
         uint256 target = lvl.positionTargetWei;
-        acceptedWei = _min(msg.value, target - pos.fundedWei);
+        acceptedWei = RelevanceRules.min(msg.value, target - pos.fundedWei);
         uint256 excessWei = msg.value - acceptedWei;
         if (acceptedWei != 0) {
             contributionId = _recordContribution(pos, positionId, acceptedWei, excessWei);
@@ -403,8 +403,9 @@ contract AppealChains is IAppealChains, Controlled {
         lvl.scoreDenominator = REPORT_GRID * ruling.validSeats;
         lvl.plannedSeats = AppealMath.seatsToReview(ruling.plannedSeats);
         (lvl.feeCeilingWei, lvl.positionTargetWei) = AppealMath.positionTerms(params, lvl.plannedSeats);
-        lvl.minFirstContributionWei =
-            _min(params.minFirstContributionWei, lvl.positionTargetWei / FIRST_CONTRIBUTION_TARGET_DIVISOR);
+        lvl.minFirstContributionWei = RelevanceRules.min(
+            params.minFirstContributionWei, lvl.positionTargetWei / FIRST_CONTRIBUTION_TARGET_DIVISOR
+        );
         _chains[chainId].latestLevelId = levelId;
         _levelByRuling[ruling.roundId] = levelId;
         emit LevelOpened(
@@ -651,10 +652,6 @@ contract AppealChains is IAppealChains, Controlled {
 
     function _send(address to, uint256 amountWei) private {
         if (!PullPayment.tryPay(to, amountWei, false)) revert TransferFailed(to, amountWei);
-    }
-
-    function _min(uint256 a, uint256 b) private pure returns (uint256) {
-        return a < b ? a : b;
     }
 
     function _max64(uint64 a, uint64 b) private pure returns (uint64) {

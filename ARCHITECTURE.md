@@ -95,6 +95,9 @@ hold.
   a pool whose smallest contest could not pay it for `MAX_FAILED_DRAWS` draws is refused (RL-17 and RL-18).
 - Sponsors can take back what rounds have neither spent nor reserved, after giving notice. Rounds reserve a pool's own
   income first, and then cost every sponsor the same proportion (RL-21).
+- A large jury is drawn over several calls, which anyone may send. The first fixes the random order, and
+  the draw then goes on whatever the randomness deadline or the item does. Stake not yet locked for a seat stays free to move in
+  between (RL-22). A jury has a largest size: no pool may ask for more, and a ruling whose appeal would need more is final.
 - A jury's score is the seat-weighted median of its votes, so a minority has little hold on it. Issuing it reads
   every drafted seat, and appeals receive sums already centred on it (RL-19 in `docs/decisions/relevance.md`).
 - A relevance score belongs to one revision and is never inherited by the next.

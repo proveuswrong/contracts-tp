@@ -2,6 +2,7 @@
 pragma solidity ^0.8.30;
 
 import {RelevanceFixture} from "./RelevanceFixture.sol";
+import {TicketOrder} from "../../src/core/relevance/RelevanceTypes.sol";
 import {CuratorStakeLedger} from "../../src/core/relevance/CuratorStakeLedger.sol";
 import {CuratorStake, StakeStatus} from "../../src/core/relevance/ICuratorStakeLedger.sol";
 import {RelevanceRules} from "../../src/core/relevance/RelevanceRules.sol";
@@ -21,6 +22,10 @@ contract FalseReturningToken {
 contract CuratorStakeLedgerTest is RelevanceFixture {
     uint256 internal constant ROUND = 1;
 
+    function drawOneSeat() internal {
+        stakes.drawSeats(POOL, ROUND, TicketOrder(0, 1, block.number - 1), 0, 1, 1);
+    }
+
     function test_DepositRejectsAZeroAmountAndAnUnregisteredPool() public {
         vm.expectRevert(CuratorStakeLedger.ZeroAmount.selector);
         stakes.deposit(POOL, 0);
@@ -31,7 +36,7 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
     function test_OnlyTheEngineMovesLockedOrEscrowedTokens() public {
         stake(alice, L);
         vm.expectRevert(CuratorStakeLedger.NotEngine.selector);
-        stakes.lockSeat(POOL, ROUND, alice, L);
+        drawOneSeat();
         vm.expectRevert(CuratorStakeLedger.NotEngine.selector);
         stakes.confiscateForLeak(POOL, ROUND, alice, L);
         vm.expectRevert(CuratorStakeLedger.NotEngine.selector);
@@ -54,8 +59,9 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
 
     function test_WithdrawStopsAtTheUnlockedBalance() public {
         stake(alice, 2 * L);
+        vm.roll(block.number + 1);
         vm.prank(address(engine));
-        stakes.lockSeat(POOL, ROUND, alice, L);
+        drawOneSeat();
         vm.startPrank(alice);
         vm.expectRevert(CuratorStakeLedger.ExceedsUnlocked.selector);
         stakes.withdraw(POOL, L + 1);
@@ -68,8 +74,9 @@ contract CuratorStakeLedgerTest is RelevanceFixture {
     function test_ExitWaitsForRoundLocksAndARejoinGetsANewStakeId() public {
         stake(alice, L);
         uint256 firstStakeId = stakes.stakeOf(POOL, alice).stakeId;
+        vm.roll(block.number + 1);
         vm.prank(address(engine));
-        stakes.lockSeat(POOL, ROUND, alice, L);
+        drawOneSeat();
         vm.expectRevert(CuratorStakeLedger.LocksOutstanding.selector);
         vm.prank(alice);
         stakes.exit(POOL);

@@ -9,12 +9,17 @@ library RelevanceRules {
     uint256 internal constant QUORUM_DENOMINATOR = 3;
     uint256 internal constant DRAFT_VISIT_MULTIPLE = 3;
     uint256 internal constant MAX_FAILED_DRAWS = 4;
+    uint256 internal constant DRAW_STEPS_PER_CALL = 100;
     /// @notice Representation bounds (docs/open-questions.md, O-15): stake and seat totals keep coherence
     /// arithmetic exact; any timestamp up to the horizon plus one duration sequence fits `uint64`.
     uint256 internal constant MAX_POOL_STAKE = type(uint96).max;
-    uint256 internal constant MAX_ROUND_SEATS = type(uint32).max;
+    uint256 internal constant MAX_ROUND_SEATS = 4096;
     uint64 internal constant TIMESTAMP_HORIZON = type(uint48).max;
     uint64 internal constant MAX_DURATION_SECONDS = type(uint64).max - TIMESTAMP_HORIZON;
+
+    function min(uint256 a, uint256 b) internal pure returns (uint256) {
+        return a < b ? a : b;
+    }
 
     /// @notice Whether enough of the drawn weight was revealed (RL-20), in seats since every seat weighs `L`.
     function meetsQuorum(uint256 validSeats, uint256 drawnSeats) internal pure returns (bool) {
@@ -73,8 +78,8 @@ library RelevanceRules {
     }
 
     /// @notice Whether each duration sequence added to one anchor (randomness deadline; commit, reveal, proof;
-    /// appeal admission, funding, then cadence) fits `MAX_DURATION_SECONDS`, the reservation fits `uint256` and
-    /// one seat fits the pool stake bound, so a ticket can exist.
+    /// appeal admission, funding, then cadence) fits `MAX_DURATION_SECONDS`, the reservation fits `uint256`, a
+    /// round has at most `MAX_ROUND_SEATS` and one seat fits the pool stake bound, so a ticket can exist.
     function representable(RelevanceParams memory params) internal pure returns (bool) {
         uint256 roundSequence =
             uint256(params.commitWindowSeconds) + params.revealWindowSeconds + params.proofWindowSeconds;
@@ -82,7 +87,8 @@ library RelevanceRules {
             uint256(params.appealAdmissionSeconds) + params.appealFundingSeconds + params.cadenceSeconds;
         (bool reservationFits,) = _tryOrdinaryReservationWei(params, params.maxRandomnessFeeWei);
         return params.randomnessDeadlineSeconds <= MAX_DURATION_SECONDS && roundSequence <= MAX_DURATION_SECONDS
-            && appealSequence <= MAX_DURATION_SECONDS && reservationFits && params.seatSize <= MAX_POOL_STAKE;
+            && appealSequence <= MAX_DURATION_SECONDS && reservationFits && params.seatSize <= MAX_POOL_STAKE
+            && params.roundTargetSize <= MAX_ROUND_SEATS;
     }
 
     /// @notice Next ordinary eligibility after a hold ends; provisionally also the retry after a failure, a rule

@@ -113,7 +113,7 @@ library AppealMath {
         product[0] = 1;
         for (uint256 i; i < count; ++i) {
             uint256 activeLimbs = ((i + 1) * MAX_DISTANCE_BITS) / LIMB_BITS + SPARE_LIMBS;
-            _accumulateReciprocal(sumNumerator, product, distances[i], _min(activeLimbs, capacity));
+            _accumulateReciprocal(sumNumerator, product, distances[i], RelevanceRules.min(activeLimbs, capacity));
         }
         _mulSmall(product, product, pot);
         uint256 quotient = _wordQuotient(product, sumNumerator);
@@ -174,7 +174,7 @@ library AppealMath {
     {
         uint256 divisorBits = _bitLength(y);
         uint256 shift = divisorBits > LIMB_BITS ? divisorBits - LIMB_BITS : 0;
-        quotient = _min(_window(x, shift) / _window(y, shift), LIMB_MASK);
+        quotient = RelevanceRules.min(_window(x, shift) / _window(y, shift), LIMB_MASK);
         _mulSmall(scratch, y, quotient);
         uint256 corrections;
         while (_compare(scratch, x) > 0) {
@@ -227,10 +227,6 @@ library AppealMath {
             }
         }
         assert(borrow == 0);
-    }
-
-    function _min(uint256 a, uint256 b) private pure returns (uint256) {
-        return a < b ? a : b;
     }
 
     function _compare(uint256[] memory a, uint256[] memory b) private pure returns (int256) {

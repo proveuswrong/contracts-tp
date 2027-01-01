@@ -19,6 +19,7 @@ import {
     RoundView,
     SeatOutcome,
     SeatView,
+    TicketOrder,
     Timetable
 } from "./RelevanceTypes.sol";
 import {RelevanceHashes} from "./RelevanceHashes.sol";
@@ -32,10 +33,10 @@ import {NonReentrant} from "./NonReentrant.sol";
 /// Only the wired scheduler opens ordinary rounds or cancels one before its draft, and only the wired appeal
 /// module opens appeal juries; commits and reveals come from the drafted curator itself, and every other step,
 /// including the cancellation of a round whose draft or quorum fails, is permissionless. A state-changing
-/// call's work is bounded by its arguments, except that `draft` visits up to
-/// `min(T, DRAFT_VISIT_MULTIPLE * plannedSeats)` tickets in one call; a large enough jury exceeds a block
-/// (open question O-15). Windows are half-open: commits in `[draftedAt, commitDeadline)`, reveals in
-/// `[commitDeadline, revealDeadline)`, proofs before `proofCutoff`.
+/// call's work is bounded by its arguments or `RelevanceRules.DRAW_STEPS_PER_CALL`, except that `draft` repeats the
+/// shuffle of earlier calls and `complete` reads every drafted seat to issue a score, which `MAX_ROUND_SEATS` bounds. Windows are
+/// half-open: commits in `[draftedAt, commitDeadline)`, reveals in `[commitDeadline, revealDeadline)`, proofs before
+/// `proofCutoff`.
 contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant, Controlled {
     IPoolParams public immutable pools;
     IRandomnessSource public immutable randomness;
@@ -44,7 +45,6 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
     address public immutable scheduler;
     IAppealChains public immutable appeals;
 
-    bytes32 private constant DRAFT_SWAP_DOMAIN = keccak256("DecentralizedCuration.DraftSwap.v1");
     uint256 private constant ORDINARY_LEVEL = 0;
 
     struct Jury {
@@ -85,6 +85,13 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         address leakReporter;
     }
 
+    struct Draw {
+        bytes32 seed;
+        uint64 visited;
+        uint64 drawnSeats;
+        uint64 locksReturned;
+    }
+
     struct SealedLeak {
         uint64 seq;
         bool opened;
@@ -97,6 +104,7 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
     mapping(uint256 roundId => Round) private _rounds;
     mapping(uint256 roundId => mapping(address curator => Seat)) private _seats;
     mapping(uint256 roundId => address[]) private _drafted;
+    mapping(uint256 roundId => Draw) private _draws;
     mapping(uint256 roundId => mapping(address accused => mapping(bytes32 seal => SealedLeak))) private _sealedLeaks;
 
     error NotScheduler();
@@ -198,7 +206,9 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         onlyScheduler
         returns (bool cancelled)
     {
-        if (_rounds[roundId].status != RoundStatus.Scheduled) return false;
+        if (_rounds[roundId].status != RoundStatus.Scheduled || _drawStarted(roundId)) {
+            return false;
+        }
         _cancel(roundId, CancelReason.ItemExitedBeforeDraw, false);
         return true;
     }
@@ -221,35 +231,48 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
 
     /// @notice Draws seats from the snapshot ticket pool in a pseudorandom order seeded by
     /// `H(poolId, itemId, roundId, snapshotBlock, randomness)`, visiting at most
-    /// `min(totalTickets, 3n)` tickets and skipping any whose curator cannot lock one more seat.
+    /// `min(totalTickets, DRAFT_VISIT_MULTIPLE * n)` tickets and skipping any whose curator cannot lock one more seat.
+    /// A call visits up to `DRAW_STEPS_PER_CALL` new tickets; `DrawContinues` asks for another. The first call fixes the order.
     function draft(uint256 roundId) external nonReentrant {
         Round storage r = _rounds[roundId];
         if (r.status != RoundStatus.Scheduled) revert WrongStatus();
         Jury storage jury = _juries[r.juryId];
-        if (_time() >= r.timetable.randomnessDeadline) {
-            return _cancel(roundId, CancelReason.RandomnessMissed, true);
-        }
-        uint256 snapshotBlock = r.timetable.snapshotBlock;
-        (bool available, bytes32 value) = randomnessOf(roundId);
-        if (!available) revert RandomnessUnavailable();
-        uint256 totalTickets = stakes.totalTicketsAt(jury.poolId, snapshotBlock);
-        uint256 needed = totalTickets < jury.plannedSeats ? totalTickets : jury.plannedSeats;
-        if (needed == 0) return _cancel(roundId, CancelReason.NoBackedSeat, true);
-        bytes32 seed = keccak256(abi.encode(jury.poolId, jury.itemId, roundId, snapshotBlock, value));
-        (uint256 drawn, uint256 visited) = _drawSeats(roundId, jury.poolId, seed, totalTickets, needed);
-        if (drawn < needed) {
-            _releaseDraft(roundId, jury.poolId);
-            return _cancel(roundId, CancelReason.DraftCapExhausted, true);
-        }
         RelevanceParams memory params = pools.relevanceParams(jury.poolId);
+        uint256 snapshotBlock = r.timetable.snapshotBlock;
+        uint256 totalTickets = stakes.totalTicketsAt(jury.poolId, snapshotBlock);
+        Draw storage d = _draws[roundId];
+        if (!_drawStarted(roundId)) {
+            if (_time() >= r.timetable.randomnessDeadline) {
+                return _cancel(roundId, CancelReason.RandomnessMissed, true);
+            }
+            (bool available, bytes32 value) = randomnessOf(roundId);
+            if (!available) revert RandomnessUnavailable();
+            if (totalTickets == 0) return _cancel(roundId, CancelReason.NoBackedSeat, true);
+            d.seed = keccak256(abi.encode(jury.poolId, jury.itemId, roundId, snapshotBlock, value));
+        }
+        uint256 needed = RelevanceRules.min(totalTickets, jury.plannedSeats);
+        uint256 cap = RelevanceRules.min(totalTickets, RelevanceRules.DRAFT_VISIT_MULTIPLE * needed);
+        if (d.visited < cap) {
+            uint256 stop = RelevanceRules.min(cap, d.visited + RelevanceRules.DRAW_STEPS_PER_CALL);
+            _drawSeats(
+                roundId, d, jury.poolId, TicketOrder(d.seed, totalTickets, snapshotBlock), stop, needed, params.seatSize
+            );
+        }
+        if (d.drawnSeats < needed) {
+            if (d.visited == cap && _returnLocks(roundId, d, jury.poolId)) {
+                return _cancel(roundId, CancelReason.DraftCapExhausted, true);
+            }
+            emit DrawContinues(roundId, d.visited, d.drawnSeats);
+            return;
+        }
         Timetable storage t = r.timetable;
         t.draftedAt = uint64(_time());
         t.commitDeadline = t.draftedAt + params.commitWindowSeconds;
         t.revealDeadline = t.commitDeadline + params.revealWindowSeconds;
         t.proofCutoff = t.revealDeadline + params.proofWindowSeconds;
-        r.drawnSeats = uint64(drawn);
+        r.drawnSeats = d.drawnSeats;
         r.status = RoundStatus.CommitOpen;
-        emit RoundDrafted(roundId, seed, uint64(drawn), visited, t.commitDeadline, t.revealDeadline, t.proofCutoff);
+        emit RoundDrafted(roundId, d.seed, d.drawnSeats, d.visited, t.commitDeadline, t.revealDeadline, t.proofCutoff);
     }
 
     function randomnessOf(uint256 roundId) public view returns (bool available, bytes32 value) {
@@ -505,57 +528,40 @@ contract RelevanceEngine is IRelevanceEngine, IAppealJuryProvider, NonReentrant,
         emit RandomnessRequested(roundId, address(randomness), r.randomnessRequestId, priceWei);
     }
 
-    /// @dev Lazy Fisher-Yates shuffle (Durstenfeld, https://doi.org/10.1145/364520.364540) over `[0, totalTickets)`; displaced indices
-    /// live in transient storage keyed by round, so no permutation is ever materialized.
-    function _drawSeats(uint256 roundId, uint256 poolId, bytes32 seed, uint256 totalTickets, uint256 needed)
-        private
-        returns (uint256 drawn, uint256 visited)
-    {
-        uint256 cap = RelevanceRules.DRAFT_VISIT_MULTIPLE * needed;
-        if (cap > totalTickets) cap = totalTickets;
-        uint256 seatSize = pools.relevanceParams(poolId).seatSize;
-        uint256 snapshotBlock = _rounds[roundId].timetable.snapshotBlock;
-        while (visited < cap && drawn < needed) {
-            uint256 j = visited + uint256(keccak256(abi.encode(seed, visited))) % (totalTickets - visited);
-            uint256 ticket = _swapRead(roundId, j);
-            _swapWrite(roundId, j, _swapRead(roundId, visited));
-            ++visited;
-            address curator = stakes.ticketOwnerAt(poolId, ticket, snapshotBlock);
-            if (!stakes.lockSeat(poolId, roundId, curator, seatSize)) continue;
-            Seat storage s = _seats[roundId][curator];
-            if (s.seats == 0) _drafted[roundId].push(curator);
+    function _drawStarted(uint256 roundId) private view returns (bool) {
+        return _draws[roundId].visited > 0;
+    }
+
+    function _drawSeats(
+        uint256 roundId,
+        Draw storage d,
+        uint256 poolId,
+        TicketOrder memory order,
+        uint256 stop,
+        uint256 needed,
+        uint256 seatSize
+    ) private {
+        (address[] memory owners, uint256 visited) =
+            stakes.drawSeats(poolId, roundId, order, d.visited, stop, needed - d.drawnSeats);
+        for (uint256 i; i < owners.length; ++i) {
+            Seat storage s = _seats[roundId][owners[i]];
+            if (s.seats == 0) _drafted[roundId].push(owners[i]);
             ++s.seats;
-            ++drawn;
-            emit SeatsDrawn(roundId, curator, s.seats, RelevanceRules.seatWeight(s.seats, seatSize));
+            emit SeatsDrawn(roundId, owners[i], s.seats, RelevanceRules.seatWeight(s.seats, seatSize));
         }
+        d.visited = uint64(visited);
+        d.drawnSeats += uint64(owners.length);
     }
 
-    function _swapRead(uint256 roundId, uint256 index) private view returns (uint256 value) {
-        bytes32 slot = _swapSlot(roundId, index);
-        uint256 stored;
-        assembly ("memory-safe") {
-            stored := tload(slot)
-        }
-        value = stored == 0 ? index : stored - 1;
-    }
-
-    function _swapSlot(uint256 roundId, uint256 index) private pure returns (bytes32) {
-        return keccak256(abi.encode(DRAFT_SWAP_DOMAIN, roundId, index));
-    }
-
-    function _swapWrite(uint256 roundId, uint256 index, uint256 value) private {
-        bytes32 slot = _swapSlot(roundId, index);
-        assembly ("memory-safe") {
-            tstore(slot, add(value, 1))
-        }
-    }
-
-    function _releaseDraft(uint256 roundId, uint256 poolId) private {
+    function _returnLocks(uint256 roundId, Draw storage d, uint256 poolId) private returns (bool done) {
         address[] storage drafted = _drafted[roundId];
-        for (uint256 i; i < drafted.length; ++i) {
+        uint256 stop = RelevanceRules.min(drafted.length, d.locksReturned + RelevanceRules.DRAW_STEPS_PER_CALL);
+        for (uint256 i = d.locksReturned; i < stop; ++i) {
             stakes.releaseLock(poolId, roundId, drafted[i]);
             _seats[roundId][drafted[i]].outcome = SeatOutcome.ReturnedAfterFailedRound;
         }
+        d.locksReturned = uint64(stop);
+        done = stop == drafted.length;
     }
 
     function _cancel(uint256 roundId, CancelReason reason, bool notifyScheduler) private {

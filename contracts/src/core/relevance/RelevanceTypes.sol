@@ -58,6 +58,13 @@ struct Timetable {
     uint64 completedAt;
 }
 
+/// @notice A shuffle of the tickets `[0, totalTickets)` there were at `snapshotBlock`, fixed by `seed`.
+struct TicketOrder {
+    bytes32 seed;
+    uint256 totalTickets;
+    uint256 snapshotBlock;
+}
+
 struct RoundView {
     uint256 poolId;
     uint256 itemId;

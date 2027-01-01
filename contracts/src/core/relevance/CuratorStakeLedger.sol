@@ -6,6 +6,8 @@ import {IPoolParams} from "../interfaces/IPoolParams.sol";
 import {ICuratorStakeLedger, CuratorStake, StakeStatus, TokenTotals} from "./ICuratorStakeLedger.sol";
 import {ITransferToken, CheckedTransfer} from "./ITransferToken.sol";
 import {SeatTicketTree} from "./SeatTicketTree.sol";
+import {TicketOrder} from "./RelevanceTypes.sol";
+import {TicketShuffle} from "./TicketShuffle.sol";
 import {RelevanceRules} from "./RelevanceRules.sol";
 import {NonReentrant} from "./NonReentrant.sol";
 
@@ -113,19 +115,29 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         emit RewardsClaimed(poolId, msg.sender, amount);
     }
 
-    function lockSeat(uint256 poolId, uint256 roundId, address curator, uint256 seatSize)
-        external
-        onlyEngine
-        returns (bool)
-    {
-        CuratorStake storage stake = _pools[poolId].stakes[curator];
-        bool fundable = stake.status == StakeStatus.Active && _unlocked(stake) >= seatSize;
-        if (!fundable) return false;
-        stake.locked += seatSize;
-        _roundLocks[roundId][curator] += seatSize;
-        _totals.locked += seatSize;
-        emit SeatLocked(poolId, roundId, curator, seatSize);
-        return true;
+    function drawSeats(
+        uint256 poolId,
+        uint256 roundId,
+        TicketOrder calldata order,
+        uint256 visited,
+        uint256 stop,
+        uint256 seats
+    ) external onlyEngine returns (address[] memory owners, uint256 visitedAfter) {
+        uint256 seatSize = pools.relevanceParams(poolId).seatSize;
+        bytes32 shuffle = keccak256(abi.encode(roundId, visited));
+        for (uint256 i; i < visited; ++i) {
+            TicketShuffle.next(shuffle, order.seed, i, order.totalTickets);
+        }
+        owners = new address[](RelevanceRules.min(seats, stop - visited));
+        uint256 found;
+        for (visitedAfter = visited; visitedAfter < stop && found < seats; ++visitedAfter) {
+            uint256 ticket = TicketShuffle.next(shuffle, order.seed, visitedAfter, order.totalTickets);
+            address curator = ticketOwnerAt(poolId, ticket, order.snapshotBlock);
+            if (_lockSeat(poolId, roundId, curator, seatSize)) owners[found++] = curator;
+        }
+        assembly ("memory-safe") {
+            mstore(owners, found)
+        }
     }
 
     function releaseLock(uint256 poolId, uint256 roundId, address curator)
@@ -145,8 +157,8 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         returns (uint256 confiscated)
     {
         CuratorStake storage stake = _pools[poolId].stakes[curator];
-        uint256 fromUnlocked = _min(requested, _unlocked(stake));
-        uint256 fromRoundLock = _min(requested - fromUnlocked, _roundLocks[roundId][curator]);
+        uint256 fromUnlocked = RelevanceRules.min(requested, _unlocked(stake));
+        uint256 fromRoundLock = RelevanceRules.min(requested - fromUnlocked, _roundLocks[roundId][curator]);
         _debitRoundLock(poolId, roundId, curator, fromRoundLock);
         confiscated = fromUnlocked + fromRoundLock;
         _slash(poolId, curator, confiscated);
@@ -186,7 +198,7 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         returns (uint256 slashed)
     {
         uint256 lock = _takeRoundLock(poolId, roundId, curator);
-        slashed = _min(lock, assessed);
+        slashed = RelevanceRules.min(lock, assessed);
         _slash(poolId, curator, slashed);
         _committeeEscrows[roundId] += slashed;
         _totals.committeeEscrows += slashed;
@@ -256,7 +268,7 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
 
     /// @notice The curator holding zero-based `ticket` among the pool's tickets as of `blockNumber`; tickets are
     /// ordered by the curator's first ticket in the pool. Callers keep `ticket` below `totalTicketsAt`.
-    function ticketOwnerAt(uint256 poolId, uint256 ticket, uint256 blockNumber) external view returns (address) {
+    function ticketOwnerAt(uint256 poolId, uint256 ticket, uint256 blockNumber) public view returns (address) {
         Pool storage pool = _pools[poolId];
         return pool.curatorOfSlot[pool.tickets.findSlot(ticket, blockNumber)];
     }
@@ -304,6 +316,17 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
         }
     }
 
+    function _lockSeat(uint256 poolId, uint256 roundId, address curator, uint256 seatSize) private returns (bool) {
+        CuratorStake storage stake = _pools[poolId].stakes[curator];
+        bool fundable = stake.status == StakeStatus.Active && _unlocked(stake) >= seatSize;
+        if (!fundable) return false;
+        stake.locked += seatSize;
+        _roundLocks[roundId][curator] += seatSize;
+        _totals.locked += seatSize;
+        emit SeatLocked(poolId, roundId, curator, seatSize);
+        return true;
+    }
+
     function _credit(uint256 poolId, address curator, uint256 amount) private {
         _pools[poolId].rewards[curator] += amount;
         _totals.unclaimedRewards += amount;
@@ -321,9 +344,5 @@ contract CuratorStakeLedger is ICuratorStakeLedger, NonReentrant, Controlled {
 
     function _unlocked(CuratorStake storage stake) private view returns (uint256) {
         return stake.deposited - stake.locked;
-    }
-
-    function _min(uint256 a, uint256 b) private pure returns (uint256) {
-        return a < b ? a : b;
     }
 }

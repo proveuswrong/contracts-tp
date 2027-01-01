@@ -56,6 +56,15 @@ contract RelevanceRulesTest is Test {
         assertFalse(RelevanceRules.representable(p));
     }
 
+    function test_ARoundTargetHasAtMostMaxRoundSeats() public pure {
+        RelevanceParams memory p = largest();
+        p.ethFeePerSeatWei = 1;
+        p.roundTargetSize = uint32(RelevanceRules.MAX_ROUND_SEATS);
+        assertTrue(RelevanceRules.representable(p));
+        p.roundTargetSize += 1;
+        assertFalse(RelevanceRules.representable(p));
+    }
+
     function test_EmptyRoundTargetAdmitsAnyFee() public pure {
         RelevanceParams memory p = largest();
         p.roundTargetSize = 0;

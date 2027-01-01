@@ -29,6 +29,8 @@ interface IRelevanceEngine {
     event RandomnessRequested(
         uint256 indexed roundId, address indexed source, uint256 indexed requestId, uint256 priceWei
     );
+    /// @notice The draw, or the return of a failed draw's locks, needs another call to `draft`.
+    event DrawContinues(uint256 indexed roundId, uint256 ticketsVisited, uint64 drawnSeats);
     event RoundDrafted(
         uint256 indexed roundId,
         bytes32 seed,

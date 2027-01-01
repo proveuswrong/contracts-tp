@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
+import {TicketOrder} from "./RelevanceTypes.sol";
+
 enum StakeStatus {
     None,
     Active,
@@ -79,7 +81,19 @@ interface ICuratorStakeLedger {
     function totalTicketsAt(uint256 poolId, uint256 blockNumber) external view returns (uint256);
     function ticketOwnerAt(uint256 poolId, uint256 ticket, uint256 blockNumber) external view returns (address);
 
-    function lockSeat(uint256 poolId, uint256 roundId, address curator, uint256 seatSize) external returns (bool);
+    /// @notice Visits the tickets of `order` from position `visited` on, up to `stop` or until `seats` are found, and locks
+    /// a seat for each owner who can cover one more. Only the round engine calls it, and passes the position it got last
+    /// (zero at first) with `visited <= stop <= order.totalTickets`.
+    /// @return owners The owner of each seat, in order.
+    /// @return visitedAfter The position to go on from.
+    function drawSeats(
+        uint256 poolId,
+        uint256 roundId,
+        TicketOrder calldata order,
+        uint256 visited,
+        uint256 stop,
+        uint256 seats
+    ) external returns (address[] memory owners, uint256 visitedAfter);
     function releaseLock(uint256 poolId, uint256 roundId, address curator) external returns (uint256);
     function confiscateForLeak(uint256 poolId, uint256 roundId, address curator, uint256 requested)
         external

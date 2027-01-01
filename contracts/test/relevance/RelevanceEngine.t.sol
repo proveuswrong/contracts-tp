@@ -8,6 +8,7 @@ import {RelevanceEngine} from "../../src/core/relevance/RelevanceEngine.sol";
 import {IRelevanceEngine} from "../../src/core/relevance/IRelevanceEngine.sol";
 import {IPoolBudgetLedger} from "../../src/core/relevance/IPoolBudgetLedger.sol";
 import {
+    TicketOrder,
     CancelReason,
     RoundStatus,
     RoundView,
@@ -124,10 +125,10 @@ contract RelevanceEngineTest is RelevanceFixture {
     function test_DraftVisitsTheLesserOfAllTicketsAndThreePerSeatThenCancels() public {
         uint256 specifiedVisitsPerSeat = 3;
         uint256 visitCap = specifiedVisitsPerSeat * TARGET;
-        _expectLockAttemptsAfterTheSoleCuratorWithdraws(POOL, visitCap + TARGET, visitCap);
+        _expectVisitsAfterTheSoleCuratorWithdraws(POOL, visitCap + TARGET, visitCap);
         uint256 smallPool = POOL + 1;
         pools.set(smallPool, params());
-        _expectLockAttemptsAfterTheSoleCuratorWithdraws(smallPool, TARGET - 1, TARGET - 1);
+        _expectVisitsAfterTheSoleCuratorWithdraws(smallPool, TARGET - 1, TARGET - 1);
     }
 
     function test_DraftWaitsForRandomnessOfTheBlockAfterTheSnapshot() public {
@@ -888,14 +889,20 @@ contract RelevanceEngineTest is RelevanceFixture {
         return [alice, bob, carol, dave, reporter];
     }
 
-    function _expectLockAttemptsAfterTheSoleCuratorWithdraws(uint256 poolId, uint256 tickets, uint256 visits) internal {
+    function _expectVisitsAfterTheSoleCuratorWithdraws(uint256 poolId, uint256 tickets, uint256 visits) internal {
         stakeIn(poolId, alice, tickets * L);
         budget.credit{value: 1 ether}(poolId, IPoolBudgetCredit.Inflow.TopUp);
         uint256 roundId = openIn(poolId, ITEM);
         vm.prank(alice);
         stakes.withdraw(poolId, tickets * L);
-        vm.expectCall(address(stakes), abi.encodeCall(stakes.lockSeat, (poolId, roundId, alice, L)), uint64(visits));
-        draftNow(roundId);
+        vm.roll(block.number + 1);
+        uint256 snapshotBlock = engine.round(roundId).timetable.snapshotBlock;
+        (, bytes32 value) = engine.randomnessOf(roundId);
+        bytes32 seed = keccak256(abi.encode(poolId, ITEM, roundId, snapshotBlock, value));
+        TicketOrder memory order = TicketOrder(seed, tickets, snapshotBlock);
+        uint256 seats = tickets < TARGET ? tickets : TARGET;
+        vm.expectCall(address(stakes), abi.encodeCall(stakes.drawSeats, (poolId, roundId, order, 0, visits, seats)));
+        engine.draft(roundId);
         assertEq(uint8(engine.round(roundId).cancelReason), uint8(CancelReason.DraftCapExhausted));
     }
 

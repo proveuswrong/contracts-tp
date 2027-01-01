@@ -46,7 +46,7 @@ To change a term, edit `docs/internal-glossary.source.md` and run `node docs/int
 | Snapshot | The block before a round opened, {{Timetable.snapshotBlock}}. The draft draws from the tickets of that block. |
 | Jury | One ordinary round, or one appeal level with all its attempts. It holds the reservation of fees. |
 | Attempt | A round seen as one try of its jury. An appeal jury retries with {{retryJury}}, and is abandoned after {{=MAX_FAILED_DRAWS}} attempts that could not be drawn, or once a retry finds that the appeal's money cannot cover both the jury's full fees and {{RelevanceParams.maxRandomnessFeeWei}}. |
-| Draft | The random draw of a jury's seats by {{draft}}, which locks each seat's stake. |
+| Draft | The random draw of a jury's seats by {{draft}}, which locks each seat's stake. A large one takes several calls; {{DrawContinues}} asks for the next. |
 | Report | A curator's score, {{SeatView.reportThousandths}}, from 0 to {{=REPORT_GRID}}. The website says vote. |
 | Commitment | The hash from {{commitmentHash}}. It binds the chain, the engine, the round, the curator, the report and the salt. |
 | Salt | The random value that hides a report behind its commitment. The website says secret. |

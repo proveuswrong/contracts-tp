@@ -56,15 +56,13 @@ succeed again or a release replaces the source, unless its pot can no longer cov
 
 ## The size of an appeal jury
 
-A jury is drawn in one call (O-15 in `docs/open-questions.md`), and [Arbitrum](https://docs.arbitrum.io/run-a-node/arbos-releases/arbos51)
-allows a call 32 million gas. Each appeal doubles the jury. The cost of a draw grows with the number of curators and,
-slightly, with how often stakes changed. In a pool whose stakes have changed before, drawing 120 seats took 13 million gas with 40 curators and
-20 million with 1,000. Drawing 240 seats took 21 million with 40 curators, 31 million with 200 and 38 million with 1,000.
+Each appeal doubles the jury, up to `RelevanceRules.MAX_ROUND_SEATS`. A ruling whose appeal would need a larger one is final
+(AP-4). [Arbitrum](https://docs.arbitrum.io/run-a-node/arbos-releases/arbos51) allows a call 32 million gas. With that many
+curators of one seat each, the dearest call that draws the largest jury took 21 million gas, the dearest call of a draw that fails
+28 million, and issuing the score 21 million. A longer stake history raises the first two slightly.
 
-So from 15 seats, the third appeal's 120 can be drawn, and the fourth appeal's 240 while a pool has fewer than about 200
-curators. Locked stakes raise the cost, because a draw then visits more tickets. An appeal whose jury cannot be drawn ends undrawn
-and its backers get back what the failed draws did not cost (RL-16). The size of a seat hardly matters: seats of a
-tenth of a token cost the same per seat, and fail later because each locks less stake.
+Someone has to send every call of a large draw (RL-22). Until a curator's own seats are locked they can withdraw and so
+escape them, once the random value is public. A draw over several calls gives them a little more time for that.
 
 ## The power to change code
 
@@ -95,5 +93,5 @@ cost grows with the length of the chain.
 
 These are recorded once in `open-questions.md`:
 
-- lifetime curator capacity per pool and the single-transaction draft (O-15)
+- lifetime curator capacity per pool (O-15)
 - finality-time credits that materialize only at the first settlement or collection (O-19)
